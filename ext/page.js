@@ -217,7 +217,18 @@
   hook(MediaRecorder.prototype, 'stop', closed);
   hook(RTCPeerConnection.prototype, 'addTrack', function () { use('WebRTC', false); if (job) job.rtc = true; const f = () => { if (this.connectionState === 'connected') setTimeout(() => { if (job) job.rtc = false; use('WebRTC', true); }, 200); }; f(); this.addEventListener('connectionstatechange', f); });
   hook(AudioContext.prototype, 'createMediaStreamSource', function () { use('WebAudio', false); if (job) job.ctx = this; });
-  hook(WebSocket.prototype, 'send', (_, [d]) => { if (job?.isOpen && !job.ready && (typeof d !== 'string' || d.length > 400)) use('WebSocket', true); }); // gói âm thanh đầu tiên đã lên đường
+  // Đường truyền đang chở âm thanh. Nhiều máy chủ gửi một tin riêng để báo "hết chữ": thấy tin đó thì khỏi chờ mò. Tin nào thì tự học, xem doJob.
+  const heard = new WeakSet();
+  hook(WebSocket.prototype, 'send', function (_, [d]) {
+    if (!job?.isOpen || (typeof d === 'string' && d.length <= 400)) return;
+    if (!job.ready) use('WebSocket', true); // gói âm thanh đầu tiên đã lên đường
+    job.wire = this; if (heard.has(this)) return; heard.add(this);
+    this.addEventListener('message', e => {
+      const j = job; if (!j?.shapes || j.wire !== this) return;
+      const s = j.lastShape = shape(e.data), n = (j.shapes.get(s) || 0) + 1; j.shapes.set(s, n);
+      j.endAt = n === 1 && s === j.recipe?.end?.shape ? now() : 0; pulse(); // còn tin khác đến sau thì đó chưa phải là hết
+    });
+  });
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (SR) {
     const real = SR.prototype.start;
@@ -227,6 +238,13 @@
       open().then(s => { real.call(this, s.getAudioTracks()[0]); opened(j, s, 'SpeechRecognition'); }).catch(e => { j.fatal = fail(e.message || String(e), true); });
     };
     hook(SR.prototype, 'stop', closed); hook(SR.prototype, 'abort', closed);
+  }
+  // Hình dạng của một tin từ máy chủ: tên trường, loại tin, đúng/sai. Không bao giờ chứa nội dung nói.
+  function shape(d) {
+    if (typeof d !== 'string') return 'nhị phân';
+    const f = (v, k) => (Array.isArray(v) ? '[' + (v.length ? f(v[0]) : '') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).map(k => k + f(v[k], k)).join() + '}'
+      : typeof v === 'boolean' ? '=' + v : typeof v === 'string' && /^(type|event|kind|status|state)$/.test(k) ? '=' + v.slice(0, 40) : '');
+    try { return f(JSON.parse(d)); } catch { return 'chữ'; }
   }
   const live = j => j.tracks.some(t => t.readyState === 'live');
 
@@ -249,7 +267,7 @@
     if (text() && !(await clear())) throw fail('không dọn được ô nhập trước khi bắt đầu', true);
     const btn = await during(j, () => { const b = startBtn(j); return b && !off(b) && b; }, 3000);
     if (!btn) throw fail((startBtn(j) ? 'nút mic đang bị khóa' : 'không chắc nút mic nào') + '. Các nút: ' + JSON.stringify(dump(composer())));
-    Object.assign(j, { startEl: btn, startDesc: describe(btn), anchors: [], base: new Map([...deep()].filter(editable).map(e => [e, textOf(e)])), before: new Set([...deep()].filter(isBtn)), tracks: [], isOpen: false, asked: false, ready: false, ctx: null });
+    Object.assign(j, { startEl: btn, startDesc: describe(btn), anchors: [], base: new Map([...deep()].filter(editable).map(e => [e, textOf(e)])), before: new Set([...deep()].filter(isBtn)), tracks: [], isOpen: false, asked: false, ready: false, ctx: null, wire: null, shapes: new Map(), lastShape: null, endAt: 0 });
     for (let e = up(btn); e; e = up(e)) j.anchors.push(e);
     j.trusted = !!R?.trusted && await pressReal(j, btn);
     if (!j.trusted) press(btn, R?.hold ? 'down' : 'full');
@@ -286,18 +304,20 @@
     if (!(await until(() => !live(j), 2500))) { j.warn = 'trang không tự đóng micro, webstt đã đóng hộ'; j.tracks.forEach(t => t.stop()); }
   }
 
-  // Chờ chữ đứng yên. Hai mức: trang đã sửa chữ sau khi dừng thì chờ ngắn; chưa sửa gì thì bản cuối có thể chưa về, chờ lâu hơn.
+  // Chờ bản chữ cuối. Trang có tin báo hết chữ đã học được: thấy tin là xong, chưa thấy thì chờ thêm (mạng chậm).
+  // Không có tin đó: chờ chữ đứng yên. Trang đã sửa chữ sau khi dừng thì chờ ngắn; chưa sửa gì thì bản cuối có thể chưa về, chờ lâu hơn.
   async function harvest(j, quick) {
     const R = j.recipe, settle = R?.settle ?? 700, tail = Math.max(settle, R?.tail ?? 900), t0 = now(), from = text();
-    let last = from, t = t0, changed = 0, gap = 0, idle = 0, busy = false;
+    const sure = R?.end?.n >= 3; let last = from, t = t0, changed = 0, gap = 0, idle = 0, busy = false;
     const mo = new MutationObserver(pulse); mo.observe(document, { subtree: true, childList: true, characterData: true });
     try {
       await during(j, () => {
         const v = text(); if (!live(j) && resting(j)) idle ||= now(); else { idle = 0; busy ||= !live(j); }
         if (v !== last) { if (changed) gap = Math.max(gap, now() - t); last = v; t = changed = now(); }
-        if (v && idle) return now() - Math.max(t, idle) >= (changed ? settle : tail);
+        if (v && idle && sure && j.endAt) return now() - Math.max(t, idle, j.endAt) >= 90; // vài khung hình để trang vẽ nốt chữ cuối
+        if (v && idle) return now() - Math.max(t, idle) >= (sure ? Math.max(1500, tail) : changed ? settle : tail);
         if (v) return now() - t >= 4000;                          // không thấy tín hiệu nghỉ
-        return idle && now() - idle > (quick ? 1500 : 3500);      // trang xong mà không ra chữ
+        return idle && now() - idle > (sure && j.endAt ? 600 : quick ? 1500 : 3500);      // trang xong mà không ra chữ
       }, 30000, fail('hết giờ chờ chữ từ trang', true));
     } finally { mo.disconnect(); }
     if (!last && j.base) { // chữ có thể đã vào một ô nhập khác
@@ -314,7 +334,7 @@
       out({ type: 'mic', id: j.id, open: true }); // daemon bắt đầu xả bộ đệm
       await during(j, () => j.want === 'end' || !live(j), 1e7);
       if (live(j)) {
-        T.end = now(); await stopMic(j); T.closed = now(); r = await harvest(j);
+        T.end = now(); j.endAt = 0; await stopMic(j); T.closed = now(); r = await harvest(j);
         break;
       }
       // Trang tự ngắt, thường vì nghe thấy khoảng nghỉ. Giữ phần đã có, mở lại nếu còn tiếng nói.
@@ -326,7 +346,7 @@
       if (parts.length > 40) throw fail('trang liên tục tự đóng micro');
     }
     const all = [...parts, r.text].filter(Boolean).join(' ');
-    out({ type: 'result', id: j.id, text: all, warn: j.warn, api: j.api, uses: [...j.uses], audioContext: j.ctx?.state,
+    out({ type: 'result', id: j.id, text: all, warn: j.warn, api: j.api, uses: [...j.uses], audioContext: j.ctx?.state, chot: j.endAt && j.recipe?.end?.n >= 3 ? 'tin kết thúc' : 'đứng yên',
       ms: { trang_mo: ms(0.01, T.moMic), cho_trang_nghe: Math.round(T.san), dong_mic: ms(T.end, T.closed),
         trang_xu_ly: r.changed ? ms(T.end || 0, r.changed) : 0, cho_on_dinh: ms(r.changed || T.closed, now()) } });
     if (!all) return;
@@ -337,7 +357,10 @@
     // Trang có báo "đang xử lý" thì tín hiệu nghỉ đáng tin, chờ thêm rất ít. Không báo thì giữ mức sàn cao hơn.
     const s = R.settle ?? 700, goal = Math.min(1500, Math.max(r.busy ? 180 : 300, r.gap * 2.5 + 100));
     const tail = R.tail ?? 900, tGoal = Math.min(2000, r.busy ? 250 : Math.max(600, r.after * 1.5 + 250));
-    out({ type: 'recipe', recipe: { ...R, api: j.api, uses: [...j.uses], start: j.startDesc, stop: j.stopDesc || R.stop, hold: !!R.hold, output: describe(composer()), silentReady: j.silentReady, trusted: j.trusted,
+    // Tin báo hết chữ: loại tin chỉ đến đúng một lần, sau cùng, và khác loại tin chở chữ. Ba lượt liền như nhau mới tin; sai một lần là học lại từ đầu.
+    const once = !isLate && j.shapes.size > 1 && j.shapes.get(j.lastShape) === 1;
+    const end = once ? { shape: j.lastShape, n: R.end?.shape === j.lastShape ? Math.min(9, R.end.n + 1) : 1 } : undefined;
+    out({ type: 'recipe', recipe: { ...R, end, api: j.api, uses: [...j.uses], start: j.startDesc, stop: j.stopDesc || R.stop, hold: !!R.hold, output: describe(composer()), silentReady: j.silentReady, trusted: j.trusted,
       settle: Math.round(isLate ? Math.min(1500, s * 2) : goal > s ? goal : (s * 2 + goal) / 3),
       tail: Math.round(isLate ? Math.min(2000, tail * 1.5) : tGoal > tail ? tGoal : (tail * 2 + tGoal) / 3) } });
   }
@@ -394,8 +417,18 @@
   const note = s => { if (job?.trace) (job.ev ||= []).push(s); };
   for (const [o, k] of [[MediaDevices.prototype, 'enumerateDevices'], [Permissions.prototype, 'query'], [window, 'fetch'], [XMLHttpRequest.prototype, 'open'], [HTMLElement.prototype, 'showPopover'], [HTMLDialogElement.prototype, 'showModal'], [Element.prototype, 'animate'], [console, 'error'], [console, 'warn']]) {
     const real = o[k]; if (!real) continue;
-    o[k] = function (...a) { note(`${k}(${a.map(x => String(x?.url || x?.name || x)).join(',').replace(/\?[^,]*/g, '').slice(-70)})`); return real.apply(this, a); };
+    o[k] = function (...a) {
+      const s = a.map(x => String(x?.url || x?.name || x)).join(',').replace(/\?[^,]*/g, '').slice(-70); note(`${k}(${s})`);
+      const r = real.apply(this, a);
+      if (job?.trace && k === 'fetch') r.then(() => note(`fetch về(${s})`), () => {});
+      if (job?.trace && k === 'open') this.addEventListener('loadend', () => note(`xhr xong(${s})`));
+      return r;
+    };
   }
+  const seen = new WeakSet(); hook(WebSocket.prototype, 'send', function (_, [d]) { // chỉ ghi độ dài, không ghi nội dung
+    if (!job?.trace) return; if (typeof d === 'string' && d.length < 400) note(`ws gửi ${d.length}`); if (seen.has(this)) return; seen.add(this);
+    this.addEventListener('message', e => note(`ws nhận ${shape(e.data)}`)); this.addEventListener('close', () => note('ws đóng'));
+  });
   const keys = []; addEventListener('keydown', e => { if (e.isTrusted) keys.push(e.key + '>' + e.target.tagName); }, true);
   for (const t of ['error', 'unhandledrejection']) addEventListener(t, e => { if (job?.trace) (job.ev ||= []).push('LỖI ' + String(e.message || e.reason?.stack || e.reason).slice(0, 200)); });
   addEventListener('keydown', e => { if (e.key === 'F24' && e.isTrusted) { e.stopImmediatePropagation(); info(); } }, true); // phím mở khóa của daemon: trang không cần thấy

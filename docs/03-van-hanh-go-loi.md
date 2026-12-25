@@ -66,7 +66,7 @@ Mỗi dòng là một lần trạng thái đổi: `mic` (micro mở), `nghi` (tr
 | `webstt.py` | Có tác dụng ngay |
 
 Trình tự kiểm tra:
-1. `test/run.py loi1 loi2 loi3 mic kieu_a kieu_b kieu_c`
+1. `test/run.py loi1 loi2 loi3 ket mic kieu_a kieu_b kieu_c`
 2. `test/run.py claude grok chatgpt gemini` nếu đụng tới âm thanh hoặc thời gian chờ
 3. **Trang thật**: `./webstt.py file mau.m4a <trang>` ít nhất 5 lượt mỗi trang. Bước này không bỏ được.
 

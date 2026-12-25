@@ -111,7 +111,7 @@ Bằng chứng cho từng quyết định: [04-kinh-nghiem.md](04-kinh-nghiem.md
 
 ## 7. Độ trễ (tóm tắt)
 
-Tính từ lúc nhả phím tới lúc có chữ: giọng thật qua Claude trung vị **1,34 giây** (12 lượt). Khoảng 1 giây trong đó là do webstt, Claude chỉ 0,29 giây. Chi tiết và hướng rút ngắn: [05-so-do-do-tre.md](05-so-do-do-tre.md).
+Tính từ lúc nhả phím tới lúc có chữ, qua Claude: khoảng **0,45 giây** nếu đã dứt lời, **0,7 giây** nếu nhả ngay (câu mẫu); giọng thật trung vị **0,52 giây** (10 lượt), bản trước 1,29 giây. Riêng Claude chiếm 0,29 giây. Chi tiết và hướng rút ngắn: [05-so-do-do-tre.md](05-so-do-do-tre.md).
 
 ## 8. Rủi ro và giới hạn
 
@@ -124,7 +124,7 @@ Tính từ lúc nhả phím tới lúc có chữ: giọng thật qua Claude trun
 
 ## 9. Hướng phát triển
 
-1. **Giảm độ trễ**: xem mục 5 của [05-so-do-do-tre.md](05-so-do-do-tre.md).
+1. **Giảm độ trễ**: xem mục 6 của [05-so-do-do-tre.md](05-so-do-do-tre.md).
 2. **Nguồn nhận dạng trên máy** làm dự phòng, dùng chung giao diện với một trang: nhận `Audio`, trả chữ.
 3. **Làm sạch văn bản**, chia ba mức theo chi phí: quy tắc trên máy (từ đệm, từ điển tên riêng, "xuống dòng") → mô hình nhỏ trên máy → nhờ chính web chat viết lại, gắn vào phím riêng. Bỏ từ đệm tiếng Việt phải thận trọng, vì "à", "ừ" nhiều khi mang nghĩa.
 4. **Văn phong theo ứng dụng**: đã biết cửa sổ đích lúc nhả phím.

@@ -13,7 +13,7 @@
 ```bash
 ./start.sh                            # tmux "webstt": tab server + tab test
 ./webstt.py status | inspect <trang> | trace <audio> <trang> | file <audio> [trang] | stats
-test/run.py loi1 loi2 loi3 mic kieu_a # ~1 phút, tách riêng khỏi máy thật
+test/run.py loi1 loi2 loi3 ket mic kieu_a # ~1 phút, tách riêng khỏi máy thật
 ```
 
 ## Quy tắc
@@ -25,4 +25,4 @@ test/run.py loi1 loi2 loi3 mic kieu_a # ~1 phút, tách riêng khỏi máy thậ
 6. Không ghi nội dung nói ra tệp. `trace` và `o-nhap-cu.txt` có thể chứa nội dung riêng tư.
 7. Người dùng muốn server chạy **trước mắt trong tmux**, không chạy nền. Không khởi động lại server khi họ đang nói thử.
 8. Dọn tiến trình thử theo đúng PID hoặc thư mục tạm. Không `pkill -f` mẫu rộng, dễ trúng server thật.
-9. Đổi hành vi thì sửa tài liệu trong cùng lần sửa.
+9. Đổi hành vi thì sửa tài liệu trong cùng lần sửa, và ghi vào `docs/07-nhat-ky-cai-tien.md`: trước ra sao, đổi gì, đo được gì.

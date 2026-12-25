@@ -1,6 +1,6 @@
 # Thiết kế chi tiết (low level)
 
-Mô tả mã của bản extension **0.19**. Tham chiếu theo **tên hàm** thay vì số dòng để không lỗi thời. Đọc [01-thiet-ke-tong-the.md](01-thiet-ke-tong-the.md) trước.
+Mô tả mã của bản extension **0.20.2**. Tham chiếu theo **tên hàm** thay vì số dòng để không lỗi thời. Đọc [01-thiet-ke-tong-the.md](01-thiet-ke-tong-the.md) trước.
 
 Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh-daemonpy) · [3 Vòng đời lượt nói](#3-vòng-đời-lượt-nói-daemonpy) · [4 Giao thức](#4-giao-thức) · [5 Trong trang](#5-trong-trang-extpagejs) · [6 Extension](#6-extension-backgroundjs-bridgejs) · [7 Máy khách và Hyprland](#7-máy-khách-và-hyprland-websttpy) · [8 Thời hạn](#8-bảng-thời-hạn) · [9 Dữ liệu](#9-dữ-liệu-trên-đĩa-và-biến-môi-trường) · [10 Kiểm thử](#10-kiểm-thử)
 
@@ -29,20 +29,25 @@ micro thật ─pw-record─▶ capture() ─▶ Audio.f[] ─▶ Player.next() 
 `create_mic()` tạo node `support.null-audio-sink`, `media.class=Audio/Source/Virtual`, `object.linger=true`, `priority.session=1` (thấp, để không giành làm mặc định khi có micro thật). `ensure_mic()` chạy trước mỗi lần thử vì PipeWire có thể khởi động lại.
 
 ### `Audio`: bản thu của một lượt
-Giữ **mọi khung** của lượt để phát lại được. Mỗi khung được gắn nhãn có tiếng hay không:
+Giữ **mọi khung** của lượt để phát lại được, kèm độ to từng khung (`lv`). `loud(i)` so độ to với ngưỡng **hiện tại**, nên khi biết rõ nền hơn thì các khung cũ cũng được xét lại.
 
 ```
-đỉnh   = max |mẫu| (lấy 1/8 số mẫu)
-ngưỡng = max(QMIN=120, min(2 × p5, p95 / 4))   trên 250 khung gần nhất, tính lại mỗi 5 khung, sau 25 khung đầu
+level()  gộp 4 mẫu một (12 kHz) → lọc bỏ dưới 200 Hz (Butterworth bậc 2) → RMS
+nền  = p5,  giọng = p95       trên 250 khung gần nhất, tính lại mỗi 5 khung, sau 25 khung đầu
+ngưỡng = max(QMIN=40,  min( max(RISE=1,7 × nền, giọng / DEEP=20),  max(giọng / 4, 1,4 × nền) ))
 ```
-Trần `p95/4` để một câu nói liền không bị coi là tiếng ồn. `speech` là đúng khi có từ 4 khung có tiếng.
+- **Lọc dưới 200 Hz** là phần quan trọng nhất: tiếng ù của quạt, bàn, micro nằm hết ở đó và to hơn cả giọng ([04](04-kinh-nghiem.md), mục 4).
+- `giọng / 20`: tiếng động trong phòng nhỏ hơn giọng chính 20 lần thì bỏ qua.
+- Trần `giọng / 4`: một câu nói liền không bị coi là tiếng ồn. `1,4 × nền`: cả lượt chỉ có tiếng nền thì không bị coi là có lời.
+
+`speech` là đúng khi có từ 4 khung có tiếng. Mỗi khung mất khoảng 0,07 ms tính toán.
 
 Hai cờ: `stopped` (đã nhả phím và lấy hết phần kẹt trong bộ đệm micro), `closed` (không còn khung mới).
 
 ### `capture()`: thu
 - Micro: `pw-record` với `node.dont-fallback` và `node.dont-reconnect`, để rút micro thì báo lỗi thay vì âm thầm đổi thiết bị.
 - `file`: giải mã hết rồi phát ra **đúng nhịp thời gian thực**; hết file coi như nhả phím.
-- Sau khi nhả phím: bỏ qua 2 khung (còn nằm trong bộ đệm), rồi dừng khi đã im 120 ms (`HANG`) hoặc quá 300 ms (`POST`).
+- Sau khi nhả phím: bỏ qua 2 khung (còn nằm trong bộ đệm), rồi dừng khi đã im 120 ms (`HANG`) hoặc quá 300 ms (`POST`). Dứt lời từ trước khi nhả thì chỉ mất khoảng 60 ms; số thật nằm ở `thu_them`.
 
 ### `Player`: phát vào micro ảo
 Mỗi lần thử một luồng và một tiến trình `pw-cat`. Ống 4 KB nên lệnh ghi bị chặn đúng theo nhịp phát, không cần đồng hồ riêng. Ghi **im lặng** cho tới khi có cả `open` (trang đang nghe) và `linked` (đã nối dây).
@@ -57,7 +62,7 @@ Mỗi lần thử một luồng và một tiến trình `pw-cat`. Ống 4 KB nê
 
 `tail` = `max(TAIL=5, TRAIL[host]/20 − HANG)`. `TRAIL` hiện chỉ có Gemini, 600 ms.
 
-Vì vậy phần "xả" sau khi nhả phím khoảng **220 ms** (HANG 120 + TAIL 100) cộng phần tồn đọng, và cộng tới 300 ms nữa nếu nền ồn làm `last_loud` luôn mới.
+Vì vậy phần "xả" sau **âm cuối** khoảng **220 ms** (HANG 120 + TAIL 100) cộng phần tồn đọng. Dứt lời rồi mới nhả phím thì phần lớn khoảng này đã trôi qua, `xa` chỉ còn 50–90 ms.
 
 ## 3. Vòng đời lượt nói (`daemon.py`)
 
@@ -142,6 +147,7 @@ Bộ từ nhận nhãn: `DICT`, `VOICE`, `CANCELS`, `SENDS`, `DONE`, `STOPS` (Vi
 |---|---|
 | `MediaStreamTrack.stop/clone`, `MediaRecorder.stop` | Micro đã đóng chưa (`live()`) |
 | `MediaRecorder.start`, `WebSocket.send` (gói lớn), `RTCPeerConnection` nối xong | Trang **thật sự nghe** (`ready`) |
+| Tin về trên WebSocket đang chở âm thanh | Máy chủ báo hết chữ chưa (`shapes`, `endAt`). Chỉ xem **hình dạng** tin: tên trường, loại tin, đúng/sai |
 | `AudioContext.createMediaStreamSource` | `AudioContext` có bị khóa không |
 | `SpeechRecognition.start` | Truyền track micro ảo vào Web Speech |
 
@@ -156,24 +162,33 @@ Bộ từ nhận nhãn: `DICT`, `VOICE`, `CANCELS`, `SENDS`, `DONE`, `STOPS` (Vi
 8. `run()` luôn dọn: đóng track, xóa ô nhập, báo `clean`. Kẹt thì tải lại trang, tối đa một lần mỗi 20 giây.
 
 ### Khi nào chữ đã xong: `harvest()`
-Cần **trang đã nghỉ** (`resting`) và chữ đứng yên:
-- Chữ đã đổi sau khi dừng: chờ `settle`.
-- Chưa đổi gì: chờ `tail` (lâu hơn, vì bản cuối có thể chưa về).
-- Không thấy tín hiệu nghỉ: 4 giây. Nghỉ mà không có chữ: 3,5 giây.
+Luôn cần **trang đã nghỉ** (`resting`), rồi:
 
-Tự học sau mỗi lượt (`gap`: khoảng nghỉ dài nhất giữa hai lần chữ đổi; `after`: lần đổi cuối cách lúc dừng bao lâu; `busy`: trang có hiện trạng thái đang xử lý):
+| Trang | Điều kiện trả chữ | `chot` |
+|---|---|---|
+| Có tin báo hết chữ đã học (`recipe.end.n ≥ 3`) | 90 ms sau tin đó hoặc sau lần chữ đổi cuối | `tin kết thúc` |
+| Như trên nhưng tin chưa tới | Đợi thêm: chữ đứng yên 1,5 giây trở lên. Mạng chậm không làm cụt câu | `đứng yên` |
+| Không có tin báo, chữ đã đổi sau khi dừng | Chữ đứng yên `settle` | `đứng yên` |
+| Không có tin báo, chữ chưa đổi | Chữ đứng yên `tail`, lâu hơn vì bản cuối có thể chưa về | `đứng yên` |
+
+Không thấy tín hiệu nghỉ: 4 giây. Nghỉ mà không có chữ: 3,5 giây (0,6 giây nếu đã có tin báo hết).
+
+**Học tin báo hết chữ.** Đó là loại tin chỉ đến **đúng một lần, sau cùng**, và khác loại tin chở chữ. Ba lượt liền giống nhau mới dùng. Một lượt khác đi, hoặc có chữ muộn, là học lại từ đầu. Nhờ vậy không cần dòng nào riêng cho từng trang. Đã thấy ở Claude: `{type=TranscriptStreamEnd,outcome,complete=true}`.
+
+Tự học `settle` và `tail` sau mỗi lượt (`gap`: khoảng nghỉ dài nhất giữa hai lần chữ đổi; `after`: lần đổi cuối cách lúc dừng bao lâu; `busy`: trang có hiện trạng thái đang xử lý):
 
 ```
 đích settle = kẹp(gap × 2,5 + 100;  sàn 180 nếu busy, 300 nếu không;  trần 1500)
 đích tail   = 250 nếu busy;  ngược lại kẹp(after × 1,5 + 250; 600; 2000)
 đích cao hơn hiện tại → tăng ngay;  thấp hơn → tiến 1/3 quãng đường mỗi lượt
-có chữ muộn (late)    → settle × 2, tail × 1,5
+có chữ muộn (late)    → settle × 2, tail × 1,5, quên tin báo hết chữ
 ```
 
 ### Công thức (`chrome.storage.local[host]`)
 ```json
 { "api": "getUserMedia", "uses": ["WebSocket"], "start": {"tag","icon","attrs"}, "stop": {…}, "output": {…},
-  "hold": false, "silentReady": false, "trusted": false, "settle": 400, "tail": 600 }
+  "hold": false, "silentReady": false, "trusted": false, "settle": 400, "tail": 600,
+  "end": {"shape": "{type=TranscriptStreamEnd,…}", "n": 9} }
 ```
 `trusted`: trang cần phím thật. Chỉ bật khi **thấy** cú bấm thật tới nút và trang phản ứng.
 
@@ -193,7 +208,7 @@ Thang có kiểm tra: chọn hết + `execCommand('delete')` → `beforeinput de
 - Gemini (`NEED_FRAMES`): tạo output headless `WEBSTT` 1280x800@15 ở tọa độ −20000, chuyển cửa sổ sang đó.
 - `press` / `release` / `toggle`: gọi `start` / `stop`, một thông báo cập nhật tại chỗ.
 - `insert()`: nhớ cửa sổ lúc **nhả phím**. Cửa sổ đã đổi thì chỉ để chữ ở clipboard. Còn đúng cửa sổ: lưu clipboard cũ (tệp, ảnh, chữ) → `wl-copy --sensitive` → `o.universal_paste` của Omarchy (tự chọn phím dán cho terminal), không có thì `Ctrl+V` → đợi 400 ms → trả clipboard cũ.
-- Thêm một dấu cách sau mỗi lượt (`WEBSTT_SUFFIX`).
+- Thêm một dấu cách sau mỗi lượt (`WEBSTT_SUFFIX`). Dấu chấm cuối lượt đã được server bỏ từ trước (`no_dot()`, giữ `?`, `!`, `...`, `v.v.`).
 
 ## 8. Bảng thời hạn
 
@@ -240,6 +255,7 @@ Trang mô phỏng (`www/d.html`) nhận tham số trên URL để giả từng k
 | `kieu_a`, `kieu_b`, `kieu_c` | MediaRecorder · AudioWorklet nhấn giữ trong shadow DOM · WebRTC |
 | `loi1` | Trang tự ngắt, tab tải lại, micro ảo bị xóa, hủy liên tục, hai lượt gối nhau, server thứ hai |
 | `loi2` | Nút hỏng và chuyển trang, trang chỉ nhận cú bấm thật, chữ về muộn |
+| `ket` | Học tin báo hết chữ, mạng chậm, trang thôi gửi tin đó, chữ đến sau cả tin đó |
 | `loi3` | Server chết, tự nạp mã mới, hai profile, `Ctrl+C` giữa lượt |
 | `mic` | `start`/`stop` với micro giả, rút micro giữa lượt |
 | `ben` | 24 lượt liên tiếp, rò rỉ bộ nhớ và tệp mở |

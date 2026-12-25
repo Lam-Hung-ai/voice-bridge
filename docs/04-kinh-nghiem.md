@@ -72,6 +72,20 @@ Tức là đỡ nhiều nhưng **không dứt điểm**, nên Gemini chỉ làm 
 - Luồng chưa nối dây không được chạy, nên lệnh ghi vào `pw-cat` bị kẹt vô hạn.
 - Khử vọng và lọc ồn của Chrome được tắt vì cần thời gian thích nghi, có thể làm méo những từ đầu. *(Lý do này là suy luận, chưa đo riêng.)*
 
+### Tiếng ồn của micro thật
+Đo micro gắn trong của máy, lúc không ai nói (biên độ theo dải tần, trung vị mỗi khung 20 ms):
+
+| Dải | < 100 Hz | 100–200 | 200–6400 Hz, mỗi dải | Độ dao động p95/p5 |
+|---|---|---|---|---|
+| Biên độ | **408.000** | 26.000 | 8.500–12.700 | < 100 Hz: 20 lần; 200–6400 Hz: 1,3–3 lần |
+
+- Gần như toàn bộ là **ù trầm**, tai người ít nghe thấy. Đo đỉnh sóng thô thì tưởng nền rất ồn; bỏ dưới 200 Hz thì nền rất phẳng, dễ tách khỏi giọng.
+- Nâng ngưỡng không giải quyết được: tiếng ù dao động 20 lần, ngưỡng nào cũng lọt hoặc cắt mất lời.
+- Chấm bằng câu thật trộn tiếng ồn cùng phổ: thời gian nhận ra dứt lời giảm từ 340 xuống 60 ms, 0 ms lời bị cắt ở mọi mức giọng đã thử (mốc dứt lời: nhỏ hơn 12% mức giọng to).
+
+### Máy chủ của trang báo hết chữ
+Theo dõi 7 lượt Claude: sau khi bấm dừng 220–300 ms, chữ cuối về dồn dập rồi tới `TranscriptEndpoint` và `TranscriptStreamEnd`. Nút của Claude về nghỉ **ngay** khi bấm dừng, nên trạng thái nút không cho biết chữ đã về đủ chưa. WebSocket cũng **không đóng** trong ít nhất một giây sau đó, nên không dùng việc đóng kết nối làm dấu hiệu được.
+
 ### Bơm âm thanh ngay trong trang (đã bỏ, giữ để tham khảo)
 Track tạo từ `AudioContext` bị kẹt `suspended`. `MediaStreamTrackGenerator` chạy được với MediaRecorder và WebRTC, nhưng là API phi chuẩn của Chromium.
 
@@ -107,6 +121,7 @@ Track tạo từ `AudioContext` bị kẹt `suspended`. `MediaStreamTrackGenerat
 | Hai bộ thử dùng chung cổng | Lỗi ngẫu nhiên, trông như lỗi sản phẩm |
 | Môi trường khởi động dở không được dọn | Lần chạy sau hỏng dây chuyền |
 | `pkill -f` theo mẫu rộng | Giết nhầm server khác, hoặc chính lệnh đang chạy |
+| Người dùng bấm F9 đúng lúc agent đang chạy `file` | Lượt thử bị cắt ngang. Đã chặn: `stop` chỉ dừng lượt thu từ micro |
 | Chạy server từ phiên của agent | Phiên bị ngắt thì server tắt theo |
 
 Cách làm tốt: "nhận dạng" bằng nốt nhạc. Biết chính xác từ nào mất, mất bao nhiêu ms đầu và cuối, không phụ thuộc chất lượng nhận dạng.
@@ -122,6 +137,8 @@ Ghi lại để không ai đi lại đường cũ.
 | Phải dạy công thức cho từng trang | Bốn trang đều tự dò được |
 | Cửa sổ ẩn là đủ cho mọi trang | Gemini cần được vẽ thật |
 | Bù `IntersectionObserver`, `ResizeObserver`, kết thúc hoạt ảnh sẽ cứu Gemini | Không đủ, đã gỡ bỏ cho gọn mã |
+| Kết nối nhận dạng đóng lại là dấu hiệu hết chữ | Claude giữ kết nối mở; phải dựa vào tin kết thúc |
+| Micro ồn thì phải nâng ngưỡng | Ồn là ù trầm; lọc bỏ âm trầm mới đúng |
 | PipeWire bị treo khi không lượt nào chạy | PipeWire khỏe; lệnh bị gửi nhầm profile Chrome |
 | Điều khiển qua DevTools cho chắc | Tác giả MicPipe báo từng bị bắt xác minh; quyền `debugger` cũng quá rộng |
 

@@ -2,7 +2,7 @@
 
 Giữ `F9`, nói, nhả phím: chữ hiện ở con trỏ, trong bất kỳ ứng dụng nào. Nguồn nhận dạng là nút đọc chính tả của Claude, Grok, ChatGPT, Gemini đã đăng nhập trong Chrome. Không dùng API, không tốn phí API.
 
-Linux, PipeWire, Hyprland. Khoảng **1 đến 1,5 giây** từ lúc nhả phím tới lúc có chữ.
+Linux, PipeWire, Hyprland. Khoảng **0,5 đến 0,7 giây** từ lúc nhả phím tới lúc có chữ với Claude và Grok, 1 đến 1,7 giây với ChatGPT và Gemini.
 
 ## Bắt đầu
 Lần đầu: làm theo [docs/03-van-hanh-go-loi.md](docs/03-van-hanh-go-loi.md), mục 1. Sau đó:

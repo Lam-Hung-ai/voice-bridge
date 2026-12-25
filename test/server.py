@@ -45,10 +45,12 @@ async def ws(c):
         a.feed(list(array.array("f", m)))
         if int(q.get("interim", 0)) and a.text() != seen: seen = a.text(); await c.send(json.dumps({"text": seen}))
     await asyncio.sleep(int(q.get("final", 0)) / 1000)
-    t = a.log(); w = t.split()
+    t = a.log() + ("." if "cham" in q else ""); w = t.split()
     if "fix" in q and len(w) > 2:  # bản sửa cuối về trễ
         await c.send(json.dumps({"text": " ".join(w[:-2])})); await asyncio.sleep(int(q["fix"]) / 1000)
     await c.send(json.dumps({"text": t, "final": True}))
+    if int(q.get("bao", 0)): await c.send(json.dumps({"type": "xong", "ok": True}))
+    if "sau" in q: await asyncio.sleep(int(q["sau"]) / 1000); await c.send(json.dumps({"text": t + " tam"}))  # chữ còn đến sau cả tin báo xong
 async def main():
     async def slow(c, r): await asyncio.sleep(int(dict(urllib.parse.parse_qsl(urllib.parse.urlparse(r.path).query)).get("conn", 0)) / 1000)
     async with serve(ws, "127.0.0.1", PORT + 1, process_request=slow, compression=None): await asyncio.Future()

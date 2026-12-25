@@ -10,7 +10,7 @@ Ba việc chạy độc lập để không việc nào làm chậm việc nào:
   Player   phát âm thanh đó vào micro ảo khi trang thật sự đang nghe, tua lại được
   attempt  điều khiển một trang; hỏng thì phát lại lượt nói cho lần thử sau
 """
-import array, asyncio, collections, fcntl, json, os, signal, subprocess, sys, threading, time
+import array, asyncio, collections, fcntl, json, os, re, signal, subprocess, sys, threading, time
 from pathlib import Path
 
 EXT_ID = "amhcioodpgpempepjkchdoaodfhaedjg"
@@ -26,7 +26,10 @@ ALIAS = {"chatgpt": "chatgpt.com", "gemini": "gemini.google.com", "claude": "cla
 MS = 20
 FRAME = 48 * MS * 2          # s16 mono 48 kHz
 SILENCE = bytes(FRAME)
-QMIN = 120                   # dưới mức này luôn là im lặng
+QMIN = 40                    # dưới mức này luôn là im lặng
+RISE = 1.7                   # to hơn nền chừng này lần thì tính là có tiếng. Nền thật trong dải giọng nói rất phẳng: p95 chỉ bằng 1,3 lần p5
+DEEP = 20                    # nhỏ hơn giọng chính chừng này lần thì là tiếng động trong phòng, không phải lời nói
+HP0, HP1, HP2 = 0.9286, -1.8521, 0.8623  # lọc bỏ dưới 200 Hz (Butterworth bậc 2 ở 12 kHz)
 HANG = 6                     # giữ 120 ms sau âm cuối: phụ âm cuối thường rất nhỏ
 TAIL = int(os.environ.get("WEBSTT_TAIL", 5))  # khung phát thêm để âm cuối qua hết ống, PipeWire và Chrome
 # Trang cần nghe thêm im lặng sau âm cuối (ms), nếu không máy chủ của nó chốt sớm và bỏ mất câu cuối. Đo trên trang thật: docs/04-kinh-nghiem.md, mục 3.
@@ -45,6 +48,10 @@ def sparse(text, audio):
     """Chữ ít bất thường so với thời gian có tiếng. Đo thật: lượt bị cụt 2,5 đến 6 ký tự/giây, lượt đủ từ 14 trở lên."""
     n = sum(2.5 if "\u2e80" <= c <= "\uffef" else 1 for c in text); secs = audio.n_loud * MS / 1000
     return secs >= 2.5 and n / secs < 8
+def no_dot(s):
+    """Trang nào cũng tự thêm dấu chấm ở cuối lượt nói, người dùng không muốn. Giữ "?", "!", "..." và chữ viết tắt như "v.v."."""
+    if re.search(r"(\.\.|(?<!\w)([^\W\d_]\.){2,}|^\W)$", s): return s
+    return s.removesuffix(".").removesuffix("。")
 class Fail(Exception):
     def __init__(self, msg, retry=False): super().__init__(msg); self.retry = retry
 
@@ -81,20 +88,32 @@ def real_mic():
 
 
 class Audio:
-    """Toàn bộ âm thanh của một lượt, kèm nhãn khung nào có tiếng. Giữ lại hết để phát lại được."""
+    """Toàn bộ âm thanh của một lượt, kèm mức to nhỏ từng khung. Giữ lại hết để phát lại được."""
     def __init__(self):
-        self.f, self.loud, self.peaks = [], [], collections.deque(maxlen=250)
-        self.thr, self.last_loud, self.n_loud = QMIN, -1, 0
+        self.f, self.lv, self.recent = [], [], collections.deque(maxlen=250)
+        self.thr, self.last_loud, self.z, self.floor, self.top = QMIN, -1, None, 0, 0
         self.stopped = self.closed = False  # đã nhấn dừng / không còn khung nào nữa
 
-    def add(self, frame):
-        p = max(map(abs, array.array("h", frame)[::8])); self.peaks.append(p)
-        if len(self.peaks) >= 25 and len(self.f) % 5 == 0:  # ngưỡng theo tiếng ồn nền, nhưng không vượt 1/4 mức giọng
-            s = sorted(self.peaks); self.thr = max(QMIN, min(2 * s[len(s) // 20], s[len(s) * 95 // 100] // 4))
-        loud = p >= self.thr
-        if loud: self.last_loud = len(self.f); self.n_loud += 1
-        self.loud.append(loud); self.f.append(frame)
+    def level(self, frame):
+        """Độ to trong dải giọng nói. Bỏ phần dưới 200 Hz: tiếng ù của quạt, bàn, micro nằm hết ở đó và to hơn cả giọng."""
+        a = array.array("h", frame); e = 0.0
+        x1, x2, y1, y2 = self.z or (sum(a[:4]), sum(a[:4]), 0.0, 0.0)  # khởi đầu ngay tại mức lệch sẵn có, khỏi tạo tiếng bụp giả
+        for p, q, r, s in zip(a[::4], a[1::4], a[2::4], a[3::4]):  # 12 kHz là đủ
+            x = p + q + r + s; y = HP0 * (x - 2 * x1 + x2) - HP1 * y1 - HP2 * y2
+            x2, x1, y2, y1 = x1, x, y1, y; e += y * y
+        self.z = [x1, x2, y1, y2]; return (e / (len(a) // 4)) ** 0.5 / 4
 
+    def add(self, frame):
+        v = self.level(frame); self.lv.append(v); self.recent.append(v); self.f.append(frame); n = len(self.lv)
+        if n >= 25 and n % 5 == 0:  # ngưỡng theo tiếng ồn nền, nhưng không vượt 1/4 mức giọng (trừ khi cả lượt chỉ có nền); áp dụng lại cho cả các khung trước
+            s = sorted(self.recent); lo, hi = self.floor, self.top = s[len(s) // 20], s[len(s) * 95 // 100]
+            self.thr = max(QMIN, min(max(RISE * lo, hi / DEEP), max(hi / 4, 1.4 * lo)))
+            self.last_loud = next((i for i in range(n - 1, -1, -1) if self.lv[i] >= self.thr), -1)
+        elif v >= self.thr: self.last_loud = n - 1
+
+    def loud(self, i, j=None): return any(v >= self.thr for v in self.lv[i:j or i + 1])
+    @property
+    def n_loud(self): return sum(v >= self.thr for v in self.lv)
     @property
     def speech(self): return self.n_loud >= 4
 
@@ -139,7 +158,7 @@ class Player(threading.Thread):
     def next(self):
         a, n = self.a, len(self.a.f)
         # Đang trễ so với người nói: rút ngắn khoảng nghỉ, nhưng chừa 60-120 ms để còn ranh giới câu, và 60 ms trước âm kế tiếp.
-        while n - self.pos > CUSHION and self.quiet >= (3 if n - self.pos > 12 else 6) and not any(a.loud[self.pos:self.pos + 4]):
+        while n - self.pos > CUSHION and self.quiet >= (3 if n - self.pos > 12 else 6) and not a.loud(self.pos, self.pos + 4):
             self.at[self.pos] = self.clock; self.pos += 1; self.skipped += 1
         if self.pos >= n and not a.stopped and not self.filling:
             self.filling = True; self.gaps += self.quiet == 0  # hụt giữa lúc đang có tiếng
@@ -147,7 +166,7 @@ class Player(threading.Thread):
         self.filling = False
         if self.pos >= n: return SILENCE
         i = self.pos; self.at[i] = self.clock; self.pos += 1
-        self.quiet = 0 if a.loud[i] else self.quiet + 1
+        self.quiet = 0 if a.loud(i) else self.quiet + 1
         return a.f[i]
 
     def check(self):
@@ -161,7 +180,7 @@ class Player(threading.Thread):
         """Trang vừa tự đóng micro. Tiếng phát ra quanh lúc đó có thể đã mất: lùi về chỗ nghỉ gần nhất."""
         self.open.clear(); self.drained = False
         i = self.pos
-        while i > max(0, self.pos - 50) and any(self.a.loud[max(0, i - 4):i]): i -= 1
+        while i > max(0, self.pos - 50) and self.a.loud(max(0, i - 4), i): i -= 1
         self.pos = i; self.quiet = 0
 
 
@@ -172,7 +191,7 @@ class Turn:
         self.plan, self.file, self.learn = plan, file, learn
         self.audio, self.stop, self.cancelled = Audio(), asyncio.Event(), False
         self.result = asyncio.get_running_loop().create_future()
-        self.t0, self.t_stop, self.t_first, self.warn, self.best = now(), None, None, [], None
+        self.t0, self.t_stop, self.t_first, self.t_closed, self.warn, self.best = now(), None, None, None, [], None
 
     def end(self):
         if not self.t_stop: self.t_stop = now()
@@ -322,7 +341,7 @@ class Daemon:
             else: t.finish({"type": "error", "error": str(e)}); t.cancelled = True
             t.end()
         finally:
-            a.stopped = a.closed = True
+            a.stopped = a.closed = True; t.t_closed = now()
             if self.rec is t and t.file: self.rec = None
             if proc and proc.returncode is None: proc.kill(); await proc.wait()
 
@@ -402,10 +421,12 @@ class Daemon:
             await asyncio.to_thread(p.join, 1)
 
     def pack(self, t, at, m, t_begin, backlog):
-        r = {k: m.get(k) for k in ("type", "text", "recipe", "warn", "api", "uses", "audioContext") if m.get(k)}
-        r.setdefault("text", ""); r["trang"] = at.host
+        r = {k: m.get(k) for k in ("type", "text", "recipe", "warn", "api", "uses", "audioContext", "chot") if m.get(k)}
+        r["text"] = no_dot(r.get("text", "")); r["trang"] = at.host
         r["ms"] = {**m.get("ms", {}), "mo_mic": round((at.t_mic - t_begin) * 1000) if at.t_mic else None, "ton_dong": backlog,
-                   "xa": round((at.t_end - t.t_stop) * 1000) if at.t_end and t.t_stop else None}
+                   "xa": round((at.t_end - t.t_stop) * 1000) if at.t_end and t.t_stop else None,
+                   "thu_them": round((t.t_closed - t.t_stop) * 1000) if t.t_closed and t.t_stop else None}
+        r["nen_giong"] = [round(t.audio.floor), round(t.audio.top)]
         r["bo_im_lang_ms"] = at.player.skipped * MS
         r["nhip_chu"] = round(len(r["text"]) / max(0.5, t.audio.n_loud * MS / 1000), 1)  # ký tự trên giây có tiếng
         if at.player.gaps: r["hut_tieng"] = at.player.gaps
@@ -416,7 +437,7 @@ class Daemon:
         t.finish(r); log(f"✓ {r['trang']}  {r['ms'].get('tong', 0) / 1000:.2f} giây  {r['text']}"); self.last = r; self.failed.pop(r["trang"], None)
         try:  # chỉ ghi số đo, không ghi nội dung nói
             STATS.parent.mkdir(parents=True, exist_ok=True)
-            with STATS.open("a") as f: f.write(json.dumps({"luc": int(time.time()), "trang": r["trang"], "giay_noi": r["giay_noi"], "so_doan": r["so_doan"], "nhip": r["nhip_chu"], "ms": r["ms"]}) + "\n")
+            with STATS.open("a") as f: f.write(json.dumps({"luc": int(time.time()), "trang": r["trang"], "giay_noi": r["giay_noi"], "so_doan": r["so_doan"], "nhip": r["nhip_chu"], "nen_giong": r["nen_giong"], "chot": r.get("chot"), "ms": r["ms"]}) + "\n")
         except OSError: pass
 
     # ---------- lệnh ----------
@@ -452,7 +473,7 @@ class Daemon:
             return {"type": "ok"} if op == "start" else await t.result
         if op in ("stop", "cancel"):
             t = self.rec
-            if not t: raise Fail("chưa bắt đầu")
+            if not t or (op == "stop" and t.file): raise Fail("chưa bắt đầu")  # nhả phím không được cắt ngang một lượt đọc từ file
             self.rec = None; t.cancelled = op == "cancel"; t.end()
             return await t.result
         if op == "retry":  # phát lại lượt vừa rồi, ví dụ sang trang khác

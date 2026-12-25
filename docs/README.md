@@ -7,8 +7,9 @@
 | Cài đặt, xử lý sự cố, thêm trang mới | [03-van-hanh-go-loi.md](03-van-hanh-go-loi.md) |
 | Biết vì sao làm vậy, tránh lỗi cũ | [04-kinh-nghiem.md](04-kinh-nghiem.md) |
 | Số đo độ trễ và việc nên làm tiếp | [05-so-do-do-tre.md](05-so-do-do-tre.md) |
+| Mỗi bản đã cải thiện gì, trước và sau | [07-nhat-ky-cai-tien.md](07-nhat-ky-cai-tien.md) |
 | Các dự án tương tự, rủi ro điều khoản | [06-khao-sat.md](06-khao-sat.md) |
 
 Agent: bắt đầu từ [`../AGENTS.md`](../AGENTS.md).
 
-**Giữ tài liệu đúng:** đổi hằng số, giao thức hay luồng thì sửa tài liệu 02 trong cùng lần sửa. Gặp lỗi mất công tìm thì thêm vào tài liệu 04, kể cả giả thuyết sai. Có số đo mới thì thêm vào 05, ghi rõ phiên bản và điều kiện đo.
+**Giữ tài liệu đúng:** đổi hằng số, giao thức hay luồng thì sửa tài liệu 02 trong cùng lần sửa. Gặp lỗi mất công tìm thì thêm vào tài liệu 04, kể cả giả thuyết sai. Có số đo mới thì thêm vào 05, ghi rõ phiên bản và điều kiện đo. Mỗi bản mới thêm một mục vào 07.

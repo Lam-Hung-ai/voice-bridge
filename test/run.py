@@ -4,7 +4,7 @@
 # dependencies = ["websockets>=13"]
 # ///
 """Kiểm thử cả đường ống. Mỗi nhóm có PipeWire, màn hình ảo, trình duyệt, daemon riêng, nên chạy song song được và không đụng máy thật.
-  run.py [--src DIR] [nhóm...]      nhóm: tên@N đặt TAIL=N; kieu_a kieu_b kieu_c loi1 loi2 loi3 mic ben claude grok chatgpt gemini hypr (mặc định: tất cả trừ hypr, nhóm này mở cửa sổ trên Hyprland thật)"""
+  run.py [--src DIR] [nhóm...]      nhóm: tên@N đặt TAIL=N; kieu_a kieu_b kieu_c loi1 loi2 loi3 ket mic ben claude grok chatgpt gemini hypr (mặc định: tất cả trừ hypr, nhóm này mở cửa sổ trên Hyprland thật)"""
 import array, asyncio, json, math, os, random, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.request
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; SRC = HERE.parent
@@ -132,6 +132,11 @@ def g_loi1(e):
     for _ in range(5): j = e.bg("file", w, "ws.localhost"); time.sleep(random.uniform(.05, .5)); e.cli("cancel"); j["join"]()
     r = e.cli("file", w, "ws.localhost"); e.ck("bấm rồi hủy liên tục 5 lần, lượt sau vẫn đúng", r[0] == ref, r[0] + r[1][-120:])
     time.sleep(1.2); e.ck("  sau đó trang nghỉ, ô nhập trống, không gửi gì", e.js("ws", idle) is True and e.js("ws", "sent") == 0)
+    j = e.bg("file", w, "ws.localhost"); time.sleep(.8); e.cli("start"); r2 = e.cli("stop"); r = j["join"](); e.ck("bấm phím nói khi đang chạy một file: không cắt ngang, không trả chữ của file", r[0] == ref and "chưa bắt đầu" in r2[1], r2[0] + r2[1][:60])
+    e.js("ws", "q.cham=1"); r = e.cli("file", w, "ws.localhost"); e.js("ws", "delete q.cham"); e.ck("trang thêm dấu chấm cuối: đã bỏ", r[0] == ref, r[0][-20:])
+    import importlib.util as iu; sp = iu.spec_from_file_location("daemon", SRC / "daemon.py"); d = iu.module_from_spec(sp); sp.loader.exec_module(d)
+    bad = [(a, d.no_dot(a)) for a, b in {"Xong. Rồi.": "Xong. Rồi", "Thật à?": "Thật à?", "Hay!": "Hay!", "Để xem...": "Để xem...", "cam, táo, v.v.": "cam, táo, v.v.", "bản 3.5.": "bản 3.5", "好的。": "好的", ".": ".", "": ""}.items() if d.no_dot(a) != b]
+    e.ck("  giữ ?, !, ..., v.v. và dấu chấm giữa câu", not bad, str(bad))
     # hai lượt gối nhau: lượt 2 bắt đầu khi trang còn xử lý lượt 1
     v = e.T / "v.wav"; ref2, _ = speech(v, 5, seed=9); j = e.bg("file", w, "ws.localhost"); time.sleep(sec + .5); r2 = e.cli("file", v, "ws.localhost"); r1 = j["join"]()
     e.ck("nói lượt 2 khi lượt 1 chưa xong: cả hai đủ chữ", (r1[0], r2[0]) == (ref, ref2), f"{r1[0]} / {r2[0]} | {ref2}")
@@ -148,6 +153,18 @@ def g_loi2(e):
         n += 1; r = e.cli("file", w, "fix.localhost"); time.sleep(1)
         if r[0] == ref: break
     e.ck("trang sửa chữ muộn 1 giây: phát hiện và tự chờ lâu hơn", r[0] == ref, f"đủ chữ từ lượt {n}")
+def g_ket(e):
+    """Tin báo hết chữ: tự học, dùng được, và không bao giờ làm mất chữ khi mạng chậm hoặc trang đổi cách làm."""
+    w = e.T / "w.wav"; ref, _ = speech(w, 8, [(4, 300)], seed=6); h = "kt.localhost"
+    def go(name, want=lambda d: True, ref=ref):
+        r = e.cli("file", w, h); d = json.loads(r[1].splitlines()[-1]) if r[0] else {}; time.sleep(1.1)
+        e.ck(name, r[0] == ref and want(d), f"{d.get('chot')}, chờ {d.get('ms', {}).get('cho_on_dinh')}ms" + ("" if r[0] == ref else f"; {r[0]} | {ref} {r[1][:90]}")); return d
+    for i in range(3): go(f"học, lượt {i + 1}", lambda d: d["chot"] == "đứng yên")
+    for i in range(2): go(f"đã học, lượt {i + 1}: chốt ngay khi có tin", lambda d: d["chot"] == "tin kết thúc" and d["ms"]["cho_on_dinh"] < 200)
+    e.js("kt", "q.final=1100"); go("mạng chậm 1,1 giây, chữ cũ đứng yên: vẫn đợi đủ câu", lambda d: d["chot"] == "tin kết thúc")
+    e.js("kt", "q.final=80;q.bao=0"); go("trang thôi gửi tin: vẫn đủ chữ", lambda d: d["chot"] == "đứng yên"); go("  lượt sau quay về cách cũ", lambda d: d["ms"]["cho_on_dinh"] < 1300)
+    e.js("kt", "q.bao=1"); [e.cli("file", w, h) for _ in range(4)]; e.js("kt", "q.sau=400"); e.cli("file", w, h); time.sleep(1.2)
+    r = e.cli("last"); e.ck("chữ đến sau tin báo hết: phát hiện được", "text_muon" in r[1], r[1][-90:]); go("  và thôi tin tin đó", lambda d: d["chot"] == "đứng yên", ref + " tam")
 def g_loi3(e):
     w = e.T / "w.wav"; ref, sec = speech(w, 8, [(4, 300)], seed=3)
     j = e.bg("file", w, "ok.localhost"); time.sleep(.9); os.killpg(e.procs["daemon"].pid, signal.SIGKILL); j["join"](); t = time.time()
@@ -236,6 +253,7 @@ GROUPS = {**{f"kieu_{x}": (g_kieu(x), [f"{x}.{x}.html"]) for x in "abc"},
           "loi1": (g_loi1, ["ep.d.html?rec=ws&conn=150&interim=1&final=100&endpoint=900", "ws.d.html?rec=ws&conn=250&interim=1&final=700"]),
           "loi2": (g_loi2, ["dead.d.html?dead=1", "strict.d.html?strict=1&rec=mr", "fix.d.html?rec=ws&interim=1&final=50&fix=1000", "ok.d.html?rec=mr&final=300"]),
           "loi3": (g_loi3, ["ok.d.html?rec=mr&final=300"]),
+          "ket": (g_ket, ["kt.d.html?rec=ws&conn=100&interim=1&final=80&nhanh=1&bao=1"]),
           "mic": (g_mic, ["ok.d.html?rec=ws&conn=100&interim=1&final=100"]), "ben": (g_ben, ["m1.d.html?rec=mr&final=100", "m2.d.html?rec=ws&interim=1&final=70"]),
           "hypr": (g_hypr, ["ws.d.html?rec=ws&conn=150&interim=1&final=100", "strict.d.html?rec=mr&strict=1&final=300"]),
           **{n: (bench(n), [f"{n}.d.html?{PROFILE[n]}"]) for n in PROFILE}}

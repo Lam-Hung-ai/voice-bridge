@@ -1,0 +1,63 @@
+# Nhật ký cải tiến
+
+Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
+
+## 0.20.2 — 25/12/2026: nhanh hơn 2,5 lần
+
+### Kết quả
+
+Giọng thật, micro thật, phím F9, trang Claude. Tính từ lúc nhả phím tới lúc có chữ, trung vị (thấp–cao), đơn vị ms.
+
+| Khâu | 0.19 (14 lượt) | 0.20.2 (10 lượt) | Thay đổi |
+|---|---|---|---|
+| **Tổng** | 1294 (717–1543) | **518** (456–645) | **−60%** |
+| Nhận ra người nói đã dứt lời (`xa`) | 488 (84–604) | 108 (54–237) | −78% |
+| Claude xử lý (`trang_xu_ly`) | 282 (265–320) | 292 (266–312) | không đổi |
+| Chờ chữ cuối (`cho_on_dinh`) | 504 (346–711) | 112 (93–117) | −78% |
+
+10/10 lượt ra chữ, không lỗi. Câu 64 giây không chậm hơn câu 4 giây. Grok, đo bằng câu mẫu: 967 → 600. ChatGPT và Gemini gần như không đổi vì phần lớn thời gian là của trang. Số đầy đủ: [05-so-do-do-tre.md](05-so-do-do-tre.md).
+
+### 1. Nhận biết dứt lời trong nền ồn
+
+- **Trước:** đo đỉnh sóng thô. Nền ồn thì tưởng còn đang nói, lượt nào cũng chờ hết 300 ms.
+- **Nguyên nhân:** tiếng ồn của micro gần như toàn bộ là ù trầm dưới 100 Hz, to hơn cả giọng và dao động 20 lần. Nâng ngưỡng không giải quyết được.
+- **Đã đổi** (`Audio.level`, `Audio.add` trong `daemon.py`):
+  - Lọc bỏ dưới 200 Hz rồi mới đo độ to.
+  - Ngưỡng bằng 1,7 lần nền. Tiếng động nhỏ hơn giọng chính 20 lần thì bỏ qua, kể cả người khác nói ở xa.
+  - Ngưỡng mới được áp dụng lại cho các khung đã thu.
+  - Cả lượt chỉ có tiếng nền thì không còn bị coi là có lời.
+- **Đo được:** với câu thật trộn tiếng ồn cùng phổ, thời gian thu thêm sau khi nhả phím giảm từ 340 xuống 60 ms, không cắt lời ở mọi mức giọng đã thử.
+
+### 2. Trả chữ ngay khi máy chủ báo hết chữ
+
+- **Trước:** chờ chữ đứng yên khoảng nửa giây vì không biết còn chữ nào sắp về không.
+- **Phát hiện:** Claude luôn gửi một tin kết thúc sau chữ cuối. Grok cũng có tin tương tự.
+- **Đã đổi** (`shape`, `harvest`, `doJob` trong `ext/page.js`): trang **tự học** loại tin chỉ đến đúng một lần và sau cùng. Ba lượt liền giống nhau mới dùng, sai một lần là học lại. Không có dòng nào viết riêng cho từng trang.
+- **An toàn hơn trước:** đã biết trang có tin kết thúc mà tin chưa tới thì chờ thêm, nên mạng chậm không làm cụt câu.
+- **Riêng tư:** chỉ xem tên trường và loại tin, không lưu nội dung.
+
+### 3. Bỏ dấu chấm cuối lượt nói
+
+- Trang nào cũng tự thêm dấu chấm ở cuối. Giờ webstt bỏ dấu **cuối cùng** trước khi chèn chữ (`no_dot` trong `daemon.py`).
+- Giữ nguyên `?`, `!`, `...`, chữ viết tắt như `v.v.` và mọi dấu chấm ở giữa.
+- Đã thử 20 lượt trên bốn trang thật: không lượt nào còn dấu chấm cuối, dấu hỏi và dấu chấm giữa câu còn nguyên.
+
+### 4. Sửa lỗi: F9 cắt ngang lượt đọc từ file
+
+Nhả F9 khi một lệnh `file` đang chạy từng làm lượt đó dừng sớm, và chữ của file bị dán vào cửa sổ đang dùng. Giờ `stop` chỉ dừng lượt thu từ micro.
+
+### 5. Công cụ đo và kiểm thử
+
+- `trace` ghi thêm sự kiện mạng (chỉ hình dạng tin).
+- Số đo có thêm `thu_them`, `chot`, `nen_giong`.
+- Nhóm kiểm thử mới `ket`: học tin kết thúc, mạng chậm, trang thôi gửi tin, chữ đến sau cả tin kết thúc. `loi1` có thêm bài cho mục 3 và 4.
+
+### Còn tồn đọng
+
+- Lượt đầu sau khi micro ngủ mất khoảng 0,48 giây mới thu được tiếng. Nói cùng lúc nhấn phím cũng có thể mất từ đầu (nghi ngờ, chưa chứng minh). Cách xử lý là giữ micro luôn sẵn sàng; người dùng chưa quyết.
+- `sparse()` (nghi thiếu chữ) kém nhạy hơn trước khi giọng nhỏ, vì cách đo mới tính ít khung có tiếng hơn. Chỉ đáng kể với Gemini.
+- Gemini vẫn hay cụt câu cuối (3/5 đủ), nên chỉ để dự phòng.
+
+## 0.19 — 25/12/2026: bản đầu tiên trên GitHub
+
+Chạy được từ đầu tới cuối: giữ F9, nói, nhả, chữ hiện ở con trỏ, qua bốn trang Claude, Grok, ChatGPT, Gemini. Những lỗi đã sửa trước bản này nằm ở [04-kinh-nghiem.md](04-kinh-nghiem.md).
