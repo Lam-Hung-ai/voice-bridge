@@ -1,0 +1,5 @@
+<!doctype html><div id=ed contenteditable=true></div><button id=v>voice</button><script src=common.js></script><script>
+// Kiểu C: âm thanh đi qua WebRTC, một nút bật/tắt
+let on=0,s,a,b,m,c;v.onclick=async()=>{if(!on){on=1;s=await navigator.mediaDevices.getUserMedia({audio:true});a=new RTCPeerConnection;b=new RTCPeerConnection;a.onicecandidate=e=>b.addIceCandidate(e.candidate);b.onicecandidate=e=>a.addIceCandidate(e.candidate);b.ontrack=e=>{const au=new Audio;au.srcObject=e.streams[0];au.muted=true;au.play();c=[];m=new MediaRecorder(e.streams[0]);m.ondataavailable=e=>c.push(e.data);m.start(200)};s.getTracks().forEach(t=>a.addTrack(t,s));await a.setLocalDescription();await b.setRemoteDescription(a.localDescription);await b.setLocalDescription();await a.setRemoteDescription(b.localDescription)}else{on=0;m.onstop=async()=>{ed.innerText=await stt(new Blob(c))};m.stop();s.getTracks().forEach(t=>t.stop())}};
+run('C WebRTC',async()=>{v.userClick();await zz(2700);v.userClick()});
+</script>

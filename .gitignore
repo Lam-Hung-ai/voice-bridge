@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+*.log
+# mẫu âm thanh có thể chứa giọng nói của người thật
+*.wav
+*.m4a
+*.mp3
+*.webm

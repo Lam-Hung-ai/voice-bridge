@@ -1,0 +1,136 @@
+# Kinh nghiệm
+
+Những điều đã trả giá mới biết. Mỗi mục đều có bằng chứng từ máy thật hoặc phép thử; mục nào là suy đoán có ghi rõ. Môi trường: Chrome 159, Hyprland 0.57.2, PipeWire 1.6.12, ngày 25/12/2026.
+
+## 1. Mười bài học quan trọng nhất
+
+1. **Trang mô phỏng đạt 100% vẫn hỏng trên trang thật.** Năm lỗi nặng nhất chỉ lộ ra ở trang thật (mục 2). Chỉ kết luận sau khi chạy lặp trên trang thật.
+2. **Cửa sổ ẩn không có khung hình.** Ở workspace ẩn, `requestAnimationFrame` chạy 0 lần/giây dù `visibilityState` vẫn là `visible`. Trang hỏng theo kiểu rất khó đoán.
+3. **Micro mở chưa có nghĩa là trang đang nghe.** Nhiều trang còn nối máy chủ và bỏ phần tiếng trước đó. Phải đợi dấu hiệu đã gửi âm thanh.
+4. **Ra lệnh bằng trạng thái mong muốn, lặp lại liên tục**, đừng gửi lệnh một lần. Lệnh một lần bị mất hay tới sai thứ tự là micro bị bỏ mở.
+5. **Điều học được phải kiểm chứng được và tự bỏ được.** Một cờ học nhầm (`trusted`) từng làm Claude chậm từ 1 lên 10 giây ở mọi lượt sau.
+6. **Giữ bản thu của cả lượt.** Trang lỗi là chuyện thường; bắt người dùng nói lại mới là thất bại.
+7. **Thà không bấm còn hơn bấm nhầm.** Nút gửi của trang có thể tên là "Submit".
+8. **Tối ưu quá tay làm mất ổn định.** Giảm đệm từ 100 xuống 40 ms bớt được 40 ms nhưng gây ngắt đôi từ.
+9. **Nghi ngờ phép đo trước.** Vài con số và vài lần "đạt" đầu tiên là sai do cách đo (mục 5).
+10. **Tiến trình con phải chết theo cha.** Dùng `setpriv --pdeathsig KILL`, đừng trông vào khối `finally`.
+
+## 2. Lỗi chỉ trang thật mới lộ ra
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+|---|---|---|
+| Claude trả trống | Không có khung hình nên Claude kẹt ở một `textarea` tạm phủ lên ô thật đang bị `inert`. Chữ vào ô thật, webstt đọc ô tạm | Tự cấp nhịp khung hình; coi các ô chồng nhau là một |
+| Grok chờ thừa 4 giây | `id` của nút sinh mới sau mỗi lượt, tưởng trang chưa xong | Không so `id` khi xét trạng thái nghỉ |
+| Gemini không phản ứng, cả với cú bấm thật | Bản đã đăng nhập cần cửa sổ được vẽ. Tự cấp `requestAnimationFrame`, giả `IntersectionObserver`/`ResizeObserver`, kết thúc hoạt ảnh đều không đủ | Màn hình ảo headless 15 Hz |
+| Gemini trả cụt | Xem mục 3 | Thêm im lặng cuối, tự phát hiện, chuyển trang |
+| Claude chậm 10 giây | Học nhầm là cần phím thật, mà phím không tới cửa sổ | Chỉ tin khi thấy sự kiện `isTrusted` tới nút |
+| Mọi lượt hỏng sau khi khởi động lại máy | Extension có ở hai profile, server chỉ nhớ kết nối sau cùng | Mỗi kết nối một danh sách tab |
+| Ô nháp của người dùng có thể bị xóa | `claude.ai/new` dùng chung nháp giữa các tab | Sao lưu chữ lạ trước khi dọn |
+
+## 3. Vì sao Gemini trả cụt
+
+Theo dõi từng gói tin: ở cả 5 lượt, trang gửi đi **cùng lượng âm thanh, tới giây cuối**. Lượt cụt là lượt máy chủ trả lời sớm (215–260 ms sau khi dừng), lượt đủ trả lời muộn hơn (320–420 ms). Chữ bị cụt luôn dừng ở **cuối một câu**: máy chủ chỉ trả các câu đã chốt và bỏ câu đang dở.
+
+| Im lặng thêm sau âm cuối | Đủ câu |
+|---|---|
+| 0 | 5/10 |
+| 0,6 giây, thử lần đầu với một đoạn | 5/5 |
+| 1,2 giây, cùng đoạn đó | 5/5 |
+| 0,6–1,2 giây, nhiều đoạn khác nhau | Vẫn cụt ở vài đoạn |
+
+Tức là đỡ nhiều nhưng **không dứt điểm**, nên Gemini chỉ làm dự phòng. Cụt thì phát lại trên chính Gemini thường cụt y như cũ.
+
+## 4. Kiến thức nền đã đo
+
+### Bấm nút bằng mã
+| Cách | Nút nghe `click` | Nút nghe `pointerdown` | `isTrusted` | Mở khóa `AudioContext` |
+|---|---|---|---|---|
+| `el.click()` | Được | **Không** | Không | Không |
+| Chuỗi sự kiện đầy đủ | Được | Được | Không | Không |
+| Phím thật từ Hyprland vào nút đang focus | Được | Không | **Có** | **Có** |
+
+- `AudioContext` của trang **vẫn bị khóa kể cả khi micro đã mở**, nếu chưa có thao tác thật.
+- Chrome không tính `Shift` là thao tác của người dùng. `F24` thì có, và vô hại.
+- Cửa sổ không có focus thì `el.focus()` đổi `activeElement` nhưng **không phát sự kiện** `focus`; phải phát bù.
+- `hyprctl dispatch hl.dsp.send_shortcut` gửi được phím tới cửa sổ **ẩn** mà không đổi focus.
+
+### Xóa ô nhập
+| Cách | ProseMirror | Lexical | Quill | Textarea React |
+|---|---|---|---|---|
+| Gán `innerHTML` / `value` | Đạt | Không | Đạt | **Hỏng ngầm** |
+| `execCommand('delete')` | Đạt | Không | Đạt | Đạt |
+| `beforeinput` | Không | Đạt | Không | Không |
+| **Thang cả hai, có kiểm tra** | Đạt | Đạt | Đạt | Đạt |
+
+"Hỏng ngầm": màn hình trống nhưng dữ liệu bên trong còn nguyên, câu cũ hiện lại ở lượt sau.
+
+### Micro ảo và PipeWire
+- Nguồn `Audio/Source/Virtual` hiện thẳng trong Chrome, không cần bọc bằng `module-remap-source`. Chrome chỉ ẩn nguồn loại `monitor`.
+- Phát vào micro ảo **phải nối dây tường minh** (`pw-link`). Quên nối thì thu được im lặng mà không báo lỗi.
+- Nhiều trang cùng nghe một micro ảo được.
+- Mọi cổng micro báo "not available" thì micro ảo tự thành mặc định, dù độ ưu tiên thấp. Cắm micro thật vào là hết.
+- Luồng chưa nối dây không được chạy, nên lệnh ghi vào `pw-cat` bị kẹt vô hạn.
+- Khử vọng và lọc ồn của Chrome được tắt vì cần thời gian thích nghi, có thể làm méo những từ đầu. *(Lý do này là suy luận, chưa đo riêng.)*
+
+### Bơm âm thanh ngay trong trang (đã bỏ, giữ để tham khảo)
+Track tạo từ `AudioContext` bị kẹt `suspended`. `MediaStreamTrackGenerator` chạy được với MediaRecorder và WebRTC, nhưng là API phi chuẩn của Chromium.
+
+### Chrome
+- Chrome bản chính thức không nhận `--load-extension`; Chromium thì có. Vì vậy kiểm thử dùng Chromium, trang thật phải nạp tay.
+- Tắt Developer mode thì extension nạp tay bị vô hiệu ở lần nạp lại kế tiếp.
+- Đọc `chrome.storage` lúc nhận lệnh làm lệnh sau vượt lệnh trước. Nạp sẵn vào bộ nhớ.
+- Headless Chromium chỉ nhận **một** URL trên dòng lệnh.
+
+- Tab nền: `requestAnimationFrame` 0 lần, hẹn giờ 20 ms chỉ chạy 5/150 lần trong 3 giây. Cờ chống làm chậm cứu được hẹn giờ, **không cứu được khung hình**. Vì vậy mỗi trang một cửa sổ riêng, và nhịp chờ lấy từ server.
+
+### Đọc chữ
+- Với bộ soạn thảo không phải textarea, `innerText` của hai đoạn liền nhau ra **hai** dấu xuống dòng. Phải ghép từng đoạn con.
+- Đổi `value` của textarea không tạo thay đổi DOM, `MutationObserver` không thấy; phải đọc lại theo nhịp.
+- Chuẩn hóa NFC và bỏ ký tự độ rộng 0, nếu không so sánh chữ tiếng Việt sẽ sai.
+- Đừng bấm theo tọa độ (cửa sổ đổi cỡ là trúng nút khác) và đừng đọc bằng Ctrl+A (mất focus là chọn cả trang).
+- Extension khác như Grammarly chèn nút và ô nhập vào trang. Phải lọc theo nhãn, đừng đếm vị trí.
+
+### Hyprland
+- Nạp lại cấu hình sẽ xếp lại màn hình ảo sát màn hình thật, trừ khi có quy tắc `hl.monitor`.
+- `wtype` không kích hoạt phím tắt Hyprland, phím đi thẳng vào ứng dụng. Muốn thử phím tắt thì gọi trực tiếp lệnh của nó.
+- Dán trên Omarchy: `hyprctl dispatch 'o.universal_paste'` tự chọn đúng phím cho terminal.
+- Muốn thử chèn chữ mà không đụng người dùng: chạy một Hyprland lồng nhau trong workspace ẩn.
+
+## 5. Bẫy khi đo và kiểm thử
+
+| Bẫy | Hậu quả |
+|---|---|
+| Tính giờ từ lúc nạp xong file thay vì lúc nói xong | Độ trễ báo dư khoảng 1,8 giây |
+| Trang mô phỏng tắt sẵn khóa autoplay | Che mất lỗi `AudioContext` bị khóa |
+| Gọi `reload` nhầm một extension có sẵn của Chromium | Bài thử "đạt" mà không thử gì |
+| Profile thử không bật Developer mode | Tưởng cơ chế tự nạp lại bị hỏng |
+| Hai bộ thử dùng chung cổng | Lỗi ngẫu nhiên, trông như lỗi sản phẩm |
+| Môi trường khởi động dở không được dọn | Lần chạy sau hỏng dây chuyền |
+| `pkill -f` theo mẫu rộng | Giết nhầm server khác, hoặc chính lệnh đang chạy |
+| Chạy server từ phiên của agent | Phiên bị ngắt thì server tắt theo |
+
+Cách làm tốt: "nhận dạng" bằng nốt nhạc. Biết chính xác từ nào mất, mất bao nhiêu ms đầu và cuối, không phụ thuộc chất lượng nhận dạng.
+
+## 6. Giả thuyết đã bị bác bỏ
+
+Ghi lại để không ai đi lại đường cũ.
+
+| Từng nghĩ | Thực tế |
+|---|---|
+| Gemini cụt vì đọc chữ quá sớm | Chờ thêm 4,5 giây chữ không về thêm |
+| Gemini cụt vì trang tự đóng micro khi nghỉ | Micro vẫn mở suốt lượt |
+| Phải dạy công thức cho từng trang | Bốn trang đều tự dò được |
+| Cửa sổ ẩn là đủ cho mọi trang | Gemini cần được vẽ thật |
+| Bù `IntersectionObserver`, `ResizeObserver`, kết thúc hoạt ảnh sẽ cứu Gemini | Không đủ, đã gỡ bỏ cho gọn mã |
+| PipeWire bị treo khi không lượt nào chạy | PipeWire khỏe; lệnh bị gửi nhầm profile Chrome |
+| Điều khiển qua DevTools cho chắc | Tác giả MicPipe báo từng bị bắt xác minh; quyền `debugger` cũng quá rộng |
+
+## 7. Quy tắc bất biến khi sửa mã
+
+- Không bấm nút nào chưa qua `danger()`, `stopBtn()` hoặc `autoStart()`.
+- Không gán thẳng `value` / `innerHTML`.
+- Mọi bước chờ trong một lượt phải qua `during()`, để hủy và mất kết nối luôn có tác dụng.
+- Mọi lối thoát của một lượt đều phải đóng micro và gửi `clean`.
+- Tab của webstt không được mở micro thật.
+- Không `if` theo tên miền trong `page.js`.
+- Không ghi nội dung nói vào tệp số đo.

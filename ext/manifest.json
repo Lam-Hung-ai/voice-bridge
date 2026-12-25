@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "webstt",
+  "version": "0.19",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnIEgHKiO4batzsWzPEmfCo3RfUgoX/g5MYEcdISWI03wjKFjhtgwe/0Zrmy/4oWf0c1fLyg9qpgfz+9w0HuT6ohyDZzR8edy9dF5tYTlzi0fnjqv+bZ6mfJ/CjdJbK/GzSRHsuBKi0WqLpCq/qHg2kviLYq/QRO1bFtuauM5pFEQwzZ8gMY0yggQOvD6RWwdNK+o1l8Ey2xhKtYGAlf1tG0tchq8ZZRXVq3MRU0/ZQoTiuezu1LxZ6LZQB5yZiaj9WCwzElBNhBXh6GuxtHTFTmOCLjRBvPncYyiImPLSBiqMlTCvnD691lMWEHCZCI0MZkcfJwpWP4tLxx1MdQy3QIDAQAB",
+  "permissions": [
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://gemini.google.com/*",
+    "https://claude.ai/*",
+    "https://grok.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*",
+        "https://claude.ai/*",
+        "https://grok.com/*"
+      ],
+      "js": [
+        "page.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*",
+        "https://claude.ai/*",
+        "https://grok.com/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "description": "Nói -> web chat -> chữ. Chỉ hoạt động trên tab do webstt mở."
+}

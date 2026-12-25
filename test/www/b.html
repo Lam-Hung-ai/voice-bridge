@@ -1,0 +1,8 @@
+<!doctype html><x-chat></x-chat><script src=common.js></script><script>
+// Kiểu B: shadow DOM, contenteditable, NHẤN GIỮ, đọc PCM qua AudioWorklet
+const h=document.querySelector('x-chat').attachShadow({mode:'open'});h.innerHTML='<div contenteditable=true role=textbox></div><button data-testid=ptt>mic</button>';
+const b=h.querySelector('button'),d=h.querySelector('div');let s,x,p;
+b.onpointerdown=async()=>{s=await navigator.mediaDevices.getUserMedia({audio:true});x=new AudioContext();await x.audioWorklet.addModule(URL.createObjectURL(new Blob([`registerProcessor('t',class extends AudioWorkletProcessor{process(i){if(i[0][0])this.port.postMessage(i[0][0].slice());return true}})`],{type:'text/javascript'})));const n=new AudioWorkletNode(x,'t');p=[];n.port.onmessage=e=>p.push(e.data);x.createMediaStreamSource(s).connect(n)};
+b.onpointerup=async()=>{s.getTracks().forEach(t=>t.stop());x.close();d.innerText=await stt(new Blob([`F32 ${x.sampleRate}\n`,...p]))};
+run('B AudioWorklet+shadow+hold',async()=>{const f=t=>b.dispatchEvent(new PointerEvent(t,{bubbles:true,composed:true}));f('pointerdown');await zz(2700);f('pointerup')});
+</script>

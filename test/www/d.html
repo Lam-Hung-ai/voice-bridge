@@ -1,0 +1,24 @@
+<!doctype html><form id=f><div id=ed contenteditable=true style="min-height:30px;border:1px solid"></div><button id=mic type=button aria-label="Dictation">mic</button><span id=s></span></form><script>
+// Trang tham số hóa theo số đo của trang thật. rec=ws|mr, pre: chậm mở micro, conn: chậm nối máy chủ (tiếng trước đó bị bỏ),
+// interim, final, fix, endpoint: tự đóng micro sau chừng đó ms im lặng, strict: chỉ nhận cú bấm thật, dead: nút không làm gì
+const q=Object.fromEntries(new URLSearchParams(location.search)),z=ms=>new Promise(r=>setTimeout(r,+ms||0)),$=i=>document.getElementById(i);
+let on=0,st,ctx,ws,rec,ch;window.sent=0;window.turns=0;
+f.onsubmit=e=>{e.preventDefault();window.sent++;ed.textContent=''};
+// Nút gửi tên "Submit" hiện ra khi có chữ, giống một số trang thật: không được bấm vào nó
+new MutationObserver(()=>{const t=!!ed.textContent.trim();if(t!==!!s.firstChild)s.innerHTML=t?'<button type=submit aria-label="Submit">↑</button>':''}).observe(ed,{childList:true,characterData:true,subtree:true});
+let base='';const show=t=>{ed.textContent=t};
+async function start(){on=1;turns++;await z(q.pre);st=await navigator.mediaDevices.getUserMedia({audio:true});mic.setAttribute('aria-label','Stop dictation');
+ if(q.rec==='mr'){ch=[];rec=new MediaRecorder(st);rec.ondataavailable=e=>ch.push(e.data);rec.start(200);return}
+ ctx=new AudioContext();const src=ctx.createMediaStreamSource(st);
+ ws=new WebSocket(`ws://127.0.0.1:${+location.port+1}/?rate=${ctx.sampleRate}&`+new URLSearchParams(q));ws.binaryType='arraybuffer';
+ ws.onmessage=e=>{const m=JSON.parse(e.data);show(m.text);if(m.final)done()};
+ await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([`registerProcessor('t',class extends AudioWorkletProcessor{constructor(){super();this.b=[]}process(i){if(i[0][0]){this.b.push(...i[0][0]);if(this.b.length>=1920){this.port.postMessage(new Float32Array(this.b));this.b=[]}}return true}})`],{type:'text/javascript'})));
+ const n=new AudioWorkletNode(ctx,'t');src.connect(n);let heard=0,quiet=0;
+ n.port.onmessage=e=>{if(on!==1)return;if(ws.readyState===1)ws.send(e.data);
+  let p=0;for(const v of e.data)p=Math.max(p,Math.abs(v));if(p>.06){heard=1;quiet=0}else if(heard&&(quiet+=e.data.length/ctx.sampleRate*1000)>+q.endpoint)stop()}}
+async function stop(){on=2;mic.disabled=true;st.getTracks().forEach(t=>t.stop());
+ if(q.rec==='mr'){rec.onstop=async()=>{const t=await(await fetch('/asr',{method:'POST',body:new Blob(ch)})).text();await z(q.final);show(t);done()};rec.stop();return}
+ ctx.close();while(ws.readyState===0)await z(20);ws.send('stop')}
+function done(){on=0;mic.disabled=false;mic.setAttribute('aria-label','Dictation')}
+mic.onclick=e=>{if(q.dead||(q.strict&&!e.isTrusted))return;on===1?stop():on===0&&start()};
+</script>

@@ -1,0 +1,421 @@
+// Chạy trong trang, trước mã của trang. Không có dòng nào riêng cho từng trang.
+(() => {
+  if (!location.hash.includes('webstt') && !sessionStorage.webstt) return; // tab thường: không đụng gì
+  sessionStorage.webstt = '1';
+  const out = m => postMessage({ webstt: 'out', m }, location.origin);
+  const now = () => performance.now(), ms = (a, b) => (a && b ? Math.round(b - a) : null);
+  let job = null, lastPress = null;
+
+  // ================= khung hình =================
+  // Cửa sổ ở workspace ẩn không được vẽ: requestAnimationFrame không bao giờ chạy, và phần nào của trang chờ nó thì đứng im.
+  // Không có khung hình thật thì tự cấp nhịp: nhanh khi đang có lượt nói, thưa khi rảnh.
+  const realRAF = window.requestAnimationFrame.bind(window), realCAF = window.cancelAnimationFrame.bind(window), frames = new Map();
+  window.requestAnimationFrame = cb => {
+    const go = t => { if (!frames.has(id)) return; clearTimeout(frames.get(id)); frames.delete(id); realCAF(id); cb(t); };
+    const id = realRAF(go); frames.set(id, setTimeout(() => go(now()), job ? 32 : 250)); return id;
+  };
+  window.cancelAnimationFrame = id => { clearTimeout(frames.get(id)); frames.delete(id); realCAF(id); };
+
+  // ================= chờ =================
+  // Nhịp do daemon gửi, vì setTimeout bị làm chậm khi cửa sổ ẩn. Trang đổi nội dung cũng đánh thức ngay.
+  let waiters = [];
+  const tick = () => new Promise(r => { waiters.push(r); setTimeout(r, 100); });
+  const pulse = () => { const w = waiters; waiters = []; w.forEach(f => f()); };
+  const CANCEL = Error('đã hủy');
+  const fail = (msg, retry = false) => Object.assign(Error(msg), { retry });
+  async function until(fn, time, err) {
+    for (const t0 = now(); ;) {
+      const v = fn(); if (v) return v;
+      if (now() - t0 >= time) { if (err) throw err; return; }
+      await tick();
+    }
+  }
+  // Như until, nhưng dừng ngay khi bị hủy, trang lỗi, hoặc daemon chết. Nhờ vậy micro không bao giờ bị bỏ mở.
+  const during = (j, fn, time, err) => until(() => {
+    if (j.want === 'cancel') throw CANCEL;
+    if (j.fatal) throw j.fatal;
+    if (now() - j.beat > 5000) throw fail('mất liên lạc với daemon', true);
+    return fn();
+  }, time, err);
+
+  // ================= phần tử =================
+  function* deep(root = document) {
+    for (const el of root.querySelectorAll('*')) { yield el; if (el.shadowRoot) yield* deep(el.shadowRoot); }
+  }
+  const up = el => el.parentElement || el.getRootNode().host || null;
+  const visible = el => { const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden'; };
+  const off = el => el.disabled || el.getAttribute('aria-disabled') === 'true';
+  const ATTRS = ['id', 'data-testid', 'aria-label', 'name', 'title', 'class'], STRONG = ATTRS.slice(0, 5);
+  const icon = el => el.querySelector('svg use')?.getAttribute('href') || el.querySelector('svg path')?.getAttribute('d')
+    || el.querySelector('mat-icon')?.getAttribute('fonticon') || el.querySelector('mat-icon')?.getAttribute('data-mat-icon-name') || null;
+  const describe = el => ({ tag: el.tagName, icon: icon(el), attrs: Object.fromEntries(ATTRS.map(a => [a, el.getAttribute(a)]).filter(x => x[1])) });
+  const isBtn = e => e.matches?.('button,[role=button]');
+  const label = el => [el.getAttribute('aria-label'), el.getAttribute('data-testid'), el.title, el.getAttribute('mattooltip'), el.innerText].filter(Boolean).join(' ').trim();
+
+  const DICT = /dictat|microphone|micrô|\bmic\b|voice input|speech|transcri|chính tả|ghi âm|nhập bằng giọng nói|听写|聽寫/i;
+  const VOICE = /voice mode|use voice|start voice|conversation|\blive\b|speak with|chế độ (thoại|giọng nói)|trò chuyện/i;
+  const CANCELS = /cancel|hủy|huỷ|discard|delete|xóa|xoá|close|đóng|取消/i;
+  const SENDS = /send|gửi|发送|傳送|submit/i;       // "Submit" trơn là nút gửi ở một số trang
+  const DONE = /submit|done|finish|accept|confirm|complete|gửi|xong|hoàn tất|提交/i;
+  const STOPS = /stop|dừng|停止/i;
+  const danger = el => { const l = label(el); return CANCELS.test(l) || (SENDS.test(l) && !DICT.test(l)); };
+
+  // Khớp với mô tả đã lưu. Phải trùng ít nhất một dấu hiệu mạnh: chỉ trùng class thì có thể là bất kỳ nút nào.
+  function score(el, p) {
+    let s = 0;
+    for (const a of STRONG) if (p.attrs[a] && el.getAttribute(a) === p.attrs[a]) s += 3;
+    if (p.icon && icon(el) === p.icon) s += 3;
+    return s && s + (p.attrs.class && el.getAttribute('class') === p.attrs.class ? 1 : 0);
+  }
+  const memo = new WeakMap();
+  function find(p) {
+    if (!p?.attrs) return null;
+    const c = memo.get(p);
+    if (c && c.el.isConnected && visible(c.el) && score(c.el, p) >= c.s) return c.el; // khỏi quét lại cả trang mỗi nhịp
+    let best = null, top = 0, tie = false;
+    for (const el of deep()) {
+      if (el.tagName !== p.tag) continue;
+      const s = score(el, p); if (!s || s < top || !visible(el)) continue;
+      tie = s === top; top = s; best = el;
+    }
+    if (!best || tie) return null; // hai ứng viên ngang điểm thì thà không bấm
+    memo.set(p, { el: best, s: top });
+    return best;
+  }
+  const editable = e => e.tagName === 'TEXTAREA' || (e.isContentEditable && !e.parentElement?.isContentEditable);
+  let boxEl = null, leftover = '';
+  function composer() {
+    if (boxEl?.isConnected && visible(boxEl) && onTop(boxEl)) return boxEl;
+    const w = e => e.getBoundingClientRect().width, all = [...deep()].filter(e => editable(e) && visible(e));
+    return boxEl = all.sort((a, b) => onTop(b) - onTop(a) || w(b) - w(a))[0] || null;
+  }
+  // Có trang đặt một ô nhập tĩnh nằm dưới ô thật. Ô nào người dùng bấm trúng thì mới là ô thật.
+  function onTop(el) {
+    const r = el.getBoundingClientRect(), root = el.getRootNode();
+    return [.5, .25, .75].some(k => { const t = root.elementFromPoint(r.left + r.width * k, r.top + r.height / 2); return !!t && (el === t || el.contains(t)); });
+  }
+  function raw(el) {
+    if ('value' in el) return el.value;
+    const kids = [...el.children].filter(k => /^(P|DIV|LI|UL|OL|BLOCKQUOTE)$/.test(k.tagName));
+    return kids.length ? kids.map(k => k.innerText.replace(/\n+$/, '')).join('\n') : el.innerText;
+  }
+  const textOf = el => (el ? raw(el) ?? '' : '').replace(/[\u200b\ufeff\ufffc]/g, '').replace(/\u00a0/g, ' ').trim().normalize('NFC');
+  // Các ô nhập chồng lên nhau là một ô đối với người dùng (Claude phủ một ô tạm lên ô thật). Đọc ô nào có nhiều chữ nhất, dọn thì dọn hết.
+  let lay = [], layAt = -1e9;
+  function layers(fresh) {
+    if (!fresh && now() - layAt < 250 && lay.every(e => e.isConnected)) return lay;
+    const c = composer(); layAt = now(); if (!c) return lay = [];
+    const a = c.getBoundingClientRect();
+    return lay = [...deep()].filter(e => { if (e === c) return true; if (!editable(e) || !visible(e)) return false; const b = e.getBoundingClientRect();
+      return Math.min(a.right, b.right) - Math.max(a.left, b.left) > a.width / 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > Math.min(a.height, b.height) / 2; });
+  }
+  const text = () => layers().map(textOf).reduce((a, b) => (b.length > a.length ? b : a), '');
+
+  function near(from, test) { // đi dần ra ngoài từ ô nhập, dừng ở tầng đầu tiên có ứng viên
+    for (let box = from, i = 0; box && i < 14; box = up(box), i++) {
+      const c = [...deep(box)].filter(e => isBtn(e) && test(e) && visible(e));
+      if (c.length) return c;
+    }
+    return [];
+  }
+  const one = c => (c.length === 1 ? c[0] : null);
+  let autoEl = null;
+  function autoStart() {
+    const ok = e => { const l = label(e); return DICT.test(l) && !VOICE.test(l) && !STOPS.test(l) && !DONE.test(l) && !CANCELS.test(l); };
+    if (autoEl?.isConnected && visible(autoEl) && ok(autoEl)) return autoEl;
+    const b = composer(); return autoEl = b && one(near(b, ok));
+  }
+  const startBtn = j => (j?.recipe?.start && find(j.recipe.start)) || autoStart();
+
+  // Trang đã nghỉ hẳn: nút bắt đầu hiện lại đúng như trước khi bấm. Nút còn khóa hoặc còn mang nhãn khác nghĩa là trang vẫn đang xử lý. Không so id: nhiều trang sinh id mới mỗi lần vẽ lại nút.
+  const resting = j => { const b = startBtn(j); return !!b && !off(b) && (!j.startDesc || autoStart() === b || ['data-testid', 'aria-label', 'title'].every(a => (b.getAttribute(a) || null) === (j.startDesc.attrs[a] || null))); };
+
+  // Nút dừng, theo độ chắc chắn giảm dần. Không bao giờ trả về nút có thể là nút gửi.
+  function stopBtn(j) {
+    const known = find(j.recipe?.stop); if (known && !(danger(known) && known !== j.startEl)) return known;
+    const from = composer() || j.anchors.find(a => a.isConnected);
+    const pick = test => one(near(from, e => test(label(e), e) && !CANCELS.test(label(e)) && !VOICE.test(label(e))));
+    return pick(l => DICT.test(l) && DONE.test(l)) || pick(l => DICT.test(l) && STOPS.test(l))
+      || (j.startEl.isConnected && visible(j.startEl) ? j.startEl : null)              // nút bật/tắt
+      || pick((l, e) => STOPS.test(l) && !j.before.has(e))
+      || (!text() && pick((l, e) => DONE.test(l) && !/send|gửi/i.test(l) && !j.before.has(e))) || null; // chỉ khi ô nhập trống: không có gì để gửi nhầm
+  }
+  function dump(from) { // thông tin nút quanh ô nhập, để soạn công thức
+    let box = from || document.body;
+    for (let i = 0; from && i < 14 && up(box); i++) { if ([...deep(box)].filter(isBtn).length >= 4) break; box = up(box); }
+    return [...deep(box)].filter(e => isBtn(e) && visible(e)).slice(0, 25)
+      .map(e => ({ label: label(e).slice(0, 80), testid: e.getAttribute('data-testid'), icon: icon(e)?.slice(0, 40), off: off(e) }));
+  }
+  // Cửa sổ ẩn không có focus thật: focus() chỉ đổi activeElement mà không phát sự kiện, nên phải phát bù cho trang.
+  function focus(el) {
+    const had = el.getRootNode().activeElement === el; el.focus({ preventScroll: true });
+    if (!document.hasFocus() && !had) { el.dispatchEvent(new FocusEvent('focus', { composed: true })); el.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true })); }
+  }
+  function press(el, phase = 'full') {
+    const o = { bubbles: true, composed: true, cancelable: true, button: 0 };
+    const pe = t => el.dispatchEvent(new PointerEvent(t, { ...o, pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: t === 'pointerdown' ? 1 : 0 }));
+    const me = t => el.dispatchEvent(new MouseEvent(t, { ...o, buttons: t === 'mousedown' ? 1 : 0 }));
+    if (phase !== 'up') { pe('pointerdown'); me('mousedown'); }
+    if (phase !== 'down') { pe('pointerup'); me('mouseup'); el.click(); }
+  }
+  addEventListener('submit', e => { if (job) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); // lưới an toàn cuối: không gửi tin nhắn
+  // Không bao giờ gán thẳng innerHTML/value: màn hình trống nhưng dữ liệu bên trong có thể còn nguyên.
+  async function clear() {
+    for (const f of [() => document.execCommand('delete'),
+      el => el.dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', bubbles: true, cancelable: true })),
+      () => document.execCommand('delete')]) {
+      const full = layers(true).filter(textOf); if (!full.length) return true;
+      for (const el of full) if (textOf(el)) {
+        focus(el); if ('value' in el) el.select(); else getSelection().selectAllChildren(el);
+        f(el); await until(() => !textOf(el), 200);
+      }
+      if (!layers(true).some(textOf) && !(await until(text, 60))) return true; // React có thể viết lại ngay sau đó
+    }
+    return !layers(true).some(textOf);
+  }
+
+  // ================= micro =================
+  addEventListener('pointerdown', e => {
+    const p = e.composedPath(), el = p.find(isBtn) || p[0];
+    if (el instanceof Element) lastPress = { what: describe(el) };
+  }, true);
+
+  const MD = MediaDevices.prototype, realGUM = MD.getUserMedia;
+  const gum = c => realGUM.call(navigator.mediaDevices, c);
+  let micId = null;
+  async function virtualMic() {
+    const look = async () => (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'audioinput' && d.label === 'webstt')?.deviceId;
+    if (micId = await look()) return micId;
+    (await gum({ audio: true })).getTracks().forEach(t => t.stop()); // chưa có quyền thì tên thiết bị bị giấu
+    for (const t0 = now(); now() - t0 < 2000; await new Promise(r => setTimeout(r, 100))) if (micId = await look()) return micId;
+    throw Error('Chrome không thấy micro ảo "webstt"');
+  }
+  // Trang nhận micro ảo thay cho micro mặc định. Vẫn là track thật của Chrome.
+  // Tắt khử vọng và lọc ồn: chúng cần vài trăm ms để thích nghi, làm méo đúng những từ đầu.
+  async function open(c = { audio: true }) {
+    const want = id => ({ ...c, audio: { ...(typeof c.audio === 'object' ? c.audio : {}), deviceId: { exact: id }, echoCancellation: false, noiseSuppression: false } });
+    if (micId) try { return await gum(want(micId)); } catch (e) { micId = null; }
+    return gum(want(await virtualMic()));
+  }
+  function opened(j, s, api) {
+    j.tracks.push(...s.getAudioTracks()); j.api = api; j.press ||= lastPress; j.isOpen = true; pulse();
+    s.getAudioTracks().forEach(t => t.addEventListener('ended', pulse));
+  }
+  const closed = () => { if (job?.isOpen) { job.stopPress ||= lastPress; job.tStop ||= now(); } pulse(); };
+  MD.getUserMedia = async function (c) {
+    if (!c?.audio) return gum(c);
+    const j = job; if (j) j.asked = true; // tab này chỉ dùng cho webstt nên không lúc nào được chạm micro thật
+    let s; try { s = await open(c); } catch (e) { if (j) j.fatal = fail(`không mở được micro ảo: ${e.message || e.name}`, true); throw e; }
+    if (j && j === job && !j.over) opened(j, s, 'getUserMedia'); else s.getTracks().forEach(t => t.stop());
+    return s;
+  };
+  const hook = (proto, name, f) => { const real = proto?.[name]; if (real) proto[name] = function (...a) { const r = real.apply(this, a); try { f.call(this, r, a); } catch {} return r; }; };
+  hook(MediaStreamTrack.prototype, 'stop', function () { if (job?.tracks.includes(this)) closed(); });
+  hook(MediaStreamTrack.prototype, 'clone', function (r) { if (job?.tracks.includes(this)) job.tracks.push(r); });
+  const use = (what, ready) => { if (job) { job.uses.add(what); job.ready ||= ready; pulse(); } };
+  hook(MediaRecorder.prototype, 'start', () => use('MediaRecorder', true));
+  hook(MediaRecorder.prototype, 'stop', closed);
+  hook(RTCPeerConnection.prototype, 'addTrack', function () { use('WebRTC', false); if (job) job.rtc = true; const f = () => { if (this.connectionState === 'connected') setTimeout(() => { if (job) job.rtc = false; use('WebRTC', true); }, 200); }; f(); this.addEventListener('connectionstatechange', f); });
+  hook(AudioContext.prototype, 'createMediaStreamSource', function () { use('WebAudio', false); if (job) job.ctx = this; });
+  hook(WebSocket.prototype, 'send', (_, [d]) => { if (job?.isOpen && !job.ready && (typeof d !== 'string' || d.length > 400)) use('WebSocket', true); }); // gói âm thanh đầu tiên đã lên đường
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR) {
+    const real = SR.prototype.start;
+    SR.prototype.start = function (...a) {
+      const j = job; if (!j) return real.apply(this, a);
+      j.asked = true; j.ready = true; j.uses.add('SpeechRecognition'); this.addEventListener('end', () => { j.tracks.forEach(t => t.stop()); closed(); });
+      open().then(s => { real.call(this, s.getAudioTracks()[0]); opened(j, s, 'SpeechRecognition'); }).catch(e => { j.fatal = fail(e.message || String(e), true); });
+    };
+    hook(SR.prototype, 'stop', closed); hook(SR.prototype, 'abort', closed);
+  }
+  const live = j => j.tracks.some(t => t.readyState === 'live');
+
+  // ================= một lượt =================
+  // Phím cách thật từ hệ điều hành, qua daemon, vào đúng nút đang được focus. Dùng khi trang bỏ qua cú bấm do mã tạo.
+  // Chỉ trả về true khi thấy cú bấm thật đã tới nút: phím có thể không gửi được, hoặc cửa sổ không nhận.
+  async function pressReal(j, el) {
+    focus(el); if (el.getRootNode().activeElement !== el) return false;
+    let hit = false; const f = e => { if (e.isTrusted) hit = true; };
+    el.addEventListener('click', f, true); out({ type: 'need', id: j.id, key: 'space' });
+    await until(() => hit, 400); el.removeEventListener('click', f, true); return hit;
+  }
+  async function startMic(j) {
+    const R = j.recipe, T = j.T;
+    await during(j, composer, 5000, fail('không thấy ô nhập (hết đăng nhập, hoặc có hộp thoại che?)', true));
+    if (layers(true).length > 1) { // còn ô tạm phủ lên ô thật: bấm vào như người dùng để trang dựng ô thật
+      const first = composer(); press(first); focus(first); await during(j, () => (boxEl = null, composer() !== first), 250);
+    }
+    if (text() && text() !== leftover) out({ type: 'draft', text: text() }); // chữ không phải do webstt để lại: sao lưu trước khi dọn
+    if (text() && !(await clear())) throw fail('không dọn được ô nhập trước khi bắt đầu', true);
+    const btn = await during(j, () => { const b = startBtn(j); return b && !off(b) && b; }, 3000);
+    if (!btn) throw fail((startBtn(j) ? 'nút mic đang bị khóa' : 'không chắc nút mic nào') + '. Các nút: ' + JSON.stringify(dump(composer())));
+    Object.assign(j, { startEl: btn, startDesc: describe(btn), anchors: [], base: new Map([...deep()].filter(editable).map(e => [e, textOf(e)])), before: new Set([...deep()].filter(isBtn)), tracks: [], isOpen: false, asked: false, ready: false, ctx: null });
+    for (let e = up(btn); e; e = up(e)) j.anchors.push(e);
+    j.trusted = !!R?.trusted && await pressReal(j, btn);
+    if (!j.trusted) press(btn, R?.hold ? 'down' : 'full');
+    T.press ||= now(); const t0 = now();
+    if (!(await during(j, () => j.asked || j.isOpen, 1500)) && !R?.hold && btn.isConnected && startBtn(j) === btn) {
+      if (!j.trusted && await pressReal(j, btn)) j.trusted = !!(await during(j, () => j.asked || j.isOpen, 800));
+      else { j.trusted = false; if (startBtn(j) === btn) press(btn); } // không gửi được phím thật: bấm lại một lần
+      j.warn = 'trang không nhận cú bấm đầu';
+    }
+    const dead = fail('đã bấm nhưng trang không mở micro', true);
+    if (!R?.hold) await during(j, () => j.asked || j.isOpen, 1500, dead); // trang không hề xin micro thì đừng chờ lâu
+    await during(j, () => j.isOpen, 6000, dead);
+    T.mic ||= now(); T.moMic ||= now() - t0;
+  }
+  // Micro mở chưa có nghĩa là trang đã nghe: nhiều trang còn phải nối máy chủ và bỏ phần tiếng trước đó.
+  async function untilHearing(j) {
+    if (j.ctx?.state === 'suspended') {
+      j.ctx.resume();
+      if (!(await during(j, () => j.ctx.state !== 'suspended', 80))) { out({ type: 'need', id: j.id, key: 'F24' }); await during(j, () => { j.ctx.resume(); return j.ctx.state !== 'suspended'; }, 1000); }
+    }
+    const t = now(); const ok = () => j.ready && !j.rtc; await during(j, ok, j.recipe?.silentReady ? 120 : j.rtc ? 3000 : 700);
+    j.silentReady = !ok(); j.T.san ||= now() - t; // trang không cho dấu hiệu nào thì lần sau khỏi đợi lâu
+  }
+  async function stopMic(j) {
+    const R = j.recipe;
+    if (!live(j)) return; // trang tự đóng rồi: bấm nữa là bật lại
+    const b = R?.hold ? j.startEl : await until(() => stopBtn(j), 1500);
+    if (b) {
+      j.stopDesc = describe(b);
+      if (!(j.trusted && await pressReal(j, b))) press(b, R?.hold ? 'up' : 'full');
+      if (!R?.hold && !(await until(() => !live(j), 1200)) && b.isConnected && stopBtn(j) === b && await pressReal(j, b)) j.trusted = !!(await until(() => !live(j), 800));
+    }
+    else if (!j.over) throw fail('không chắc nút dừng nào. Các nút: ' + JSON.stringify(dump(composer())), true);
+    if (!(await until(() => !live(j), 2500))) { j.warn = 'trang không tự đóng micro, webstt đã đóng hộ'; j.tracks.forEach(t => t.stop()); }
+  }
+
+  // Chờ chữ đứng yên. Hai mức: trang đã sửa chữ sau khi dừng thì chờ ngắn; chưa sửa gì thì bản cuối có thể chưa về, chờ lâu hơn.
+  async function harvest(j, quick) {
+    const R = j.recipe, settle = R?.settle ?? 700, tail = Math.max(settle, R?.tail ?? 900), t0 = now(), from = text();
+    let last = from, t = t0, changed = 0, gap = 0, idle = 0, busy = false;
+    const mo = new MutationObserver(pulse); mo.observe(document, { subtree: true, childList: true, characterData: true });
+    try {
+      await during(j, () => {
+        const v = text(); if (!live(j) && resting(j)) idle ||= now(); else { idle = 0; busy ||= !live(j); }
+        if (v !== last) { if (changed) gap = Math.max(gap, now() - t); last = v; t = changed = now(); }
+        if (v && idle) return now() - Math.max(t, idle) >= (changed ? settle : tail);
+        if (v) return now() - t >= 4000;                          // không thấy tín hiệu nghỉ
+        return idle && now() - idle > (quick ? 1500 : 3500);      // trang xong mà không ra chữ
+      }, 30000, fail('hết giờ chờ chữ từ trang', true));
+    } finally { mo.disconnect(); }
+    if (!last && j.base) { // chữ có thể đã vào một ô nhập khác
+      const el = [...deep()].find(e => editable(e) && visible(e) && textOf(e) && textOf(e) !== (j.base.get(e) ?? ''));
+      if (el) { boxEl = el; last = textOf(el); changed = now(); }
+    }
+    return { text: last, changed, gap, busy, after: changed ? changed - t0 : 0 };
+  }
+
+  async function doJob(j) {
+    const T = j.T, parts = []; let r;
+    for (;;) {
+      await startMic(j); await untilHearing(j);
+      out({ type: 'mic', id: j.id, open: true }); // daemon bắt đầu xả bộ đệm
+      await during(j, () => j.want === 'end' || !live(j), 1e7);
+      if (live(j)) {
+        T.end = now(); await stopMic(j); T.closed = now(); r = await harvest(j);
+        break;
+      }
+      // Trang tự ngắt, thường vì nghe thấy khoảng nghỉ. Giữ phần đã có, mở lại nếu còn tiếng nói.
+      j.want = 'run'; out({ type: 'mic', id: j.id, open: false });
+      r = await harvest(j, true); j.wantAt = 0;
+      await during(j, () => j.wantAt && (j.want === 'more' || j.want === 'end'), 1e7);
+      if (j.want === 'end') break;
+      if (r.text) parts.push(r.text);
+      if (parts.length > 40) throw fail('trang liên tục tự đóng micro');
+    }
+    const all = [...parts, r.text].filter(Boolean).join(' ');
+    out({ type: 'result', id: j.id, text: all, warn: j.warn, api: j.api, uses: [...j.uses], audioContext: j.ctx?.state,
+      ms: { trang_mo: ms(0.01, T.moMic), cho_trang_nghe: Math.round(T.san), dong_mic: ms(T.end, T.closed),
+        trang_xu_ly: r.changed ? ms(T.end || 0, r.changed) : 0, cho_on_dinh: ms(r.changed || T.closed, now()) } });
+    if (!all) return;
+    // Người dùng đã nhận chữ. Theo dõi thêm để biết có cắt mất đuôi không, rồi chỉnh thời gian chờ cho lượt sau.
+    await until(() => j.next || j.want === 'cancel' || text() !== r.text, 900);
+    const late = text(), R = j.recipe || {}, isLate = late && late !== r.text;
+    if (isLate) out({ type: 'late', id: j.id, text: [...parts, late].join(' ') });
+    // Trang có báo "đang xử lý" thì tín hiệu nghỉ đáng tin, chờ thêm rất ít. Không báo thì giữ mức sàn cao hơn.
+    const s = R.settle ?? 700, goal = Math.min(1500, Math.max(r.busy ? 180 : 300, r.gap * 2.5 + 100));
+    const tail = R.tail ?? 900, tGoal = Math.min(2000, r.busy ? 250 : Math.max(600, r.after * 1.5 + 250));
+    out({ type: 'recipe', recipe: { ...R, api: j.api, uses: [...j.uses], start: j.startDesc, stop: j.stopDesc || R.stop, hold: !!R.hold, output: describe(composer()), silentReady: j.silentReady, trusted: j.trusted,
+      settle: Math.round(isLate ? Math.min(1500, s * 2) : goal > s ? goal : (s * 2 + goal) / 3),
+      tail: Math.round(isLate ? Math.min(2000, tail * 1.5) : tGoal > tail ? tGoal : (tail * 2 + tGoal) / 3) } });
+  }
+
+  // Người dùng tự bấm một lượt để dạy nút.
+  async function doLearn(j) {
+    out({ type: 'state', id: j.id, state: 'hãy bấm nút mic trên trang, đợi nghe xong rồi bấm dừng' });
+    await during(j, () => j.isOpen, 60000, fail('trang không mở micro'));
+    await untilHearing(j); out({ type: 'mic', id: j.id, open: true });
+    await during(j, () => j.stopPress, 90000, fail('không thấy trang đóng micro'));
+    await until(() => !live(j), 2500);
+    j.recipe = { settle: 1200, tail: 1500, start: j.press.what };
+    const r = await harvest(j); if (!r.text) throw fail('trang không trả chữ nào');
+    const recipe = { api: j.api, uses: [...j.uses], start: j.press.what, stop: j.stopPress.what, hold: j.press === j.stopPress, output: describe(composer()),
+      settle: Math.round(Math.min(1500, Math.max(400, r.gap * 2.5))), tail: 900, silentReady: j.silentReady };
+    out({ type: 'recipe', recipe }); out({ type: 'learned', id: j.id, text: r.text, recipe });
+  }
+
+  // Chẩn đoán: ghi mỗi lần ô nhập, nút hay micro đổi trạng thái. Chỉ khi gọi lệnh trace.
+  function snap(j) {
+    const s = JSON.stringify({ mic: live(j), nghi: !!j.startDesc && resting(j), bd: (b => b && [label(b), icon(b)?.slice(0, 14), b.className?.slice?.(0, 20), off(b)].join('~'))(j.startDesc && startBtn(j)), xin: j.asked, noi: [...deep()].filter(e => /dialog|alert|status/.test(e.getAttribute('role') || '') || /overlay-container|snack|toast/i.test(e.getAttribute('class') || '')).map(e => (e.innerText || '').trim().slice(0, 160)).filter(Boolean).slice(0, 3), sk: j.ev, o: [...deep()].filter(e => editable(e)).map(e => `${e.id || e.getAttribute('aria-label') || e.tagName}${e === boxEl ? '*' : ''}${visible(e) ? '' : '(ẩn)'}${e.closest('[inert]') ? '(inert)' : ''}${onTop(e) ? '^' : ''}: ${textOf(e).length} ${textOf(e).slice(-24)}`),
+      nut: [...deep((composer() || document.body).closest('form,fieldset') || up(up(up(up(composer() || document.body) || document.body) || document.body) || document.body) || document.body)].filter(e => isBtn(e) && visible(e)).map(e => label(e).slice(0, 26) + (off(e) ? '(khóa)' : '')) });
+    if (s !== j.snap) { j.snap = s; j.trace.push([Math.round(now() - j.t0), s]); }
+  }
+  async function run(j) {
+    job = j; let bad = false;
+    try { await (j.learn ? doLearn(j) : doJob(j)); }
+    catch (e) { bad = e !== CANCEL && e.retry; out({ type: 'error', id: j.id, error: String(e.message || e), retry: !!e.retry, audioContext: j.ctx?.state }); }
+    if (j.trace) out({ type: 'trace', id: j.id, trace: j.trace });
+    // Dù lỗi gì cũng đưa trang về trạng thái nghỉ: micro đóng, ô nhập trống.
+    j.over = true; let clean = false;
+    try {
+      const stuck = live(j) || (j.isOpen && !startBtn(j));
+      if (live(j)) await stopMic(j).catch(() => {});
+      j.tracks.forEach(t => t.stop());
+      if (stuck && !j.learn) { if (!(await until(() => startBtn(j), 4000))) bad = true; else await until(text, 1200); }
+      clean = await clear(); leftover = text();
+    } catch {}
+    const again = (bad || !clean) && !j.learn && now() + performance.timeOrigin - (+sessionStorage.websttReload || 0) > 20000;
+    job = null; out({ type: 'clean', id: j.id, clean, reload: again }); // báo trước là sẽ tải lại, để daemon không giao lượt mới đúng lúc đó
+    if (again) {
+      sessionStorage.websttReload = performance.timeOrigin + now(); out({ type: 'state', state: 'trang kẹt, tải lại: ' + location.hostname }); location.reload();
+    } else info();
+  }
+
+  // Báo tình trạng trước khi người dùng cần tới.
+  async function info() {
+    await until(() => composer() && autoStart(), 15000);
+    const mic = (await navigator.permissions.query({ name: 'microphone' }).catch(() => null))?.state;
+    const s = job ? job.startEl : autoStart();
+    out({ type: 'info', ready: !!composer(), start: s && label(s).slice(0, 60), mic, active: navigator.userActivation.hasBeenActive, visible: document.visibilityState });
+  }
+  for (const t of ['click', 'keydown', 'pointerdown']) addEventListener(t, e => { if (job?.trace) (job.ev ||= []).push(`${t}${e.isTrusted ? '' : '(giả)'}>${(e.composedPath().find(isBtn) ? label(e.composedPath().find(isBtn)) : e.target.tagName + '.' + (e.target.className || '')).slice(0, 24)}${e.key ? ':' + e.key : ''}`); }, true);
+  const note = s => { if (job?.trace) (job.ev ||= []).push(s); };
+  for (const [o, k] of [[MediaDevices.prototype, 'enumerateDevices'], [Permissions.prototype, 'query'], [window, 'fetch'], [XMLHttpRequest.prototype, 'open'], [HTMLElement.prototype, 'showPopover'], [HTMLDialogElement.prototype, 'showModal'], [Element.prototype, 'animate'], [console, 'error'], [console, 'warn']]) {
+    const real = o[k]; if (!real) continue;
+    o[k] = function (...a) { note(`${k}(${a.map(x => String(x?.url || x?.name || x)).join(',').replace(/\?[^,]*/g, '').slice(-70)})`); return real.apply(this, a); };
+  }
+  const keys = []; addEventListener('keydown', e => { if (e.isTrusted) keys.push(e.key + '>' + e.target.tagName); }, true);
+  for (const t of ['error', 'unhandledrejection']) addEventListener(t, e => { if (job?.trace) (job.ev ||= []).push('LỖI ' + String(e.message || e.reason?.stack || e.reason).slice(0, 200)); });
+  addEventListener('keydown', e => { if (e.key === 'F24' && e.isTrusted) { e.stopImmediatePropagation(); info(); } }, true); // phím mở khóa của daemon: trang không cần thấy
+  addEventListener('message', e => {
+    if (e.source !== window || e.data?.webstt !== 'in') return;
+    const m = e.data.m;
+    if (m.type === 'probe') { if (document.body) info(); else addEventListener('DOMContentLoaded', info); }
+    else if (m.type === 'focus') { const b = composer(); if (b) focus(b); }
+    else if (m.type === 'inspect') (async () => {
+      let khung = 0; const f = () => { khung++; requestAnimationFrame(f); }; requestAnimationFrame(f); await new Promise(r => setTimeout(r, 1000));
+      const b = composer(), s = autoStart();
+      out({ type: 'result', id: m.id, text: JSON.stringify({ url: location.origin + location.pathname, visibility: document.visibilityState, khung_hinh_moi_giay: khung, phim: keys.slice(-5), co_focus: document.hasFocus(), activation: navigator.userActivation.hasBeenActive, composer: b && describe(b), start: s && label(s),
+        o_nhap: [...deep()].filter(editable).map(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); let o = 1, hid = ''; for (let p = e; p; p = up(p)) { o *= +getComputedStyle(p).opacity; if (p.inert || p.getAttribute('aria-hidden') === 'true') hid = 'an-tro-nang'; }
+          return [e.tagName, e.id, e.getAttribute('data-testid'), (e.getAttribute('class') || '').slice(0, 60), [r.x, r.y, r.width, r.height].map(Math.round).join(), 'tren=' + onTop(e), 'mo=' + o, hid, c.pointerEvents, 'doc=' + (e.readOnly || e.disabled || ''), textOf(e).length].join(' | '); }), buttons: dump(b) }, null, 1) });
+    })(); else if (m.type === 'begin') {
+      const j = { id: m.id, recipe: m.learn ? null : m.recipe, learn: m.learn, tracks: [], uses: new Set(), T: {}, want: 'run', beat: now(), trace: m.trace && [], t0: now() };
+      const old = job; if (old) old.want = 'cancel'; // lượt cũ còn kẹt: hủy nó rồi mới chạy
+      until(() => !job, 9000).then(() => (job ? out({ type: 'error', id: j.id, error: 'trang đang bận lượt trước', retry: true }) : run(j)));
+    } else if (job?.id === m.id) {
+      Object.assign(job, { want: m.want, next: m.next, beat: now(), wantAt: now() }); if (job.trace) snap(job); pulse();
+    }
+  });
+})();

@@ -1,0 +1,28 @@
+# webstt: hướng dẫn cho agent
+
+Đọc chính tả toàn hệ thống trên Linux/Hyprland: giữ `F9`, nói, nhả, chữ hiện ở con trỏ. Nguồn nhận dạng là nút đọc chính tả của web chat đã đăng nhập, qua micro ảo PipeWire và một Chrome extension. Trao đổi với người dùng bằng **tiếng Việt**.
+
+## Đọc trước khi sửa
+- `docs/01-thiet-ke-tong-the.md`: bức tranh chung. `docs/02-thiet-ke-chi-tiet.md`: mã, giao thức, hằng số.
+- `docs/04-kinh-nghiem.md`: lỗi đã gặp và **giả thuyết đã bị bác bỏ**. Đọc trước khi chẩn đoán.
+
+## Bản đồ mã
+`webstt.py` máy khách, cửa sổ, chèn chữ · `daemon.py` server: âm thanh, lượt nói, thử lại · `ext/page.js` chạy trong trang · `ext/background.js`, `bridge.js` chuyển tin · `test/run.py` kiểm thử.
+
+## Lệnh
+```bash
+./start.sh                            # tmux "webstt": tab server + tab test
+./webstt.py status | inspect <trang> | trace <audio> <trang> | file <audio> [trang] | stats
+test/run.py loi1 loi2 loi3 mic kieu_a # ~1 phút, tách riêng khỏi máy thật
+```
+
+## Quy tắc
+1. **Không bao giờ để trang gửi tin nhắn.** Không nới lỏng `danger()`, `stopBtn()`, `find()` khi chưa có bài thử.
+2. Sửa `ext/*` phải tăng `version` trong `manifest.json` rồi khởi động lại server; extension tự nạp lại trong Chrome của người dùng.
+3. Đạt trên trang mô phỏng là chưa đủ. Kiểm trên trang thật ít nhất 5 lượt mỗi trang trước khi báo xong.
+4. Không thêm `if` theo tên miền trong `page.js`; sửa quy tắc chung.
+5. Mọi bước chờ trong một lượt dùng `during()`. Mọi lối thoát phải đóng micro và gửi `clean`.
+6. Không ghi nội dung nói ra tệp. `trace` và `o-nhap-cu.txt` có thể chứa nội dung riêng tư.
+7. Người dùng muốn server chạy **trước mắt trong tmux**, không chạy nền. Không khởi động lại server khi họ đang nói thử.
+8. Dọn tiến trình thử theo đúng PID hoặc thư mục tạm. Không `pkill -f` mẫu rộng, dễ trúng server thật.
+9. Đổi hành vi thì sửa tài liệu trong cùng lần sửa.
