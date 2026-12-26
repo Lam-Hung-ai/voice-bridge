@@ -204,7 +204,7 @@ Thang có kiểm tra: chọn hết + `execCommand('delete')` → `beforeinput de
 
 ## 7. Máy khách và Hyprland (`webstt.py`)
 
-- `open`: mở cửa sổ mới `URL#webstt`, dò cửa sổ vừa xuất hiện, chuyển vào `special:webstt`, trả focus. Lưu địa chỉ cửa sổ để `key()` dùng.
+- `open`: mở cửa sổ kiểu ứng dụng `--app=URL#webstt` (không dùng cửa sổ thường, xem [04](04-kinh-nghiem.md), mục Chrome), dò cửa sổ vừa xuất hiện, chuyển vào `special:webstt`, trả focus. Lưu địa chỉ cửa sổ để `key()` dùng.
 - Gemini (`NEED_FRAMES`): tạo output headless `WEBSTT` 1280x800@15 ở tọa độ −20000, chuyển cửa sổ sang đó.
 - `press` / `release` / `toggle`: gọi `start` / `stop`, một thông báo cập nhật tại chỗ.
 - `insert()`: nhớ cửa sổ lúc **nhả phím**. Cửa sổ đã đổi thì chỉ để chữ ở clipboard. Còn đúng cửa sổ: lưu clipboard cũ (tệp, ảnh, chữ) → `wl-copy --sensitive` → `o.universal_paste` của Omarchy (tự chọn phím dán cho terminal), không có thì `Ctrl+V` → đợi 400 ms → trả clipboard cũ.

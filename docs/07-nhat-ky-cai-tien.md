@@ -2,6 +2,22 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 26/12/2026: tắt rồi mở lại Chrome không còn mất tab (`webstt.py`, extension vẫn 0.20.2)
+
+- **Trước:** webstt đang chạy, người dùng đóng hết cửa sổ Chrome rồi mở lại thì chỉ thấy New Tab, không có tab cũ.
+- **Nguyên nhân:** cửa sổ chat ẩn mở bằng `--new-window` là cửa sổ duyệt web bình thường, nên Chrome coi phiên cũ vẫn còn và không khôi phục.
+- **Đã đổi:** `open` mở bằng `--app=URL#webstt`.
+- **Đo được:** tái hiện và kiểm trên profile tạm, kết quả ở [04](04-kinh-nghiem.md), mục Chrome. Chưa thử bằng cách đóng Chrome thật của người dùng.
+- **Trang thật, kiểu cửa sổ mới**, máy khác, câu mẫu giọng tổng hợp 5–6 giây, không trộn tiếng ồn, mỗi trang 5 lượt, tổng thời gian trung vị (thấp–cao):
+
+| Trang | Đủ câu | ms |
+|---|---|---|
+| Claude | 5/5 | 411 (401–459) |
+| ChatGPT | 5/5 | 1335 (1069–1554) |
+| Gemini | 5/5 | 906 (841–1133) |
+
+Không so trực tiếp được với số ở mục dưới vì khác máy và khác câu mẫu. Grok chưa kiểm: profile chưa đăng nhập nên trang không có nút đọc chính tả.
+
 ## 0.20.2 — 25/12/2026: nhanh hơn 2,5 lần
 
 ### Kết quả

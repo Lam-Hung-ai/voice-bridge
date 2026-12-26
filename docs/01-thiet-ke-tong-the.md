@@ -86,7 +86,7 @@ Nhờ đó: nói ngay lúc nhấn phím không mất chữ đầu; trang lỗi t
 | 4 | **Tự dò nút** theo nhãn, rồi lưu công thức | Selector viết tay từng trang; bắt người dùng dạy trước | Cả bốn trang tự dò được, không cần dạy. `learn` còn để dự phòng |
 | 5 | Lệnh theo **trạng thái mong muốn**, gửi lại mỗi 25 ms | Lệnh một lần (`stop`, `cancel`) | Mất hay đảo thứ tự tin không để lại micro mở. Mất nhịp 5 giây thì trang tự đóng |
 | 6 | **Trả chữ trước, dọn sau**, theo dõi thêm để học thời gian chờ | Chờ cố định | Dọn dẹp không tính vào độ trễ; tự chỉnh theo từng trang |
-| 7 | Cửa sổ ẩn, tự cấp nhịp khung hình | Luôn hiện cửa sổ | Không làm phiền. Riêng Gemini cần màn hình ảo |
+| 7 | Cửa sổ ẩn, tự cấp nhịp khung hình | Luôn hiện cửa sổ | Không làm phiền. Riêng Gemini cần màn hình ảo. Mở kiểu ứng dụng (`--app`) để người dùng tắt và mở lại Chrome vẫn được khôi phục tab |
 | 8 | Dán qua clipboard rồi trả lại clipboard cũ | Gõ từng phím bằng `wtype` | Không xung đột bộ gõ tiếng Việt fcitx5 |
 | 9 | Server chạy trước mắt trong tmux | Dịch vụ nền | Yêu cầu của người dùng: `Ctrl+C` là tắt hẳn |
 

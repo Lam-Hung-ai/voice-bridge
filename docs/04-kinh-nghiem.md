@@ -94,6 +94,13 @@ Track tạo từ `AudioContext` bị kẹt `suspended`. `MediaStreamTrackGenerat
 - Tắt Developer mode thì extension nạp tay bị vô hiệu ở lần nạp lại kế tiếp.
 - Đọc `chrome.storage` lúc nhận lệnh làm lệnh sau vượt lệnh trước. Nạp sẵn vào bộ nhớ.
 - Headless Chromium chỉ nhận **một** URL trên dòng lệnh.
+- **Cửa sổ ẩn kiểu thường làm người dùng mất tab cũ.** Mọi profile trong một thư mục dữ liệu chung một tiến trình. Người dùng đóng hết cửa sổ của mình rồi mở lại, Chrome thấy còn cửa sổ duyệt web của webstt nên không khôi phục phiên. Cửa sổ `--app` không bị tính. Đo trên Chrome 159, profile tạm, Xvfb, bật "tiếp tục từ nơi đã dừng", mỗi ca một lần:
+
+  | Cửa sổ của webstt | Đóng rồi mở lại Chrome | webstt mở lúc Chrome đang tắt |
+  |---|---|---|
+  | Không có | Đủ tab cũ | |
+  | `--new-window` | Chỉ có New Tab, mất tab cũ | Kéo theo tab cũ của người dùng; sau đó họ mở Chrome chỉ thấy New Tab |
+  | `--app` | Đủ tab cũ | Chỉ hiện trang chat; sau đó họ mở Chrome vẫn đủ tab cũ |
 
 - Tab nền: `requestAnimationFrame` 0 lần, hẹn giờ 20 ms chỉ chạy 5/150 lần trong 3 giây. Cờ chống làm chậm cứu được hẹn giờ, **không cứu được khung hình**. Vì vậy mỗi trang một cửa sổ riêng, và nhịp chờ lấy từ server.
 
