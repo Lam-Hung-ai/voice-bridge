@@ -258,6 +258,11 @@ class Daemon:
         self.conns, self.owner, self.tabs, self.at, self.rec, self.lost, self.ext, self.reloads = {}, {}, {}, None, None, 0, None, 0
         self.lock, self.waiting, self.seq = asyncio.Lock(), 0, time.time_ns() // 1_000_000
         self.last, self.last_turn, self.changed, self.poked, self.failed, self.reloading = None, None, asyncio.Event(), {}, {}, {}
+        self.background = set()
+
+    def spawn(self, coro):
+        """Chạy ngầm. asyncio không tự giữ tác vụ: không ai giữ thì Python có thể dọn mất khi nó còn đang chờ."""
+        t = asyncio.create_task(coro); self.background.add(t); t.add_done_callback(self.background.discard)
 
     # ---------- tiện ích ----------
     async def on_ws(self, ws):
@@ -287,11 +292,11 @@ class Daemon:
             self.changed.set(); self.changed = asyncio.Event()
             if hosts or not self.ext: self.ext = m.get("version")
             if m.get("version") != VERSION and self.reloads < 4:  # mã tiện ích trên đĩa mới hơn bản đang chạy
-                self.reloads += 1; log("· nạp lại tiện ích:", m.get("version"), "->", VERSION); asyncio.create_task(ws.send('{"type":"reload"}'))
+                self.reloads += 1; log("· nạp lại tiện ích:", m.get("version"), "->", VERSION); self.spawn(ws.send('{"type":"reload"}'))
         elif t == "info":
             self.owner[m["host"]] = ws
             self.tabs[m["host"]] = {k: m.get(k) for k in ("ready", "active", "start", "mic", "visible")}
-            if m.get("ready") and not m.get("active"): asyncio.create_task(self.key(m["host"], "F24"))
+            if m.get("ready") and not m.get("active"): self.spawn(self.key(m["host"], "F24"))
         elif t == "gone":
             if self.owner.get(m["host"]) is not ws: return
             del self.owner[m["host"]]; self.tabs.pop(m["host"], None)
@@ -308,7 +313,7 @@ class Daemon:
             return
         elif t == "trace":
             for ms, s in m["trace"]: log(f"  {ms:>6} {s}")
-        elif t == "need": asyncio.create_task(self.key(a.host, m["key"]))
+        elif t == "need": self.spawn(self.key(a.host, m["key"]))
         elif t == "mic":
             if m["open"]: a.mic, a.closed = True, False; a.t_mic = a.t_mic or now(); a.segments += 1; a.player.open.set()
             else: a.closed = True; a.player.rewind(); log("· trang tự đóng micro giữa lượt, sẽ mở lại khi còn tiếng nói")

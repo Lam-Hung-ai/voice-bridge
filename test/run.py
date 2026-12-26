@@ -168,8 +168,26 @@ def g_ket(e):
     e.js("kt", "q.final=80;q.bao=0"); go("trang thôi gửi tin: vẫn đủ chữ", lambda d: d["chot"] == "đứng yên"); go("  lượt sau quay về cách cũ", lambda d: d["ms"]["cho_on_dinh"] < 1300)
     e.js("kt", "q.bao=1"); [e.cli("file", w, h) for _ in range(4)]; e.js("kt", "q.sau=400"); e.cli("file", w, h); time.sleep(1.2)
     r = e.cli("last"); e.ck("chữ đến sau tin báo hết: phát hiện được", "text_muon" in r[1], r[1][-90:]); go("  và thôi tin tin đó", lambda d: d["chot"] == "đứng yên", ref + " tam")
+def giu_tac_vu(src):
+    """Dọn bộ nhớ khi các việc chạy ngầm của daemon còn đang chờ; trả về những việc vẫn chạy tiếp được."""
+    import gc, importlib.util, types, weakref
+    spec = importlib.util.spec_from_file_location("daemon_thu", src / "daemon.py"); D = importlib.util.module_from_spec(spec); spec.loader.exec_module(D)
+    async def go():
+        d, cho, xong = D.Daemon(), [], []
+        async def viec(*a):
+            f = asyncio.get_running_loop().create_future(); cho.append(weakref.ref(f)); await f; xong.append(a[-1])
+        d.key = viec; ws = types.SimpleNamespace(send=viec); d.at = types.SimpleNamespace(id=1, host="x", wake=asyncio.Event())
+        d.on_msg(ws, {"type": "tabs", "hosts": ["x"], "version": "cũ"})
+        d.on_msg(ws, {"type": "info", "host": "x", "ready": True, "active": False})
+        d.on_msg(ws, {"type": "need", "id": 1, "key": "Return"})
+        await asyncio.sleep(.01); gc.collect()
+        for r in cho: (f := r()) and f.set_result(None)
+        await asyncio.sleep(.01); return xong, len(d.background)
+    return asyncio.run(go())
+
 def g_loi3(e):
     w = e.T / "w.wav"; ref, sec = speech(w, 8, [(4, 300)], seed=3)
+    giu = giu_tac_vu(e.src); e.ck("việc chạy ngầm không bị dọn mất khi đang chờ, xong thì thôi giữ", giu == (['{"type":"reload"}', "F24", "Return"], 0), str(giu))
     j = e.bg("file", w, "ok.localhost"); time.sleep(.9); os.killpg(e.procs["daemon"].pid, signal.SIGKILL); j["join"](); t = time.time()
     while e.js("ok", idle) is not True and time.time() - t < 15: time.sleep(.2)
     e.ck("daemon chết giữa lượt: trang tự đóng micro và dọn", time.time() - t < 14, f"{time.time() - t:.1f} giây"); (e.T / "s").unlink(missing_ok=True); e.daemon(); t = e.wait_tabs()
