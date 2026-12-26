@@ -6,6 +6,7 @@
 | Sửa mã | [02-thiet-ke-chi-tiet.md](02-thiet-ke-chi-tiet.md), rồi mục 7 của [04-kinh-nghiem.md](04-kinh-nghiem.md) |
 | Cài đặt, xử lý sự cố, thêm trang mới | [03-van-hanh-go-loi.md](03-van-hanh-go-loi.md) |
 | Biết vì sao làm vậy, tránh lỗi cũ | [04-kinh-nghiem.md](04-kinh-nghiem.md) |
+| Sửa đường âm thanh, từ bị lặp, Chrome lên bản mới | [11-dut-tu-va-bo-dem-chromium.md](11-dut-tu-va-bo-dem-chromium.md) |
 | Số đo độ trễ và việc nên làm tiếp | [05-so-do-do-tre.md](05-so-do-do-tre.md) |
 | Mỗi bản đã cải thiện gì, trước và sau | [07-nhat-ky-cai-tien.md](07-nhat-ky-cai-tien.md) |
 | Mục tiêu ứng dụng desktop, các quyết định đã chốt | [08-muc-tieu-ung-dung-desktop.md](08-muc-tieu-ung-dung-desktop.md) |
