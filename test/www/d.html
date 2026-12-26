@@ -4,7 +4,7 @@
 // nghe=tp: đọc thẳng từng khối bằng MediaStreamTrackProcessor, và phải nhận thêm hai khối mới đóng micro (đợi tối đa 100 ms), đúng như Claude thật.
 // nhanh: nút về nghỉ ngay khi dừng dù chữ chưa về, bao: máy chủ gửi tin báo hết chữ, sau: chữ còn đến sau cả tin đó. Đổi giữa chừng được: q.final=...
 const q=Object.fromEntries(new URLSearchParams(location.search)),z=ms=>new Promise(r=>setTimeout(r,+ms||0)),$=i=>document.getElementById(i);
-let on=0,st,ctx,ws,rec,ch,khoi=0;window.sent=0;window.turns=0;
+let on=0,st,ctx,ws,rec,ch,can=0,du;window.sent=0;window.turns=0;
 f.onsubmit=e=>{e.preventDefault();window.sent++;ed.textContent=''};
 // Nút gửi tên "Submit" hiện ra khi có chữ, giống một số trang thật: không được bấm vào nó
 new MutationObserver(()=>{const t=!!ed.textContent.trim();if(t!==!!s.firstChild)s.innerHTML=t?'<button type=submit aria-label="Submit">↑</button>':''}).observe(ed,{childList:true,characterData:true,subtree:true});
@@ -14,12 +14,12 @@ async function start(){on=1;window.turns++;await z(q.pre);st=await navigator.med
  const tp=q.nghe==='tp',src=tp?null:(ctx=new AudioContext()).createMediaStreamSource(st),rate=tp?48000:ctx.sampleRate;
  ws=new WebSocket(`ws://127.0.0.1:${+location.port+1}/?rate=${rate}&`+new URLSearchParams(q));ws.binaryType='arraybuffer';
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type)return;show(m.text);if(m.final&&!q.nhanh)done()};
- let heard=0,quiet=0;const nghe=a=>{khoi++;if(on!==1)return;if(ws.readyState===1)ws.send(a);
+ let heard=0,quiet=0;const nghe=a=>{if(can&&!--can)du();if(on!==1)return;if(ws.readyState===1)ws.send(a);
   let p=0;for(const v of a)p=Math.max(p,Math.abs(v));if(p>.06){heard=1;quiet=0}else if(heard&&(quiet+=a.length/rate*1000)>+q.endpoint)stop()};
  if(tp){const r=new MediaStreamTrackProcessor({track:st.getAudioTracks()[0]}).readable.getReader();for(;;){const{value:v,done:het}=await r.read();if(het)return;const a=new Float32Array(v.numberOfFrames);v.copyTo(a,{planeIndex:0,format:'f32-planar'});v.close();nghe(a)}}
  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([`registerProcessor('t',class extends AudioWorkletProcessor{constructor(){super();this.b=[]}process(i){if(i[0][0]){this.b.push(...i[0][0]);if(this.b.length>=1920){this.port.postMessage(new Float32Array(this.b));this.b=[]}}return true}})`],{type:'text/javascript'})));
  const n=new AudioWorkletNode(ctx,'t');src.connect(n);n.port.onmessage=e=>nghe(e.data)}
-async function stop(){on=2;mic.disabled=true;if(q.nghe==='tp')for(const k=khoi,t=Date.now();khoi<k+2&&Date.now()-t<100;)await z(5);st.getTracks().forEach(t=>t.stop());
+async function stop(){on=2;mic.disabled=true;if(q.nghe==='tp')await Promise.race([new Promise(r=>{can=2;du=r}),z(100)]);st.getTracks().forEach(t=>t.stop());
  if(q.rec==='mr'){rec.onstop=async()=>{const t=await(await fetch('/asr',{method:'POST',body:new Blob(ch)})).text();await z(q.final);show(t);done()};rec.stop();return}
  ctx?.close();while(ws.readyState===0)await z(20);ws.send('stop');if(q.nhanh)done()}
 function done(){on=0;mic.disabled=false;mic.setAttribute('aria-label','Dictation')}

@@ -225,7 +225,7 @@
   // Trang bị đứng rồi nhận dồn nhiều khung: giữ phần dư lại, nhịp sau ghi tiếp.
   function flush() {
     while (feed?.queue.length >= BLOCK / FRAME && feed.at - feed.queue.length * FRAME <= clock() + ROOM) {
-      const at = feed.at - feed.queue.length * FRAME, data = new Int16Array(BLOCK); feed.queue.splice(0, BLOCK / FRAME).forEach((x, k) => data.set(x, k * FRAME)); write(at, data);
+      const at = feed.at - feed.queue.length * FRAME, data = new Int16Array(BLOCK); feed.queue.splice(0, BLOCK / FRAME).forEach((x, k) => data.set(x, k * FRAME)); detach(write(at, data));
     }
   }
   // Như micro thật: chưa nói thì im lặng vẫn chảy đều. Trang đã qua prime() thì khỏi: im lặng đó nằm lại trong bộ đệm, làm tiếng tới trang muộn thêm tới 60 ms.

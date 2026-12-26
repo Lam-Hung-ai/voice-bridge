@@ -601,7 +601,7 @@ impl<'a> Env<'a> {
 
     /// Như `js`, cho mã làm trang tải lại: trang có thể không kịp trả lời.
     pub fn js_forget(&self, name: &str, code: &str) -> Res {
-        let _ = self.devtools_of(name, code)?.read();
+        drop(self.devtools_of(name, code)?.read());
         Ok(())
     }
 

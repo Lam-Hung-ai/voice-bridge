@@ -33,7 +33,7 @@ pub fn until<T>(what: &str, mut find: impl FnMut() -> Option<T>) -> Res<T> {
 
 fn script(path: &str, body: &str) -> Res {
     std::fs::write(path, format!("#!/bin/sh\n{body}\n"))?;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))?;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))?;
     Ok(())
 }
 

@@ -2,6 +2,10 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 0.24.1 — 26/12/2026: theo cảnh báo của SonarCloud
+
+- Lỗi khi ghi âm thanh vào track nay về nhật ký server qua `detach()`, trước đó không ai bắt. Không đổi hành vi nào khác. Chưa chạy trên trang thật.
+
 ## 0.24.0 — 26/12/2026: hết đứt từ khi bơm trong trang
 
 Đầy đủ, kèm cách đo lại khi Chrome lên bản mới: [11](11-dut-tu-va-bo-dem-chromium.md).
