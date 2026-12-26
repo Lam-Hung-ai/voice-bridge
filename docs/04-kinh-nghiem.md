@@ -50,6 +50,8 @@ Tức là đỡ nhiều nhưng **không dứt điểm**, nên Gemini chỉ làm 
 | Phím thật từ Hyprland vào nút đang focus | Được | Không | **Có** | **Có** |
 
 - `AudioContext` bị khóa tới khi có thao tác thật, **trừ khi trang đang thu micro thật của Chrome** (micro ảo PipeWire cũng tính). Đo lại 26/12/2026 trên Chromium, không cờ autoplay, không thao tác: micro ảo chạy được ngay, track tự tạo thì bị khóa. Mã Chromium (`AutoplayPolicy::IsDocumentAllowedToPlay`) cũng ghi vậy. Bản trước của tài liệu này ghi "vẫn bị khóa kể cả khi micro đã mở"; chưa rõ lần đó đo trong điều kiện nào.
+- **Cách mở khóa đang dùng:** mở kèm một micro thật. Trên cửa sổ mới tinh của Claude, ChatGPT, Gemini, `hasBeenActive` là `false` từ đầu tới cuối mà vẫn đạt 15/15 lượt (Chrome 159, Linux). Windows và macOS chưa thử.
+- Trang tự tải lại thì Chrome **giữ** trạng thái đã có thao tác. Muốn thử phần khóa phải mở cửa sổ mới, tải lại là chưa đủ.
 - Cú bấm qua API trợ năng được Chromium tính là thao tác thật (`AXObject::OnNativeClickAction`). Mới đọc mã, **chưa thử**. Cửa sổ `--app` không được miễn khóa, chỉ ứng dụng web đã cài mới được.
 - Chrome không tính `Shift` là thao tác của người dùng. `F24` thì có, và vô hại.
 - Cửa sổ không có focus thì `el.focus()` đổi `activeElement` nhưng **không phát sự kiện** `focus`; phải phát bù.
@@ -111,6 +113,12 @@ Track tạo từ `AudioContext` bị kẹt `suspended`. `MediaStreamTrackGenerat
 
 - Tab nền: `requestAnimationFrame` 0 lần, hẹn giờ 20 ms chỉ chạy 5/150 lần trong 3 giây. Cờ chống làm chậm cứu được hẹn giờ, **không cứu được khung hình**. Vì vậy mỗi trang một cửa sổ riêng, và nhịp chờ lấy từ server.
 
+### Lõi Rust (26/12/2026)
+- **Tắt gom gói tin (`TCP_NODELAY`) cho WebSocket nội bộ.** asyncio tự tắt, Tokio thì không. Không tắt thì tin nhỏ trễ thêm khoảng 30 ms, lúc có lúc không, trông như do máy nặng tải.
+- **`handy-recorder` chậm trên Linux:** khoảng 340 ms mới có khung đầu, `pw-record` 55–63 ms, đo trên cùng máy. Trong PipeWire thử nghiệm nó còn không đóng được micro sau 5 giây. Vì vậy Linux dùng `pw-record`. Trên Windows và macOS chưa đo.
+- **Từ bị lặp ("tam tam") nghĩa là tiếng bị đứt giữa từ**, không phải máy nhận dạng sai. Nguyên nhân đã gặp: micro giao tiếng từng cục, và đệm đầu tiên quá mỏng khi trang vừa mở.
+- **"Không to" chưa chắc là im lặng.** Nói liền một mạch từ đầu thì mức nền bị đo theo chính giọng nói. Muốn bỏ khung để đuổi kịp phải dùng `surely_quiet`, không dùng `!loud`.
+
 ### Đọc chữ
 - Với bộ soạn thảo không phải textarea, `innerText` của hai đoạn liền nhau ra **hai** dấu xuống dòng. Phải ghép từng đoạn con.
 - Đổi `value` của textarea không tạo thay đổi DOM, `MutationObserver` không thấy; phải đọc lại theo nhịp.
@@ -162,6 +170,6 @@ Ghi lại để không ai đi lại đường cũ.
 - Không gán thẳng `value` / `innerHTML`.
 - Mọi bước chờ trong một lượt phải qua `during()`, để hủy và mất kết nối luôn có tác dụng.
 - Mọi lối thoát của một lượt đều phải đóng micro và gửi `clean`.
-- Tab của webstt không được mở micro thật.
+- Trang chat không bao giờ được nhận tiếng từ micro thật. Ở chế độ bơm trong trang, `page.js` có mở micro thật để Chrome không khóa âm thanh, nhưng giữ track đó cho riêng mình và đóng khi hết lượt.
 - Không `if` theo tên miền trong `page.js`.
 - Không ghi nội dung nói vào tệp số đo.

@@ -3,4 +3,4 @@
 useDefault = true
 
 [[allowlists]]
-paths = ['''^node_modules/''', '''^dist/''', '''^src-tauri/(target|gen)/''']
+paths = ['''^node_modules/''', '''^dist/''', '''^(target|src-tauri/gen)/''']

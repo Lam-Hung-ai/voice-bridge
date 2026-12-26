@@ -1,0 +1,94 @@
+//! Nơi duy nhất đọc biến môi trường.
+
+use std::env;
+use std::path::PathBuf;
+
+/// ID của extension; chỉ nhận kết nối từ đúng nó, vì trang web bất kỳ cũng thử nối tới 127.0.0.1 được.
+const EXTENSION_ID: &str = "amhcioodpgpempepjkchdoaodfhaedjg";
+
+fn var(name: &str) -> Option<String> {
+    env::var(name).ok().filter(|v| !v.is_empty())
+}
+
+#[derive(Debug, Clone)]
+pub struct Config {
+    pub endpoint: PathBuf,
+    pub port: u16,
+    pub origin: String,
+    pub stats: PathBuf,
+    /// Thư mục extension khi nạp tay lúc phát triển: mã trên đĩa mới hơn thì bảo extension tự nạp lại.
+    pub extension_dir: Option<PathBuf>,
+    pub tail_frames: usize,
+    pub trail_ms: Option<usize>,
+}
+
+impl Config {
+    pub fn from_env() -> Self {
+        Self {
+            endpoint: endpoint(),
+            port: var("WEBSTT_PORT")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(8766),
+            origin: format!("chrome-extension://{EXTENSION_ID}"),
+            stats: stats_file(),
+            extension_dir: var("WEBSTT_EXT").map(PathBuf::from),
+            tail_frames: var("WEBSTT_TAIL").and_then(|v| v.parse().ok()).unwrap_or(2),
+            trail_ms: var("WEBSTT_TRAIL").and_then(|v| v.parse().ok()),
+        }
+    }
+
+    pub fn windows_file(&self) -> PathBuf {
+        beside(&self.endpoint, ".windows")
+    }
+}
+
+/// `a/b.sock` + `.lock` -> `a/b.sock.lock`
+pub fn beside(path: &std::path::Path, suffix: &str) -> PathBuf {
+    let mut s = path.as_os_str().to_owned();
+    s.push(suffix);
+    PathBuf::from(s)
+}
+
+/// Nơi dòng lệnh và giao diện gặp engine: tệp socket, hoặc named pipe trên Windows.
+pub fn endpoint() -> PathBuf {
+    if let Some(p) = var("WEBSTT_SOCK") {
+        return p.into();
+    }
+    if cfg!(windows) {
+        return r"\\.\pipe\voice-bridge".into();
+    }
+    var("XDG_RUNTIME_DIR")
+        .map_or_else(env::temp_dir, PathBuf::from)
+        .join("webstt.sock")
+}
+
+pub fn stats_file() -> PathBuf {
+    if let Some(p) = var("WEBSTT_STATS") {
+        return p.into();
+    }
+    let home = env::home_dir().unwrap_or_else(env::temp_dir);
+    let state = if cfg!(windows) {
+        var("LOCALAPPDATA").map_or(home, PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        home.join("Library/Application Support")
+    } else {
+        home.join(".local/state")
+    };
+    state.join("webstt/turns.jsonl")
+}
+
+/// Trình duyệt và profile để mở trang chat. `None` là để từng hệ điều hành tự chọn.
+pub fn browser() -> (Option<String>, String) {
+    (
+        var("WEBSTT_BROWSER"),
+        var("WEBSTT_PROFILE").unwrap_or_else(|| "Default".into()),
+    )
+}
+
+pub fn keep_visible() -> bool {
+    var("WEBSTT_VISIBLE").is_some()
+}
+
+pub fn suffix() -> String {
+    env::var("WEBSTT_SUFFIX").unwrap_or_else(|_| " ".into())
+}

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "webstt",
-  "version": "0.21.3",
+  "version": "0.23.3",
   "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnIEgHKiO4batzsWzPEmfCo3RfUgoX/g5MYEcdISWI03wjKFjhtgwe/0Zrmy/4oWf0c1fLyg9qpgfz+9w0HuT6ohyDZzR8edy9dF5tYTlzi0fnjqv+bZ6mfJ/CjdJbK/GzSRHsuBKi0WqLpCq/qHg2kviLYq/QRO1bFtuauM5pFEQwzZ8gMY0yggQOvD6RWwdNK+o1l8Ey2xhKtYGAlf1tG0tchq8ZZRXVq3MRU0/ZQoTiuezu1LxZ6LZQB5yZiaj9WCwzElBNhBXh6GuxtHTFTmOCLjRBvPncYyiImPLSBiqMlTCvnD691lMWEHCZCI0MZkcfJwpWP4tLxx1MdQy3QIDAQAB",
   "permissions": [

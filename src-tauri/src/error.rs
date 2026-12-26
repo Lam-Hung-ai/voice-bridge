@@ -2,6 +2,7 @@
 
 use crate::server::ServerError;
 use serde::Serialize;
+use voice_bridge_engine::client::ClientError;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -20,12 +21,12 @@ pub struct PublicError {
 impl From<ServerError> for PublicError {
     fn from(e: ServerError) -> Self {
         let (code, message) = match e {
-            ServerError::NotRunning(_) => (
+            ServerError::Client(ClientError::NotRunning(_)) => (
                 ErrorCode::ServerNotRunning,
                 "Server chưa chạy. Mở bằng ./start.sh",
             ),
             ServerError::Timeout => (ErrorCode::ServerTimeout, "Server không trả lời"),
-            ServerError::Io(_) | ServerError::BadReply(_) => (
+            ServerError::Client(_) | ServerError::BadReply(_) => (
                 ErrorCode::BadReply,
                 "Server trả lời sai định dạng, có thể khác phiên bản",
             ),

@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/engine", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+license = "MIT"
+repository = "https://github.com/Lam-Hung-ai/voice-bridge"
+edition = "2024"
+rust-version = "1.92"
+
+[workspace.dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tempfile = "3.27.0"
+thiserror = "2.0.24"
+tokio = "1.55.0"
+voice-bridge-core = { path = "crates/core", version = "0.1.0" }
+voice-bridge-engine = { path = "crates/engine", version = "0.1.0" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+await_holding_lock = "deny"
+await_holding_refcell_ref = "deny"
+dbg_macro = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unwrap_used = "warn"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

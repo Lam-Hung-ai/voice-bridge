@@ -4,10 +4,11 @@
 # dependencies = ["websockets>=13"]
 # ///
 """Kiểm thử cả đường ống. Mỗi nhóm có PipeWire, màn hình ảo, trình duyệt, daemon riêng, nên chạy song song được và không đụng máy thật.
-  run.py [--src DIR] [nhóm...]      nhóm: tên@N đặt TAIL=N; kieu_a kieu_b kieu_c loi1 loi2 loi3 ket mic ben claude grok chatgpt gemini hypr (mặc định: tất cả trừ hypr, nhóm này mở cửa sổ trên Hyprland thật)"""
+  run.py [--src DIR] [--exe TỆP] [nhóm...]   --exe: thử bản Rust (target/debug/vbctl) thay cho webstt.py
+  nhóm: tên@N đặt TAIL=N; kieu_a kieu_b kieu_c loi1 loi2 loi3 ket mic khoa ben claude grok chatgpt gemini hypr (mặc định: tất cả trừ hypr, nhóm này mở cửa sổ trên Hyprland thật)"""
 import array, asyncio, json, math, os, random, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.request
 from pathlib import Path
-HERE = Path(__file__).resolve().parent; SRC = HERE.parent
+HERE = Path(__file__).resolve().parent; SRC = HERE.parent; EXE = None  # EXE: vbctl, bản Rust, cùng lệnh và cùng socket với webstt.py
 FREQ = {"ba": 400, "bon": 600, "nam": 800, "sau": 1000, "bay": 1250, "tam": 1550}
 WORD, GAP = 140, 70  # ms
 
@@ -66,7 +67,7 @@ class Env:
         s.wait_tabs()
     def spawn(s, name, cmd, env=None): s.procs[name] = subprocess.Popen([str(c) for c in cmd], env=env or s.env, stdout=open(s.T / f"{name}.log", "a"), stderr=subprocess.STDOUT, start_new_session=True)
     def daemon(s):
-        s.spawn("daemon", [s.T / "old.py", "serve"] if s.src != SRC else [s.src / "webstt.py", "serve"])
+        s.spawn("daemon", [s.T / "old.py", "serve"] if s.src != SRC else [EXE or s.src / "webstt.py", "serve"])
         for _ in range(100):
             if (s.T / "s").exists(): return
             time.sleep(.05)
@@ -84,7 +85,7 @@ class Env:
             time.sleep(.1)
         raise RuntimeError(f"tab không kết nối: {r}; " + (s.T / "chrome.log").read_text()[-600:])
     def cli(s, *a, timeout=60):
-        exe = s.T / "old.py" if s.src != SRC else s.src / "webstt.py"
+        exe = s.T / "old.py" if s.src != SRC else EXE or s.src / "webstt.py"
         p = subprocess.run([str(exe), *map(str, a)], env=s.env, capture_output=True, text=True, timeout=timeout); return p.stdout.strip(), p.stderr.strip()
     def bg(s, *a):
         box = {}; th = threading.Thread(target=lambda: box.update(r=s.cli(*a))); th.start(); box["join"] = lambda: (th.join(), box["r"])[1]; return box
@@ -134,6 +135,8 @@ def g_loi1(e):
     r = e.cli("file", w, "ws.localhost"); e.ck("micro ảo bị xóa: tự tạo lại, đủ chữ", r[0] == ref, r[0] + r[1][-120:])
     for _ in range(5): j = e.bg("file", w, "ws.localhost"); time.sleep(random.uniform(.05, .5)); e.cli("cancel"); j["join"]()
     r = e.cli("file", w, "ws.localhost"); e.ck("bấm rồi hủy liên tục 5 lần, lượt sau vẫn đúng", r[0] == ref, r[0] + r[1][-120:])
+    for cho in (0, .02, .05, .08, .11, .14, .17, .2): j = e.bg("file", w, "ws.localhost"); time.sleep(.05 + cho); e.cli("cancel"); j["join"]()
+    r = e.cli("file", w, "ws.localhost"); e.ck("hủy đúng lúc trang vừa bị bấm mà chưa mở micro: trang không kẹt", r[0] == ref, r[0] + r[1][-120:])
     time.sleep(1.2); e.ck("  sau đó trang nghỉ, ô nhập trống, không gửi gì", e.js("ws", idle) is True and e.js("ws", "sent") == 0)
     j = e.bg("file", w, "ws.localhost"); time.sleep(.8); e.cli("start"); r2 = e.cli("stop"); r = j["join"](); e.ck("bấm phím nói khi đang chạy một file: không cắt ngang, không trả chữ của file", r[0] == ref and "chưa bắt đầu" in r2[1], r2[0] + r2[1][:60])
     e.js("ws", "q.cham=1"); r = e.cli("file", w, "ws.localhost"); e.js("ws", "delete q.cham"); e.ck("trang thêm dấu chấm cuối: đã bỏ", r[0] == ref, r[0][-20:])
@@ -187,13 +190,13 @@ def giu_tac_vu(src):
 
 def g_loi3(e):
     w = e.T / "w.wav"; ref, sec = speech(w, 8, [(4, 300)], seed=3)
-    giu = giu_tac_vu(e.src); e.ck("việc chạy ngầm không bị dọn mất khi đang chờ, xong thì thôi giữ", giu == (['{"type":"reload"}', "F24", "Return"], 0), str(giu))
+    if not EXE: giu = giu_tac_vu(e.src); e.ck("việc chạy ngầm không bị dọn mất khi đang chờ, xong thì thôi giữ", giu == (['{"type":"reload"}', "F24", "Return"], 0), str(giu))
     j = e.bg("file", w, "ok.localhost"); time.sleep(.9); os.killpg(e.procs["daemon"].pid, signal.SIGKILL); j["join"](); t = time.time()
     while e.js("ok", idle) is not True and time.time() - t < 15: time.sleep(.2)
     e.ck("daemon chết giữa lượt: trang tự đóng micro và dọn", time.time() - t < 14, f"{time.time() - t:.1f} giây"); (e.T / "s").unlink(missing_ok=True); e.daemon(); t = e.wait_tabs()
     r = e.cli("file", w, "ok.localhost"); e.ck("daemon bật lại: tự nối lại, đủ chữ", r[0] == ref, f"nối lại {t:.1f} giây; {r[0]}")
     m = e.T / "ext/manifest.json"; d = json.loads(m.read_text()); d["version"] = "0.9"; m.write_text(json.dumps(d)); os.killpg(e.procs["daemon"].pid, signal.SIGTERM); e.procs["daemon"].wait(); e.daemon(); time.sleep(3); t = e.wait_tabs()
-    r = e.cli("file", w, "ok.localhost"); e.ck("mã tiện ích trên đĩa đổi: tự nạp bản mới", r[0] == ref and '"ban_tien_ich": "0.9"' in e.cli("status")[0], e.cli("status")[0][:60])
+    r = e.cli("file", w, "ok.localhost"); e.ck("mã tiện ích trên đĩa đổi: tự nạp bản mới", r[0] == ref and json.loads(e.cli("status")[0])["ban_tien_ich"] == "0.9", e.cli("status")[0][:60])
     import websockets.sync.client as c  # profile Chrome thứ hai cũng cài tiện ích nhưng không có trang nào
     with c.connect(f"ws://127.0.0.1:{e.port}", origin="chrome-extension://amhcioodpgpempepjkchdoaodfhaedjg") as w2:
         w2.send(json.dumps({"type": "tabs", "hosts": [], "version": "0.9"})); time.sleep(.3)
@@ -211,13 +214,19 @@ def g_hypr(e):
         r = e.cli("file", w, h + ".localhost"); e.ck(f"{h}: đủ chữ", r[0] == ref, r[0] + " " + r[1][-330:])
     e.ck("cửa sổ đang dùng không bị đổi", act() == f)
     r = e.cli("open", e.urls["ws"].removesuffix("#webstt")); e.ck("mở lại trang đã mở thì bỏ qua", "đã mở sẵn" in r[0], r[0])
+def micro_gia(e):
+    """Cắm một micro vào PipeWire riêng của nhóm thử."""
+    subprocess.run(["pw-cli", "create-node", "adapter", "{ factory.name=support.null-audio-sink node.name=fakemic media.class=Audio/Source/Virtual object.linger=true audio.position=[MONO] priority.session=1000 }"], env=e.env, capture_output=True); time.sleep(.6)
 def g_mic(e):
     """Đường micro thật: start/stop, với một "micro" cắm vào PipeWire riêng."""
     pw = lambda *a: subprocess.run(a, env=e.env, capture_output=True, text=True).stdout.strip()
     r = e.cli("start"); e.ck("không có micro: báo ngay", "không có micro" in r[1], r[1])
-    pw("pw-cli", "create-node", "adapter", "{ factory.name=support.null-audio-sink node.name=fakemic media.class=Audio/Source/Virtual object.linger=true audio.position=[MONO] priority.session=1000 }"); time.sleep(.6)
+    micro_gia(e)
     e.ck("có micro thật thì micro ảo không giành làm mặc định", pw("pactl", "get-default-source") == "fakemic", pw("pactl", "get-default-source"))
-    w = e.T / "w.wav"; first, tong = [], []
+    ket = 0
+    for cho in (0, 0, 0, 0, .01, .02, .04): j = e.bg("start"); time.sleep(cho); e.cli("stop"); j["join"](); time.sleep(.5); ket += json.loads(e.cli("status")[0])["dang_thu"]; e.cli("cancel")
+    if EXE: e.ck("nhấn và nhả gần như cùng lúc: micro không bao giờ kẹt mở", ket == 0, f"kẹt {ket}/7")  # bản Python kẹt, sửa ở bản Rust
+    time.sleep(2); w = e.T / "w.wav"; first, tong = [], []
     def say(seed, early=0, n=7):
         ref, sec = speech(w, n, [(3, 350)], seed=seed); t0 = time.time(); r = e.cli("start"); lag = time.time() - t0
         time.sleep(.15); p = subprocess.Popen(["pw-cat", "-p", "--target", "0", "-P", "{ node.name=mouth }", "--latency", "20ms", str(w)], env=e.env)
@@ -230,6 +239,13 @@ def g_mic(e):
     ref, sec, p, lag = say(30); time.sleep(1.0); e.cli("cancel"); p.wait(); ref, sec, p, lag = say(31); p.wait(); r = e.cli("stop"); e.ck("hủy rồi nói lại", ref.endswith(" ".join(r[0].split()[1:])) and r[0], r[0] + " | " + ref)
     ref, sec, p, lag = say(32, n=10); time.sleep(1.2); pw("pw-cli", "destroy", "fakemic"); t = time.time(); time.sleep(2.5); r = e.cli("stop"); p.kill()
     e.ck("rút micro giữa lượt: giữ phần đã nói, có cảnh báo", "micro bị ngắt" in r[1] and r[0] and ref.find(" ".join(r[0].split()[1:-1])) >= 0, r[0] + " | " + ref + " | " + r[1][:90])
+def g_khoa(e):
+    """Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang."""
+    e.env["WEBSTT_INPUT"] = "page"; micro_gia(e); w = e.T / "w.wav"; ref, _ = speech(w, 8, [(4, 300)], trail=600)
+    for h in ("w1", "w2"):
+        for i in range(3): r = e.cli("file", w, h + ".localhost"); e.ck(f"{h}: đủ chữ, lượt {i + 1}", r[0] == ref, r[0] or r[1][:120])
+        e.ck(f"{h}: chưa hề có thao tác thật, nên bài thử có ý nghĩa", e.js(h, "navigator.userActivation.hasBeenActive") is False)
+
 def g_ben(e):
     """Chạy lặp: có lượt nào hỏng, có rò bộ nhớ, tệp mở, node âm thanh không."""
     w = e.T / "w.wav"; pid = e.procs["daemon"].pid; ok = n = 0; t0 = time.time(); tongs = []
@@ -275,13 +291,13 @@ GROUPS = {**{f"kieu_{x}": (g_kieu(x), [f"{x}.{x}.html"]) for x in "abc"},
           "loi2": (g_loi2, ["dead.d.html?dead=1", "strict.d.html?strict=1&rec=mr", "fix.d.html?rec=ws&interim=1&final=50&fix=1000", "ok.d.html?rec=mr&final=300"]),
           "loi3": (g_loi3, ["ok.d.html?rec=mr&final=300"]),
           "ket": (g_ket, ["kt.d.html?rec=ws&conn=100&interim=1&final=80&nhanh=1&bao=1"]),
-          "mic": (g_mic, ["ok.d.html?rec=ws&conn=100&interim=1&final=100"]), "ben": (g_ben, ["m1.d.html?rec=mr&final=100", "m2.d.html?rec=ws&interim=1&final=70"]),
+          "mic": (g_mic, ["ok.d.html?rec=ws&conn=100&interim=1&final=100"]), "khoa": (g_khoa, ["w1.d.html?rec=ws&conn=100&interim=1&final=100", "w2.d.html?rec=mr&final=300"]), "ben": (g_ben, ["m1.d.html?rec=mr&final=100", "m2.d.html?rec=ws&interim=1&final=70"]),
           "hypr": (g_hypr, ["ws.d.html?rec=ws&conn=150&interim=1&final=100", "strict.d.html?rec=mr&strict=1&final=300"]),
           **{n: (bench(n), [f"{n}.d.html?{PROFILE[n]}"]) for n in PROFILE}}
 def go(i, name, src, res):
     e = None; t = time.time()
     g, _, tail = name.partition("@")
-    try: e = Env(i, GROUPS[g][1], src, tail=tail, real=g == "hypr"); GROUPS[g][0](e)
+    try: e = Env(i, GROUPS[g][1], src, tail=tail, real=g == "hypr", **({"flags": ()} if g == "khoa" else {})); GROUPS[g][0](e)
     except Exception as x: res[name] = [f"  HỎNG nhóm: {x!r}"[:900]]
     finally:
         e = res_env.get(i)
@@ -290,6 +306,7 @@ def go(i, name, src, res):
 if __name__ == "__main__":
     a = sys.argv[1:]; src = SRC
     if a[:1] == ["--src"]: src = Path(a[1]).resolve(); a = a[2:]
+    if a[:1] == ["--exe"]: EXE = Path(a[1]).resolve(); a = a[2:]
     off = 20 if src != SRC else 9 if "hypr" in a else 0; res = {"bad": 0}; ths = [threading.Thread(target=go, daemon=True, args=(i + off, n, src, res)) for i, n in enumerate(a or [g for g in GROUPS if g != "hypr"])]
     for t in ths: t.start(); time.sleep(.3)
     try:

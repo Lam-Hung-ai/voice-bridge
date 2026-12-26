@@ -15,6 +15,16 @@ pnpm verify:front            # hoặc từng nhóm: verify:front, verify:rust, v
 pnpm format                  # tự định dạng
 ```
 
+Chạy engine Rust thay cho `./webstt.py serve` (dừng server Python trước, hai bản dùng chung cổng):
+
+```bash
+cargo build --release -p voice-bridge-engine
+WEBSTT_EXT=$PWD/ext target/release/vbctl serve      # F9 và mọi lệnh webstt.py vẫn dùng được với nó
+test/run.py --exe target/release/vbctl loi1 loi2 loi3 ket mic khoa kieu_a kieu_b kieu_c
+```
+
+`WEBSTT_EXT` chỉ dùng khi phát triển: mã extension trên đĩa đổi thì engine bảo Chrome nạp lại.
+
 Ứng dụng tìm server ở `WEBSTT_SOCK`, không có thì `$XDG_RUNTIME_DIR/webstt.sock`, giống `webstt.py`.
 
 ## 2. Cấu trúc
@@ -23,13 +33,17 @@ pnpm format                  # tự định dạng
 src/app/            ghép các tính năng thành màn hình
 src/features/<tên>/ mỗi tính năng một thư mục, bên ngoài chỉ dùng qua index.ts
 src/shared/ipc/     nơi duy nhất gọi Rust
-src-tauri/src/      commands.rs lệnh cho giao diện · server.rs nói với daemon.py · error.rs lỗi gửi ra ngoài
+crates/core/        logic thuần: nghe ra tiếng nói, nhịp phát, chọn trang, xử lý chữ
+crates/engine/      chạy một lượt nói; lệnh vbctl. Riêng từng hệ điều hành: src/desktop/ và src/mic/
+src-tauri/src/      commands.rs lệnh cho giao diện · server.rs hỏi engine · error.rs lỗi gửi ra ngoài
 src-tauri/capabilities/  cửa sổ nào được gọi lệnh nào
 tests/contract/     mẫu dữ liệu chung của daemon.py, Rust và giao diện
 tests/guardrails/   bài thử cho chính các luật lint và kiến trúc
 ```
 
-Hướng phụ thuộc: `app → features → shared`, không đi ngược. `dependency-cruiser` chặn khi vi phạm.
+Hướng phụ thuộc: `app → features → shared`, không đi ngược; `dependency-cruiser` chặn khi vi phạm. Phía Rust: `src-tauri → engine → core`; `core` không có thư viện ngoài nào.
+
+**Thêm một hệ điều hành** là viết một `impl Desktop` trong `crates/engine/src/desktop/` và, nếu cần, một `Mic`. Không thêm `cfg(target_os)` ở chỗ khác, trừ `config.rs`.
 
 **Thêm một lệnh Rust** phải sửa đủ bốn chỗ, thiếu là lệnh bị từ chối lúc chạy:
 1. Hàm `#[tauri::command]` trong `commands.rs`, và tên trong `generate_handler!` ở `lib.rs`.
@@ -55,7 +69,7 @@ Ba tiêu chí bắt buộc của sản phẩm (không mất câu, không mở mi
 | `mise.toml` | Node, pnpm, cargo-deny, gitleaks, actionlint, zizmor |
 | `rust-toolchain.toml` | Rust |
 | `package.json`, `pnpm-lock.yaml` | Thư viện giao diện |
-| `src-tauri/Cargo.toml`, `Cargo.lock` | Thư viện Rust |
+| `Cargo.toml`, `Cargo.lock` | Thư viện Rust |
 
 Cố ý **không** dùng bản mới nhất:
 
@@ -72,7 +86,7 @@ Cố ý **không** dùng bản mới nhất:
 | Nhóm | Gồm |
 |---|---|
 | `verify:front` | tsc, ESLint, Prettier, ranh giới kiến trúc, Vitest, Vite build |
-| `verify:rust` | rustfmt, Clippy, cargo test |
+| `verify:rust` | rustfmt, Clippy, cargo test, và `rust:portable`: kiểm tra kiểu, lint cho Windows và macOS |
 | `verify:security` | cargo-deny, pnpm audit, gitleaks, actionlint, zizmor |
 
 `.github/workflows/quality.yml` chạy đúng ba lệnh này. Việc `quality-gate` chỉ đạt khi cả ba đạt; đặt nó làm điều kiện gộp trên GitHub.
@@ -83,7 +97,7 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 
 ## 6. Giới hạn
 
-- **Chỉ chạy trên Linux.** `server.rs` dùng Unix socket; Windows cần đường khác ở bước 4 của [08](08-muc-tieu-ung-dung-desktop.md).
+- **Chỉ chạy thử trên Linux với Hyprland.** Mã biên dịch được cho Windows và macOS, nhưng ở đó mở cửa sổ, dán chữ và phím báo "chưa hỗ trợ".
 - CI không chạy `test/run.py` (cần Chrome và PipeWire). Đổi trả lời `status` của `daemon.py` thì phải tự chạy `test/run.py loi1`: nhóm này so server thật với `tests/contract/daemon-status.json`.
 - Chưa có thử tự động trên cửa sổ thật (WebdriverIO). Hướng dẫn xếp việc này trước lần phát hành đầu.
 - Chưa cài vì chưa cần: TanStack Router và Query, Tailwind, SQLx, tracing, Knip, plugin Tauri.

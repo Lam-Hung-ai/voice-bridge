@@ -1,0 +1,30 @@
+[package]
+name = "voice-bridge-engine"
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Runs a dictation turn: microphone, browser extension, desktop, and the vbctl command line."
+
+[[bin]]
+name = "vbctl"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22.1"
+futures-util = { version = "0.3.31", default-features = false, features = ["sink", "std"] }
+interprocess = { version = "2.4.11", features = ["tokio"] }
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
+tokio-tungstenite = "0.30.0"
+voice-bridge-core.workspace = true
+
+# Linux thu bằng pw-record, xem src/mic/pipewire.rs.
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+handy-recorder = "0.1.2"
+
+[lints]
+workspace = true

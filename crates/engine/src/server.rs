@@ -1,0 +1,161 @@
+//! Hai cửa vào của engine: WebSocket cho extension, và socket nội bộ cho dòng lệnh và giao diện.
+
+use crate::client::{MAX_LINE, name};
+use crate::config::{Config, beside};
+use crate::desktop::{self, Desktop};
+use crate::engine::Engine;
+use crate::turn::{error, object};
+use futures_util::{SinkExt, StreamExt};
+use interprocess::local_socket::ListenerOptions;
+use interprocess::local_socket::tokio::{Stream, prelude::*};
+use std::io;
+use std::net::Ipv4Addr;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::mpsc::unbounded_channel;
+use tokio::task::{LocalSet, spawn_local};
+use tokio::time::sleep;
+use tokio_tungstenite::accept_hdr_async;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
+use tokio_tungstenite::tungstenite::http::StatusCode;
+
+/// Chạy tới khi `stop` xong. Mọi trạng thái nằm trên một luồng, nên không có khóa nào để kẹt.
+pub async fn serve(config: Config, stop: impl Future<Output = ()>) -> io::Result<()> {
+    LocalSet::new()
+        .run_until(run(config, desktop::detect(), stop))
+        .await
+}
+
+async fn run(
+    config: Config,
+    desktop: Arc<dyn Desktop>,
+    stop: impl Future<Output = ()>,
+) -> io::Result<()> {
+    // Giữ khóa suốt đời tiến trình; hệ điều hành tự nhả khi tiến trình chết kiểu gì cũng vậy.
+    let _single = lock(&config)?;
+    let web = TcpListener::bind((Ipv4Addr::LOCALHOST, config.port))
+        .await
+        .map_err(|e| {
+            io::Error::new(
+                e.kind(),
+                format!("cổng {} đang bị chương trình khác dùng", config.port),
+            )
+        })?;
+    let local = listen(&config)?;
+    let engine = Rc::new(Engine::new(config, desktop));
+
+    let e = Rc::clone(&engine);
+    spawn_local(async move {
+        loop {
+            match web.accept().await {
+                Ok((s, _)) => drop(spawn_local(extension(Rc::clone(&e), s))),
+                Err(_) => sleep(Duration::from_millis(100)).await,
+            }
+        }
+    });
+    let e = Rc::clone(&engine);
+    spawn_local(async move {
+        loop {
+            match local.accept().await {
+                Ok(s) => drop(spawn_local(command(Rc::clone(&e), s))),
+                Err(_) => sleep(Duration::from_millis(100)).await,
+            }
+        }
+    });
+    let e = Rc::clone(&engine);
+    spawn_local(async move {
+        loop {
+            sleep(Duration::from_secs(15)).await;
+            e.ping(); // giữ service worker của extension không ngủ
+        }
+    });
+    log!("webstt sẵn sàng");
+    stop.await;
+    log!("đã tắt webstt");
+    Ok(())
+}
+
+fn lock(config: &Config) -> io::Result<Option<std::fs::File>> {
+    if cfg!(windows) {
+        return Ok(None); // named pipe tự từ chối bản chạy thứ hai
+    }
+    let file = std::fs::File::create(beside(&config.endpoint, ".lock"))?;
+    file.try_lock()
+        .map_err(|_| io::Error::new(io::ErrorKind::AddrInUse, "webstt đang chạy rồi"))?;
+    // Đang giữ khóa, nên tệp socket còn sót lại chắc chắn là của tiến trình đã chết.
+    match std::fs::remove_file(&config.endpoint) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(Some(file)),
+    }
+}
+
+fn listen(config: &Config) -> io::Result<interprocess::local_socket::tokio::Listener> {
+    let options = ListenerOptions::new().name(name(&config.endpoint)?);
+    #[cfg(unix)]
+    let options = {
+        use interprocess::os::unix::local_socket::ListenerOptionsExt;
+        options.mode(0o600)
+    };
+    options.create_tokio()
+}
+
+async fn command(engine: Rc<Engine>, stream: Stream) {
+    let mut line = String::new();
+    let read = BufReader::new((&stream).take(MAX_LINE))
+        .read_line(&mut line)
+        .await;
+    let reply = match (read, serde_json::from_str(&line)) {
+        (Ok(_), Ok(request)) => engine
+            .command(object(request))
+            .await
+            .unwrap_or_else(|e| error(e.message)),
+        _ => error("lệnh không đọc được"),
+    };
+    let text = format!("{}\n", serde_json::Value::Object(reply));
+    // Bên hỏi có thể đã bỏ đi; kết quả vẫn lấy lại được bằng lệnh `last`.
+    let _ = (&stream).write_all(text.as_bytes()).await;
+}
+
+async fn extension(engine: Rc<Engine>, stream: TcpStream) {
+    let origin = engine.config.origin.clone();
+    let check = |request: &Request, response: Response| {
+        let from = request.headers().get("origin");
+        if from.is_some_and(|o| o.as_bytes() == origin.as_bytes()) {
+            Ok(response)
+        } else {
+            let mut refused = ErrorResponse::new(None);
+            *refused.status_mut() = StatusCode::FORBIDDEN;
+            Err(refused)
+        }
+    };
+    // Tin rất nhỏ và gấp: không cho hệ điều hành gom lại, nếu không mỗi tin có thể trễ tới 40 ms.
+    if let Err(e) = stream.set_nodelay(true) {
+        log!("! không tắt được gom gói tin: {e}");
+    }
+    let Ok(socket) = accept_hdr_async(stream, check).await else {
+        return;
+    };
+    let (mut to_page, mut from_page) = socket.split();
+    let (tx, mut rx) = unbounded_channel::<String>();
+    let writer = spawn_local(async move {
+        while let Some(text) = rx.recv().await {
+            if to_page.send(Message::text(text)).await.is_err() {
+                break;
+            }
+        }
+    });
+    let id = engine.connected(tx);
+    while let Some(Ok(message)) = from_page.next().await {
+        if let Message::Text(t) = message
+            && let Ok(v) = serde_json::from_str(&t)
+        {
+            engine.on_message(id, object(v));
+        }
+    }
+    writer.abort();
+    engine.disconnected(id);
+}

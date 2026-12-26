@@ -1,0 +1,15 @@
+[package]
+name = "voice-bridge-core"
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Speech detection, pacing and source choice. No I/O, no operating system, no Tauri."
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,6 +1,6 @@
 # Ứng dụng desktop: mục tiêu và quyết định
 
-Ghi những gì đã thống nhất ngày 26/12/2026, trước khi viết mã. Mục 1–7 **đã chốt**. Mục 8–9 là kế hoạch, được đổi khi làm thấy cần. Mục 10 **chưa chốt**, phải hỏi trước khi làm.
+Ghi những gì đã thống nhất ngày 26/12/2026, trước khi viết mã. Mục 1–7 và 10 **đã chốt**. Mục 8–9 là kế hoạch, được đổi khi làm thấy cần.
 
 ## 1. Mục tiêu
 
@@ -27,11 +27,11 @@ Người dùng cần ba điều: nói là ra chữ, không mất câu đã nói,
 
 ## 3. Đưa âm thanh vào trang
 
-- **Windows, macOS:** bơm thẳng trong trang (`WEBSTT_INPUT=page`, [02](02-thiet-ke-chi-tiet.md), mục 2), để không phải cài driver âm thanh.
-- **Linux:** giữ micro ảo PipeWire.
-- Ứng dụng luôn tự thu micro và giữ bản thu. Trang chat không chạm micro thật.
+Đổi ngày 26/12/2026: **một cách cho mọi hệ điều hành**, bơm thẳng trong trang (`WEBSTT_INPUT=page`, [02](02-thiet-ke-chi-tiet.md), mục 2). Trước đó Linux định giữ micro ảo; bỏ để chỉ phải viết và thử một lần.
 
-Bản thử đã chạy trên Claude, ChatGPT, Gemini, chỉ trên Linux ([07](07-nhat-ky-cai-tien.md)).
+- Ứng dụng luôn tự thu micro và giữ bản thu.
+- Trong lúc người dùng nói, trang **mở kèm micro thật** để Chrome không khóa âm thanh, rồi bỏ hết tiếng đó: mã của trang chat không nhận được nó. Chrome hiện biểu tượng micro trong lúc này. Người dùng đã đồng ý đổi quy tắc cũ "trang chat không chạm micro thật".
+- Bản Python vẫn mặc định dùng micro ảo cho tới khi lõi Rust thay thế.
 
 ## 4. Nguồn nhận dạng
 
@@ -126,15 +126,14 @@ Hai quy tắc cũ vẫn giữ: không bao giờ gửi tin nhắn, và không t�
 ## 8. Kiến trúc dự kiến
 
 ```
-Tauri 2 (Rust + web) ── Unix socket ──▶ daemon.py ── WebSocket ──▶ extension ──▶ trang chat
-  khung nổi, cài đặt, khay       ◀── luồng sự kiện ──
+Ứng dụng Tauri 2: giao diện React ◀── sự kiện ── lõi Rust ── WebSocket ──▶ extension ──▶ trang chat
 ```
 
 - Ứng dụng **mới**, không fork Handy, vì mã của họ gắn nhiều với việc tải và chạy mô hình trên máy. Mượn từng phần: khung nổi, chống rung phím, dán chữ, khay hệ thống. Handy theo giấy phép MIT: giữ thông báo bản quyền ở phần mượn, không dùng tên và logo.
-- **Giữ `daemon.py` ở giai đoạn đầu** để chốt trải nghiệm. Chuyển sang Rust sau, khi cần phát hành cho người không có Python; `test/run.py` là thước đo khi chuyển.
-- Trạng thái phím nằm ở server, không ở giao diện: giao diện treo thì phím và micro vẫn đúng.
+- **Chuyển hết sang Rust trước khi thêm tính năng** (đổi ngày 26/12/2026), để mỗi thứ chỉ viết một lần. `test/run.py` là thước đo khi chuyển. Extension vẫn là JavaScript vì Chrome bắt buộc.
+- Trạng thái phím nằm ở lõi Rust, không ở giao diện: giao diện treo thì phím và micro vẫn đúng.
 
-**Server phải thêm:**
+**Lõi phải thêm so với `daemon.py`:**
 
 | Việc | Ghi chú |
 |---|---|
@@ -147,26 +146,16 @@ Tauri 2 (Rust + web) ── Unix socket ──▶ daemon.py ── WebSocket ─
 
 ## 9. Thứ tự làm
 
-| Bước | Nội dung | Xong khi |
-|---|---|---|
-| **1. Khung nổi và phím** (Linux) | Tauri tối thiểu, luồng sự kiện, phím kiểu mới, dùng server hiện có | Dùng hằng ngày thay F9 cũ; qua tiêu chí "micro" và "dán nhầm" ở mục 7 |
-| **2. Lịch sử** | Kho lịch sử, ghi âm khi đang nói, khôi phục | Qua tiêu chí "mất câu" |
-| **3. Nguồn và cài đặt** | Bốn trạng thái, chọn profile, màn hình đầu | Người chưa biết dự án tự cài được trên Linux |
-| **4. Windows** | Mở khóa âm thanh, cửa sổ ẩn, phím, dán chữ | Ba trang đạt 5/5 lượt |
-| **5. Phát hành** | Lõi Rust, bộ cài, tự cập nhật, extension trên Chrome Web Store | |
+Bảy sprint, tiêu chí kết thúc và việc cần người dùng làm: [10](10-ke-hoach-sprint.md).
 
-**Rủi ro lớn nhất, chưa thử:** ngoài Hyprland, Chrome khóa `AudioContext` khi chưa có thao tác thật, và có thể ngừng vẽ cửa sổ ẩn. Hướng thử đầu tiên là bấm qua API trợ năng ([04](04-kinh-nghiem.md), mục "Bấm nút bằng mã"). Nên thử **trước** khi đầu tư nhiều vào bước 3, vì nếu hỏng thì phải đổi cách làm trên Windows và macOS.
+## 10. Phát hành
 
-**Khung dự án đã dựng** ngày 26/12/2026: cấu trúc, lệnh và cách kiểm tra ở [09](09-khung-ung-dung-desktop.md).
+Đã chốt:
+- Tên **Voice bridge**, miễn phí, mã nguồn mở (MIT).
+- **Công khai ngay khi qua tiêu chí ở mục 7**, không qua vòng thử kín. Lần mở đầu tiên phải nói rõ rủi ro tài khoản và việc giọng nói được gửi tới trang chat.
+- Viết mã tổng quát cho mọi hệ điều hành, nhưng hiện chỉ chạy và phát hành trên Linux. Windows để sau, khi làm thì thử trong máy ảo trên máy của người dùng.
 
-## 10. Chưa chốt
-
-| Câu hỏi | Đề xuất |
-|---|---|
-| Hệ điều hành đầu tiên cho người khác dùng | Windows |
-| Trình duyệt đầu tiên | Chrome, rồi Edge và Brave |
-| Miễn phí, mã nguồn mở hay bán | Miễn phí và mã nguồn mở |
-| Tên ứng dụng | Voice bridge |
+Agent đề xuất, người dùng chưa chốt: Linux (Hyprland) công khai trước vì xong sớm nhất, rồi Windows; Chrome trước, rồi Edge và Brave.
 
 ## 11. Căn cứ: các sản phẩm khác làm thế nào
 
