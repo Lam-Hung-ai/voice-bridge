@@ -161,12 +161,12 @@ Tauri 2 (Rust + web) ── Unix socket ──▶ daemon.py ── WebSocket ─
 
 ## 10. Chưa chốt
 
-| Câu hỏi | Đề xuất |
+| bridgeCâu hỏi | Đề xuất |
 |---|---|
 | Hệ điều hành đầu tiên cho người khác dùng | Windows |
 | Trình duyệt đầu tiên | Chrome, rồi Edge và Brave |
-| Miễn phí, mã nguồn mở hay bán | Chưa có |
-| Tên ứng dụng | Chưa có |
+| Miễn phí, mã nguồn mở hay bán | Miễn phí và mã nguồn mở |
+| Tên ứng dụng | Voice bridge |
 
 ## 11. Căn cứ: các sản phẩm khác làm thế nào
 
