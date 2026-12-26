@@ -10,6 +10,8 @@
 /eslint.config.mjs            @Lam-Hung-ai
 /.dependency-cruiser.cjs      @Lam-Hung-ai
 /deny.toml                    @Lam-Hung-ai
+/.gitleaks.toml               @Lam-Hung-ai
+/.sonarcloud.properties       @Lam-Hung-ai
 /tests/                       @Lam-Hung-ai
 /src-tauri/Cargo.*            @Lam-Hung-ai
 /src-tauri/build.rs           @Lam-Hung-ai

@@ -77,6 +77,8 @@ Cố ý **không** dùng bản mới nhất:
 
 `.github/workflows/quality.yml` chạy đúng ba lệnh này. Việc `quality-gate` chỉ đạt khi cả ba đạt; đặt nó làm điều kiện gộp trên GitHub.
 
+SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardrails/fixtures` vì đó là mã cố tình viết sai (`.sonarcloud.properties`).
+
 `cargo-deny` chỉ báo "thư viện ngừng bảo trì" với thư viện ta khai trực tiếp, vì Tauri 2 trên Linux dựa vào bộ GTK 3 đã ngừng bảo trì và ta không thay được.
 
 ## 6. Giới hạn
