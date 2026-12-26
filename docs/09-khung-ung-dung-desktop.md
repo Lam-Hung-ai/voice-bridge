@@ -20,7 +20,7 @@ pnpm format                  # tự định dạng
 ```bash
 cargo build --release -p voice-bridge-engine
 WEBSTT_EXT=$PWD/ext target/release/vbctl serve
-test/run.py --exe target/release/vbctl loi1 loi2 loi3 ket mic khoa kieu_a kieu_b kieu_c
+cargo e2e                                    # kiểm thử cả đường ống
 ```
 
 `WEBSTT_EXT` chỉ dùng khi phát triển: mã extension trên đĩa đổi thì engine bảo Chrome nạp lại.
@@ -35,6 +35,7 @@ src/features/<tên>/ mỗi tính năng một thư mục, bên ngoài chỉ dùng
 src/shared/ipc/     nơi duy nhất gọi Rust
 crates/core/        logic thuần: nghe ra tiếng nói, nhịp phát, chọn trang, xử lý chữ
 crates/engine/      chạy một lượt nói; lệnh vbctl. Riêng từng hệ điều hành: src/desktop/ và src/mic/
+crates/e2e/         kiểm thử cả đường ống: cargo e2e
 src-tauri/src/      commands.rs lệnh cho giao diện · server.rs hỏi engine · error.rs lỗi gửi ra ngoài
 src-tauri/capabilities/  cửa sổ nào được gọi lệnh nào
 tests/contract/     mẫu dữ liệu chung của engine, giao diện và bản Python dự phòng
@@ -98,6 +99,6 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 ## 6. Giới hạn
 
 - **Chỉ chạy thử trên Linux với Hyprland.** Mã biên dịch được cho Windows và macOS, nhưng ở đó mở cửa sổ, dán chữ và phím báo "chưa hỗ trợ".
-- CI không chạy `test/run.py` (cần Chrome và PipeWire). Đổi trả lời `status` của engine thì phải tự chạy `test/run.py --exe target/release/vbctl loi1`: nhóm này so server thật với `tests/contract/daemon-status.json`.
+- CI không chạy `cargo e2e` (cần Chrome và PipeWire), chỉ kiểm tra kiểu và lint cho nó. Đổi trả lời `status` của engine thì phải tự chạy `cargo e2e loi1`: nhóm này so server thật với `tests/contract/daemon-status.json`.
 - Chưa có thử tự động trên cửa sổ thật (WebdriverIO). Hướng dẫn xếp việc này trước lần phát hành đầu.
 - Chưa cài vì chưa cần: TanStack Router và Query, Tailwind, SQLx, tracing, Knip, plugin Tauri.

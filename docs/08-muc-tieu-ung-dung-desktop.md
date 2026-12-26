@@ -130,7 +130,7 @@ Hai quy tắc cũ vẫn giữ: không bao giờ gửi tin nhắn, và không t�
 ```
 
 - Ứng dụng **mới**, không fork Handy, vì mã của họ gắn nhiều với việc tải và chạy mô hình trên máy. Mượn từng phần: khung nổi, chống rung phím, dán chữ, khay hệ thống. Handy theo giấy phép MIT: giữ thông báo bản quyền ở phần mượn, không dùng tên và logo.
-- **Chuyển hết sang Rust trước khi thêm tính năng** (đổi ngày 26/12/2026), để mỗi thứ chỉ viết một lần. `test/run.py` là thước đo khi chuyển. Extension vẫn là JavaScript vì Chrome bắt buộc.
+- **Chuyển hết sang Rust trước khi thêm tính năng** (đổi ngày 26/12/2026), để mỗi thứ chỉ viết một lần. `test/run.py` là thước đo khi chuyển; nay bộ thử cũng đã sang Rust (`cargo e2e`). Extension vẫn là JavaScript vì Chrome bắt buộc.
 - Trạng thái phím nằm ở lõi Rust, không ở giao diện: giao diện treo thì phím và micro vẫn đúng.
 
 **Lõi Rust còn phải thêm:**

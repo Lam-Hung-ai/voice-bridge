@@ -51,13 +51,17 @@ pub fn beside(path: &std::path::Path, suffix: &str) -> PathBuf {
 
 /// Nơi dòng lệnh và giao diện gặp engine: tệp socket, hoặc named pipe trên Windows.
 pub fn endpoint() -> PathBuf {
-    if let Some(p) = var("WEBSTT_SOCK") {
+    endpoint_from(var("WEBSTT_SOCK"), var("XDG_RUNTIME_DIR"))
+}
+
+fn endpoint_from(chosen: Option<String>, runtime_dir: Option<String>) -> PathBuf {
+    if let Some(p) = chosen {
         return p.into();
     }
     if cfg!(windows) {
         return r"\\.\pipe\voice-bridge".into();
     }
-    var("XDG_RUNTIME_DIR")
+    runtime_dir
         .map_or_else(private_dir, PathBuf::from)
         .join("webstt.sock")
 }
@@ -112,9 +116,20 @@ pub fn suffix() -> String {
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
+    use std::os::unix::fs::MetadataExt;
 
+    /// Dòng lệnh, engine và ứng dụng desktop cùng gọi `endpoint`, nên cùng tới một nơi.
     #[test]
     fn socket_never_falls_back_to_a_shared_directory() {
-        assert!(private_dir().starts_with("/run/user"));
+        let me = std::fs::metadata("/proc/self").unwrap().uid();
+        let own = format!("/run/user/{me}/webstt.sock");
+        let some = |s: &str| Some(s.to_owned());
+        assert_eq!(endpoint_from(None, None), PathBuf::from(own));
+        assert_eq!(
+            endpoint_from(None, some("/run/x")),
+            PathBuf::from("/run/x/webstt.sock")
+        );
+        assert_eq!(endpoint_from(some("/a/s"), None), PathBuf::from("/a/s"));
+        assert_eq!(Config::from_env().endpoint, endpoint());
     }
 }

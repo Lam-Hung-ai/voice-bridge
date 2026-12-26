@@ -1,0 +1,734 @@
+//! Môi trường tách riêng cho một nhóm thử: PipeWire, màn hình ảo, trình duyệt, engine, cổng và thư mục đều của riêng nó.
+//! Nhờ vậy các nhóm chạy song song được và không đụng máy thật.
+
+use crate::site::{self, Log};
+use crate::{Res, Suite, lock, pause};
+use serde_json::{Value, json};
+use std::fs::{File, OpenOptions};
+use std::io::{BufRead, BufReader, Read, Seek, Write};
+use std::net::TcpStream;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::channel;
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+use tempfile::TempDir;
+use tungstenite::Message;
+
+pub const EXTENSION: &str = "amhcioodpgpempepjkchdoaodfhaedjg";
+/// Tệp chứa số tiến trình của Hyprland riêng, xem `nested.rs`.
+pub const NESTED_PID: &str = "hypr.pid";
+/// Trang nối tới engine thường mất dưới 3 giây.
+const TABS_LIMIT: Duration = Duration::from_secs(30);
+const CLI_LIMIT: Duration = Duration::from_secs(60);
+/// Dọn theo thứ tự này: trình duyệt trước, âm thanh sau cùng.
+const STOP_ORDER: [&str; 7] = ["foot", "chrome", "daemon", "x", "pp", "wp", "pw"];
+
+pub fn tail(s: &str, chars: usize) -> &str {
+    let skip = s.chars().count().saturating_sub(chars);
+    s.char_indices().nth(skip).map_or("", |(i, _)| &s[i..])
+}
+
+pub fn head(s: &str, chars: usize) -> &str {
+    s.char_indices().nth(chars).map_or(s, |(i, _)| &s[..i])
+}
+
+// ---------- gọi vbctl ----------
+
+pub struct Reply {
+    pub out: String,
+    pub err: String,
+}
+
+impl Reply {
+    /// Số đo của lượt: dòng JSON cuối ở stderr. `Null` nếu lượt đó không ra chữ.
+    pub fn details(&self) -> Value {
+        let line = self.err.lines().last().filter(|_| !self.out.is_empty());
+        line.and_then(|l| serde_json::from_str(l).ok())
+            .unwrap_or_default()
+    }
+}
+
+type Vars = Vec<(String, Option<String>)>;
+
+fn with_vars(command: &mut Command, vars: &Vars) {
+    for (name, value) in vars {
+        match value {
+            Some(v) => command.env(name, v),
+            None => command.env_remove(name),
+        };
+    }
+}
+
+#[derive(Clone)]
+pub struct Cli {
+    exe: PathBuf,
+    vars: Vars,
+}
+
+impl Cli {
+    pub fn run(&self, args: &[&str]) -> Res<Reply> {
+        let mut command = Command::new(&self.exe);
+        command.args(args);
+        let (out, err) = self.output(command)?;
+        let text = |b: &[u8]| String::from_utf8_lossy(b).trim().to_owned();
+        Ok(Reply {
+            out: text(&out),
+            err: text(&err),
+        })
+    }
+
+    /// Cùng môi trường, nhưng gọi chương trình khác.
+    pub fn using(&self, exe: PathBuf) -> Self {
+        Self {
+            exe,
+            vars: self.vars.clone(),
+        }
+    }
+
+    pub fn background(&self, args: &[&str]) -> JoinHandle<Res<Reply>> {
+        let cli = self.clone();
+        let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
+        thread::spawn(move || {
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            cli.run(&args)
+        })
+    }
+
+    /// Chạy một chương trình khác trong cùng môi trường, trả về stdout.
+    pub fn tool(&self, program: &str, args: &[&str]) -> Res<String> {
+        let mut command = Command::new(program);
+        command.args(args);
+        let (out, _) = self.output(command)?;
+        Ok(String::from_utf8_lossy(&out).trim().to_owned())
+    }
+
+    /// Lệnh sẽ chạy trong môi trường này.
+    pub fn command(&self, program: &str) -> Command {
+        let mut command = Command::new(program);
+        with_vars(&mut command, &self.vars);
+        command
+    }
+
+    /// Trả về (stdout, stderr). Ghi ra tệp chứ không dùng ống: `wl-copy` để lại một tiến trình giữ ống, đợi ống đóng là đợi mãi.
+    fn output(&self, mut command: Command) -> Res<(Vec<u8>, Vec<u8>)> {
+        with_vars(&mut command, &self.vars);
+        let (mut out, mut err) = (tempfile::tempfile()?, tempfile::tempfile()?);
+        let mut child = command
+            .stdin(Stdio::null())
+            .stdout(out.try_clone()?)
+            .stderr(err.try_clone()?)
+            .spawn()
+            .map_err(|e| format!("không chạy được {:?}: {e}", command.get_program()))?;
+        let pid = child.id();
+        let (tx, rx) = channel();
+        thread::spawn(move || tx.send(child.wait()));
+        let Ok(done) = rx.recv_timeout(CLI_LIMIT) else {
+            signal("-KILL", &pid.to_string());
+            return Err(format!("quá 60 giây: {command:?}").into());
+        };
+        done?;
+        let read = |file: &mut File| -> Res<Vec<u8>> {
+            let mut bytes = Vec::new();
+            file.rewind()?;
+            file.read_to_end(&mut bytes)?;
+            Ok(bytes)
+        };
+        Ok((read(&mut out)?, read(&mut err)?))
+    }
+}
+
+pub fn join(job: JoinHandle<Res<Reply>>) -> Res<Reply> {
+    job.join().map_err(|_| "luồng gọi lệnh bị hỏng")?
+}
+
+fn signal(kind: &str, target: &str) {
+    let _ = Command::new("kill")
+        .args([kind, "--", target])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
+
+// ---------- phần dùng chung với bộ dọn khi Ctrl+C ----------
+
+pub struct Shared {
+    dir: PathBuf,
+    procs: Mutex<Vec<(&'static str, Child)>>,
+    pub out: Mutex<Vec<String>>,
+    pub bad: AtomicUsize,
+    /// Đang dọn: không cho mở thêm tiến trình nào.
+    stopping: AtomicBool,
+    real_browser: bool,
+    /// Nhật ký của engine, giữ lại vì thư mục tạm bị xóa khi nhóm xong.
+    pub engine_log: Mutex<String>,
+}
+
+impl Shared {
+    pub fn log_of(&self, name: &str) -> String {
+        std::fs::read(self.dir.join(format!("{name}.log")))
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
+            .unwrap_or_default()
+    }
+
+    pub fn stop(&self) {
+        if self.real_browser {
+            // Trình duyệt này do vbctl mở; nhận ra nó bằng đúng thư mục profile tạm.
+            let profile = format!("--user-data-dir={}/p", self.dir.display());
+            let _ = Command::new("pkill").args(["-f", "--", &profile]).status();
+        }
+        self.stopping.store(true, Ordering::Relaxed);
+        let mut procs = lock(&self.procs);
+        for name in STOP_ORDER {
+            for (_, child) in procs.iter_mut().filter(|(n, _)| *n == name) {
+                stop_group(child, "-TERM", Duration::from_secs(5));
+            }
+        }
+        procs.clear();
+        // Hyprland riêng do Hyprland thật mở hộ, nên không phải tiến trình con của ta.
+        if let Ok(pid) = std::fs::read_to_string(self.dir.join(NESTED_PID)) {
+            signal("-TERM", pid.trim());
+            pause(500);
+        }
+    }
+
+    pub fn remove_files(&self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+pub fn wait(child: &mut Child, limit: Duration) -> bool {
+    let end = Instant::now() + limit;
+    loop {
+        if !matches!(child.try_wait(), Ok(None)) {
+            return true;
+        }
+        if Instant::now() > end {
+            return false;
+        }
+        pause(10);
+    }
+}
+
+fn stop_group(child: &mut Child, kind: &str, limit: Duration) {
+    if !matches!(child.try_wait(), Ok(None)) {
+        return;
+    }
+    let group = format!("-{}", child.id());
+    signal(kind, &group);
+    if !wait(child, limit) {
+        signal("-KILL", &group);
+        let _ = child.wait();
+    }
+}
+
+// ---------- môi trường ----------
+
+pub struct Options<'a> {
+    pub slot: u16,
+    /// `tên.tệp?tham số`: mỗi trang giả một tên miền `tên.localhost`.
+    pub pages: &'a [String],
+    /// Chrome mở khóa âm thanh sẵn, để không phải bấm vào trang.
+    pub autoplay: bool,
+    pub tail: Option<&'a str>,
+    pub place: Place,
+}
+
+/// Nhóm thử chạy ở đâu.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Place {
+    /// Màn hình ảo, không ai thấy.
+    Virtual,
+    /// Hyprland thật, workspace ẩn; chỉ âm thanh và profile là tách riêng.
+    RealDesktop,
+    /// Một Hyprland riêng trong workspace ẩn. Nhóm thử tự dựng phần nó cần.
+    NestedDesktop,
+}
+
+pub struct Env<'a> {
+    pub suite: &'a Suite,
+    pub shared: Arc<Shared>,
+    pub cli: Cli,
+    /// Tên trang -> địa chỉ, chưa có `#webstt`.
+    pub pages: Vec<(String, String)>,
+    pub heard: Log,
+    pub port: u16,
+    pub tail_only: bool,
+    devtools: u16,
+    audio_vars: Vars,
+    _dir: TempDir,
+}
+
+impl Drop for Env<'_> {
+    fn drop(&mut self) {
+        self.shared.stop();
+        *lock(&self.shared.engine_log) = self.shared.log_of("daemon");
+    }
+}
+
+impl<'a> Env<'a> {
+    /// `register` nhận phần dùng chung ngay từ đầu, để dọn được cả khi khởi động dở dang.
+    pub fn start(
+        suite: &'a Suite,
+        options: &Options<'_>,
+        register: impl FnOnce(&Arc<Shared>),
+    ) -> Res<Self> {
+        let dir = tempfile::Builder::new().prefix("webstt-").tempdir()?;
+        let root = dir.path().to_path_buf();
+        let slot = options.slot;
+        // Mỗi loại một dải riêng, đủ cho 40 nhóm: hai lần chạy (thường và `--src`) không đụng nhau.
+        let (port, web, devtools) = (18_800 + slot, 18_900 + 2 * slot, 19_000 + slot);
+        let display = format!(":{}", 130 + slot);
+        let shared = Arc::new(Shared {
+            dir: root.clone(),
+            procs: Mutex::default(),
+            out: Mutex::default(),
+            bad: AtomicUsize::new(0),
+            stopping: AtomicBool::new(false),
+            real_browser: options.place == Place::RealDesktop,
+            engine_log: Mutex::default(),
+        });
+        register(&shared);
+
+        let at = |name: &str| root.join(name).display().to_string();
+        std::fs::DirBuilder::new()
+            .mode(0o700)
+            .create(root.join("rt"))?;
+        let set = |k: &str, v: String| (k.to_owned(), Some(v));
+        let unset = |k: &str| (k.to_owned(), None);
+        let mut vars: Vars = vec![
+            set("WEBSTT_SOCK", at("s")),
+            set("WEBSTT_PORT", port.to_string()),
+            set("WEBSTT_STATS", at("stats")),
+            set("WEBSTT_EXT", at("ext")),
+            set("PIPEWIRE_RUNTIME_DIR", at("rt")),
+            set("PULSE_RUNTIME_PATH", at("rt/pulse")),
+            set("PULSE_SERVER", format!("unix:{}/pulse/native", at("rt"))),
+            set("DBUS_SESSION_BUS_ADDRESS", "disabled:".into()),
+        ];
+        if let Some(tail) = options.tail {
+            vars.push(set("WEBSTT_TAIL", tail.to_owned()));
+        }
+        let mut audio_vars = vars.clone();
+        let own_screen = [
+            set("XDG_RUNTIME_DIR", at("rt")),
+            set("DISPLAY", display.clone()),
+            set("XDG_SESSION_TYPE", "x11".into()),
+        ];
+        audio_vars.extend(own_screen.clone());
+        if options.place != Place::RealDesktop {
+            vars.extend(own_screen);
+            vars.push(unset("WAYLAND_DISPLAY"));
+            vars.push(unset("HYPRLAND_INSTANCE_SIGNATURE"));
+        }
+
+        copy_extension(&suite.src.join("ext"), &root.join("ext"), port)?;
+        std::fs::create_dir_all(root.join("p/Default"))?;
+        // Tắt chế độ này thì tiện ích bị vô hiệu sau khi nạp lại.
+        std::fs::write(
+            root.join("p/Default/Preferences"),
+            r#"{"extensions":{"ui":{"developer_mode":true}}}"#,
+        )?;
+
+        let heard = site::serve(web, suite.root.join("test/www"))?;
+        let pages = options
+            .pages
+            .iter()
+            .filter_map(|p| p.split_once('.'))
+            .map(|(name, page)| {
+                (
+                    name.to_owned(),
+                    format!("http://{name}.localhost:{web}/{page}"),
+                )
+            })
+            .collect();
+        let mut env = Self {
+            suite,
+            shared,
+            cli: Cli {
+                exe: suite.exe.clone(),
+                vars,
+            },
+            pages,
+            heard,
+            port,
+            tail_only: options.tail.is_some(),
+            devtools,
+            audio_vars,
+            _dir: dir,
+        };
+        if options.place == Place::NestedDesktop {
+            return Ok(env);
+        }
+        env.spawn_audio("pw", &["pipewire"])?;
+        pause(400);
+        env.spawn_audio("wp", &["wireplumber", "--profile=policy"])?;
+        env.spawn_audio("pp", &["pipewire-pulse"])?;
+        env.spawn(
+            "x",
+            &[
+                "Xvfb",
+                &display,
+                "-screen",
+                "0",
+                "1280x900x24",
+                "-nolisten",
+                "tcp",
+            ],
+        )?;
+        pause(600);
+        env.start_daemon()?;
+        env.open_browser(options)?;
+        Ok(env)
+    }
+
+    fn open_browser(&mut self, options: &Options<'_>) -> Res {
+        let real = options.place == Place::RealDesktop;
+        let platform = if real { "wayland" } else { "x11" };
+        let mut browser = vec![
+            "chromium".to_owned(),
+            format!("--ozone-platform={platform}"),
+            "--password-store=basic".into(),
+            format!("--user-data-dir={}", self.path("p")),
+            "--no-first-run".into(),
+            format!("--load-extension={}", self.path("ext")),
+            "--use-fake-ui-for-media-stream".into(),
+            format!("--remote-debugging-port={}", self.devtools),
+            "--remote-allow-origins=*".into(),
+        ];
+        if options.autoplay && !real {
+            browser.push("--autoplay-policy=no-user-gesture-required".into());
+        }
+        if real {
+            self.set("WEBSTT_BROWSER", &browser.join(" "));
+            for (_, url) in self.pages.clone() {
+                let r = self.cli.run(&["open", &url])?;
+                self.say(format!("    {} {}", r.out, r.err));
+                pause(500);
+            }
+            self.wait_tabs()?;
+            return Ok(());
+        }
+        browser.push("about:blank".into());
+        let browser: Vec<&str> = browser.iter().map(String::as_str).collect();
+        self.spawn("chrome", &browser)?;
+        // Mở trang sau khi extension đã sẵn sàng, nếu không mã của nó có thể không kịp vào trang.
+        let begun = Instant::now();
+        while self.target("sw").is_err() {
+            self.browser_alive()?;
+            if begun.elapsed() > TABS_LIMIT {
+                return Err("extension không chạy trong Chromium".into());
+            }
+            pause(100);
+        }
+        // Lần lượt từng trang: engine thử trang theo thứ tự nối, nên thứ tự phải cố định.
+        for (i, (_, url)) in self.pages.iter().enumerate() {
+            let url = escape(&format!("{url}#webstt"));
+            self.devtools_http("PUT", &format!("/json/new?{url}"))?;
+            self.wait_for(&self.pages[..=i])?;
+        }
+        Ok(())
+    }
+
+    fn browser_alive(&self) -> Res {
+        let mut procs = lock(&self.shared.procs);
+        let browser = procs.iter_mut().find(|(n, _)| *n == "chrome");
+        match browser.map(|(_, child)| child.try_wait()) {
+            None | Some(Ok(None)) => Ok(()),
+            Some(gone) => {
+                drop(procs);
+                let log = self.shared.log_of("chrome");
+                Err(format!("Chromium đã tắt ({gone:?}): {}", tail(&log, 600)).into())
+            }
+        }
+    }
+
+    // ---------- tiến trình ----------
+
+    pub fn set(&mut self, name: &str, value: &str) {
+        self.cli
+            .vars
+            .push((name.to_owned(), Some(value.to_owned())));
+    }
+
+    pub fn devtools_port(&self) -> u16 {
+        self.devtools
+    }
+
+    pub fn path(&self, name: &str) -> String {
+        self.shared.dir.join(name).display().to_string()
+    }
+
+    pub fn socket(&self) -> String {
+        self.path("s")
+    }
+
+    pub fn spawn(&self, name: &'static str, command: &[&str]) -> Res {
+        self.launch(name, command, &self.cli.vars)
+    }
+
+    fn spawn_audio(&self, name: &'static str, command: &[&str]) -> Res {
+        self.launch(name, command, &self.audio_vars)
+    }
+
+    fn launch(&self, name: &'static str, command: &[&str], vars: &Vars) -> Res {
+        let log: File = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.path(&format!("{name}.log")))?;
+        let (program, args) = command.split_first().ok_or("thiếu tên chương trình")?;
+        let mut command = Command::new(program);
+        with_vars(&mut command, vars);
+        // Giữ khóa từ trước khi mở: bộ dọn không bao giờ thấy một tiến trình đã chạy mà chưa ghi sổ.
+        let mut procs = lock(&self.shared.procs);
+        if self.shared.stopping.load(Ordering::Relaxed) {
+            return Err("đang dừng".into());
+        }
+        let child = command
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(log.try_clone()?)
+            .stderr(log)
+            .process_group(0) // tắt được cả nhóm, kể cả tiến trình con của nó
+            .spawn()
+            .map_err(|e| format!("không chạy được {program}: {e}"))?;
+        procs.push((name, child));
+        Ok(())
+    }
+
+    pub fn start_daemon(&self) -> Res {
+        let exe = self.suite.exe.display().to_string();
+        self.spawn("daemon", &[&exe, "serve"])?;
+        for _ in 0..100 {
+            if Path::new(&self.socket()).exists() {
+                return Ok(());
+            }
+            pause(50);
+        }
+        let log = self.shared.log_of("daemon");
+        Err(format!("engine không chạy: {}", tail(&log, 300)).into())
+    }
+
+    pub fn daemon_pid(&self) -> Res<u32> {
+        let procs = lock(&self.shared.procs);
+        let daemon = procs.iter().rev().find(|(n, _)| *n == "daemon");
+        Ok(daemon.ok_or("engine chưa chạy")?.1.id())
+    }
+
+    /// Gửi tín hiệu tới engine và đợi nó tắt.
+    pub fn stop_daemon(&self, kind: &str) -> Res {
+        let mut procs = lock(&self.shared.procs);
+        let i = procs
+            .iter()
+            .rposition(|(n, _)| *n == "daemon")
+            .ok_or("engine chưa chạy")?;
+        let (_, mut child) = procs.remove(i);
+        drop(procs);
+        signal(kind, &format!("-{}", child.id()));
+        if wait(&mut child, Duration::from_secs(8)) {
+            return Ok(());
+        }
+        stop_group(&mut child, "-KILL", Duration::from_secs(1));
+        Err(format!("engine không tắt sau 8 giây khi nhận {kind}").into())
+    }
+
+    // ---------- trang ----------
+
+    pub fn status(&self) -> Res<Value> {
+        let r = self.cli.run(&["status"])?;
+        serde_json::from_str(&r.out).map_err(|e| format!("status: {e}; {}", r.err).into())
+    }
+
+    /// Đợi mọi trang nối tới engine; trả về đã đợi bao nhiêu giây.
+    pub fn wait_tabs(&self) -> Res<f64> {
+        self.wait_for(&self.pages)
+    }
+
+    fn wait_for(&self, pages: &[(String, String)]) -> Res<f64> {
+        let begun = Instant::now();
+        let mut reloaded = false;
+        loop {
+            let status = self.status().unwrap_or_default();
+            let missing: Vec<&str> = pages
+                .iter()
+                .map(|(name, _)| name.as_str())
+                .filter(|name| status["tab"][format!("{name}.localhost")].is_null())
+                .collect();
+            if missing.is_empty() {
+                pause(300);
+                return Ok(begun.elapsed().as_secs_f64());
+            }
+            self.browser_alive()?;
+            if begun.elapsed() > TABS_LIMIT {
+                let log = self.shared.log_of("chrome");
+                let missing = missing.join(", ");
+                return Err(
+                    format!("trang không nối tới engine: {missing}; {}", tail(&log, 600)).into(),
+                );
+            }
+            if begun.elapsed() > TABS_LIMIT / 3 && !reloaded {
+                reloaded = true;
+                for name in missing {
+                    let seen = self.js(name, "sessionStorage.webstt||'chua tiem'");
+                    self.say(format!(
+                        "    (chú ý: {name} chưa nối, tải lại; mã tiện ích trong trang: {seen:?})"
+                    ));
+                    let _ = self.js_forget(name, "location.reload()");
+                }
+            }
+            pause(100);
+        }
+    }
+
+    /// Chạy mã trong trang `name` (`sw`: trong service worker của extension) và lấy giá trị về.
+    pub fn js(&self, name: &str, code: &str) -> Res<Value> {
+        let mut socket = self.devtools_of(name, code)?;
+        let Message::Text(answer) = socket.read()? else {
+            return Err("DevTools trả lời lạ".into());
+        };
+        let answer: Value = serde_json::from_str(&answer)?;
+        let result = &answer["result"];
+        if result["exceptionDetails"].is_null() {
+            Ok(result["result"]["value"].clone())
+        } else {
+            Err(format!("mã trong trang {name} bị lỗi: {}", result["result"]).into())
+        }
+    }
+
+    /// Như `js`, cho mã làm trang tải lại: trang có thể không kịp trả lời.
+    pub fn js_forget(&self, name: &str, code: &str) -> Res {
+        let _ = self.devtools_of(name, code)?.read();
+        Ok(())
+    }
+
+    fn devtools_of(&self, name: &str, code: &str) -> Res<tungstenite::WebSocket<TcpStream>> {
+        let url = self.target(name)?;
+        let stream = TcpStream::connect(("127.0.0.1", self.devtools))?;
+        stream.set_read_timeout(Some(Duration::from_secs(3)))?;
+        let (mut socket, _) = tungstenite::client(url, stream).map_err(|e| e.to_string())?;
+        let ask = json!({"id": 1, "method": "Runtime.evaluate",
+            "params": {"expression": code, "returnByValue": true}});
+        socket.send(Message::text(ask.to_string()))?;
+        Ok(socket)
+    }
+
+    /// Địa chỉ DevTools của một trang.
+    fn target(&self, name: &str) -> Res<String> {
+        let host = format!("{name}.localhost");
+        let targets = self.devtools_http("GET", "/json")?;
+        let target = targets.as_array().into_iter().flatten().find(|t| {
+            let url = t["url"].as_str().unwrap_or_default();
+            if name == "sw" {
+                t["type"] == "service_worker" && url.contains(EXTENSION)
+            } else {
+                url.contains(&host)
+            }
+        });
+        let url = target.and_then(|t| t["webSocketDebuggerUrl"].as_str());
+        Ok(url
+            .ok_or_else(|| format!("không thấy trang {name} trong trình duyệt"))?
+            .to_owned())
+    }
+
+    fn devtools_http(&self, method: &str, path: &str) -> Res<Value> {
+        let mut stream = TcpStream::connect(("127.0.0.1", self.devtools))?;
+        stream.set_read_timeout(Some(Duration::from_secs(3)))?;
+        write!(
+            stream,
+            "{method} {path} HTTP/1.1\r\nhost: 127.0.0.1:{}\r\n\r\n",
+            self.devtools
+        )?;
+        let mut reader = BufReader::new(stream);
+        let (mut line, mut length) = (String::new(), 0);
+        while reader.read_line(&mut line)? > 0 && !line.trim().is_empty() {
+            if let Some((name, value)) = line.split_once(':')
+                && name.eq_ignore_ascii_case("content-length")
+            {
+                length = value.trim().parse()?;
+            }
+            line.clear();
+        }
+        let mut body = vec![0; length];
+        reader.read_exact(&mut body)?;
+        serde_json::from_slice(&body)
+            .map_err(|e| format!("{path}: {e}: {}", String::from_utf8_lossy(&body)).into())
+    }
+
+    // ---------- ghi kết quả ----------
+
+    pub fn say(&self, line: impl Into<String>) {
+        lock(&self.shared.out).push(line.into());
+    }
+
+    pub fn check(&self, name: &str, ok: bool, note: impl AsRef<str>) {
+        self.shared
+            .bad
+            .fetch_add(usize::from(!ok), Ordering::Relaxed);
+        let note = match note.as_ref() {
+            "" => String::new(),
+            n => format!("  [{n}]"),
+        };
+        let mark = if ok { "ĐẠT " } else { "HỎNG" };
+        self.say(format!("  {mark} {name}{note}"));
+    }
+
+    /// Lượt phải trả đúng câu `want`. Sai thì ghi cả hai câu và lời báo lỗi.
+    pub fn check_text(&self, name: &str, r: &Reply, want: &str) {
+        let note = if r.out == want {
+            String::new()
+        } else {
+            format!("{} | {want} | {}", r.out, tail(&r.err, 160))
+        };
+        self.check(name, r.out == want, note);
+    }
+}
+
+/// Mã hóa một địa chỉ để đặt vào trong một địa chỉ khác.
+fn escape(url: &str) -> String {
+    url.bytes()
+        .map(|b| match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'.' | b'/' | b':' | b'-' => {
+                char::from(b).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+/// Extension của mã đang thử, thêm quyền chạy trên trang giả và đổi sang cổng của nhóm này.
+fn copy_extension(from: &Path, to: &Path, port: u16) -> Res {
+    std::fs::create_dir(to)?;
+    for file in std::fs::read_dir(from)? {
+        let file = file?;
+        std::fs::copy(file.path(), to.join(file.file_name()))?;
+    }
+    let path = to.join("manifest.json");
+    let mut manifest: Value = serde_json::from_slice(&std::fs::read(&path)?)?;
+    let fake = json!("http://*.localhost/*");
+    let add = |list: &mut Value| {
+        if let Some(list) = list.as_array_mut() {
+            list.push(fake.clone());
+        }
+    };
+    add(&mut manifest["host_permissions"]);
+    for script in manifest["content_scripts"]
+        .as_array_mut()
+        .into_iter()
+        .flatten()
+    {
+        add(&mut script["matches"]);
+    }
+    std::fs::write(&path, manifest.to_string())?;
+    let path = to.join("background.js");
+    let code = std::fs::read_to_string(&path)?;
+    if !code.contains("8766") {
+        return Err("không thấy cổng 8766 trong background.js để đổi".into());
+    }
+    std::fs::write(&path, code.replace("8766", &port.to_string()))?;
+    std::fs::set_permissions(to, std::fs::Permissions::from_mode(0o700))?;
+    Ok(())
+}
