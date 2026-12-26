@@ -13,7 +13,7 @@ nhả ────────────────────────�
 ```
 `thu_them`: thu thêm bao lâu sau khi nhả phím (nằm trong `xa`) · `chot`: trả chữ nhờ `tin kết thúc` hay vì chữ `đứng yên` · `nen_giong`: độ to của nền và của giọng · `ton_dong`: tiếng còn chờ phát lúc nhả phím · `hut_tieng`: số lần thiếu âm thanh giữa chừng, phải là 0 · `nhip`: ký tự trên giây có tiếng · `so_doan`: số lần trang phải mở micro.
 
-Xem của máy mình: `./webstt.py stats`, dữ liệu gốc ở `~/.local/state/webstt/turns.jsonl`.
+Xem của máy mình: `vbctl stats`, dữ liệu gốc ở `~/.local/state/webstt/turns.jsonl`.
 
 ## 2. Bản 0.20.2 trên trang thật
 

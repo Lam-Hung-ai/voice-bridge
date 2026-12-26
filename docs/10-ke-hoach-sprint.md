@@ -62,10 +62,10 @@ Chuyển `daemon.py` và `webstt.py` sang Rust. Extension vẫn là JavaScript v
 - [x] `test/run.py --exe target/release/vbctl` đạt mọi nhóm; ba trang thật 5/5; độ trễ trong mức cho phép.
 - [x] Kiểm tra kiểu và lint cho Windows, macOS.
 - [ ] Chạy `test/run.py` trong CI (vấn đề 13).
-- [ ] Thử phần dán chữ của `vbctl`.
-- [ ] Bạn dùng F9 với engine Rust một ngày, kể cả giọng thật.
+- [x] Thử phần dán chữ của `vbctl`.
+- [ ] Bạn dùng F9 với engine Rust một ngày, kể cả giọng thật. Đã chuyển F9 ngày 26/12/2026.
 - [ ] Nộp extension lên Chrome Web Store, chế độ không niêm yết.
-- [ ] Bỏ `daemon.py`, `webstt.py`, và phần micro ảo.
+- [ ] Bỏ `daemon.py`, `webstt.py`, và phần micro ảo. **Đang hoãn:** người dùng muốn giữ làm dự phòng và để đối chiếu (26/12/2026); chỉ xóa khi họ yêu cầu.
 
 **Xong khi** các mục trên xong. Độ trễ cho phép: Claude và ChatGPT không chậm hơn bản Python dùng micro ảo quá 50 ms.
 

@@ -16,4 +16,6 @@
 
 Agent: bắt đầu từ [`../AGENTS.md`](../AGENTS.md).
 
+**Bản chính là Rust.** Trong tài liệu, `vbctl` là `target/release/vbctl`. `daemon.py` và `webstt.py` là bản dự phòng, để quay về và đối chiếu; chỗ nào nói riêng về chúng đều ghi rõ. Tài liệu 04, 05 và 07 ghi theo thời điểm, nên các mục cũ vẫn nhắc tên bản Python.
+
 **Giữ tài liệu đúng:** đổi hằng số, giao thức hay luồng thì sửa tài liệu 02 trong cùng lần sửa. Gặp lỗi mất công tìm thì thêm vào tài liệu 04, kể cả giả thuyết sai. Có số đo mới thì thêm vào 05, ghi rõ phiên bản và điều kiện đo. Mỗi bản mới thêm một mục vào 07.
