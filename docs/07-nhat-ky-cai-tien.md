@@ -12,7 +12,17 @@ Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi g
   - **`webstt.py open` chỉ nhận bốn trang đã biết** và trang thử `http://….localhost:<cổng>/`. Trước đây nhận mọi địa chỉ `http://`.
 - **Sửa cho gọn, không đổi hành vi thấy được:** chờ trang dọn xong bằng sự kiện thay vì ngủ 30 ms một lần; khóa chống chạy hai server lấy trước khi vào asyncio (`only_one`); vài chỗ trong `start.sh` và trang thử.
 - **Ghi nhận khi kiểm thử:** bài "trang tự ngắt giữa câu" thỉnh thoảng hỏng vì một từ bị lặp ở lượt đầu, khi 14 trình duyệt cùng khởi động. Mã cũ cũng vậy (2/70 lượt), nên không phải do bản này.
-- **Chưa thử:** trang thật.
+- **Đo được** trên trang thật, câu mẫu giọng tổng hợp, nhả phím đúng lúc dứt lời, mỗi ô 5 lượt; tổng trung vị (thấp–cao), ms:
+
+| Trang | Micro ảo (mặc định) | Bơm trong trang |
+|---|---|---|
+| Claude | 612 (593–647) | 706 (683–724) |
+| Grok | 1038 (714–2008) | 857 (809–994) |
+| ChatGPT | 1287 (1218–1525) | 1339 (1263–1843) |
+| Gemini | 1424 (1400–1607) | 1549 (1525–1580) |
+
+- 40/40 lượt đủ câu, thêm ba lượt câu dài 34 giây (Claude, ChatGPT, Gemini) cũng đủ đầu và đuôi. Hụt tiếng một lần, bơm trong trang ở Claude, không mất chữ. Không trang nào gửi tin nhắn, ô nhập sạch. Tốc độ của Claude, ChatGPT, Gemini ngang bản 0.23.3. Grok chậm nhất ở lượt đầu, ngay sau khi mở trang.
+- **Chưa thử:** giọng thật.
 
 ## 0.23.3 và lõi Rust — 26/12/2026
 
