@@ -3,7 +3,8 @@
 # requires-python = ">=3.11"
 # dependencies = ["websockets>=13"]
 # ///
-"""Trang chat giả. "Nhận dạng" bằng cách đo cao độ: mỗi từ là một nốt, nên biết chính xác từ nào mất và mất bao nhiêu ms đầu/cuối."""
+"""DỰ PHÒNG, dùng cho run.py. Bản chính: crates/e2e/src/site.rs.
+Trang chat giả. "Nhận dạng" bằng cách đo cao độ: mỗi từ là một nốt, nên biết chính xác từ nào mất và mất bao nhiêu ms đầu/cuối."""
 import array, asyncio, functools, http.server, json, os, subprocess, sys, threading, urllib.parse
 from websockets.asyncio.server import serve
 WORDS = {400: "ba", 600: "bon", 800: "nam", 1000: "sau", 1250: "bay", 1550: "tam"}

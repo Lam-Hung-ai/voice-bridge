@@ -3,7 +3,8 @@
 # requires-python = ">=3.11"
 # dependencies = ["websockets>=13"]
 # ///
-"""Kiểm thử cả đường ống. Mỗi nhóm có PipeWire, màn hình ảo, trình duyệt, daemon riêng, nên chạy song song được và không đụng máy thật.
+"""DỰ PHÒNG, để đối chiếu. Bộ thử chính là `cargo e2e` (crates/e2e), cùng tên từng phép kiểm.
+Kiểm thử cả đường ống. Mỗi nhóm có PipeWire, màn hình ảo, trình duyệt, daemon riêng, nên chạy song song được và không đụng máy thật.
   run.py [--src DIR] [--exe TỆP] [nhóm...]   --exe: thử bản Rust (target/debug/vbctl) thay cho webstt.py
   nhóm: tên@N đặt TAIL=N; kieu_a kieu_b kieu_c loi1 loi2 loi3 ket mic khoa ben claude grok chatgpt gemini hypr (mặc định: tất cả trừ hypr, nhóm này mở cửa sổ trên Hyprland thật)"""
 import array, asyncio, json, math, os, random, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.request

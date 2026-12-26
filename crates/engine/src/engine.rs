@@ -1083,3 +1083,98 @@ impl Source {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::desktop::{ChatWindow, Result as Done, WindowId};
+    use std::sync::Mutex as SyncMutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tokio::sync::mpsc::unbounded_channel;
+    use tokio::task::LocalSet;
+
+    /// Nhấn phím chỉ xong khi bài thử cho phép; các việc khác không dùng tới.
+    #[derive(Default)]
+    struct SlowKeys {
+        pressed: SyncMutex<Vec<String>>,
+        allowed: AtomicBool,
+    }
+
+    impl Desktop for SlowKeys {
+        fn active_window(&self) -> Option<WindowId> {
+            None
+        }
+        fn paste(&self, _: &str) -> Done<()> {
+            unreachable!()
+        }
+        fn copy(&self, _: &str) -> Done<()> {
+            unreachable!()
+        }
+        fn press_key(&self, window: &WindowId, key: &str) -> Done<()> {
+            while !self.allowed.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            self.pressed.lock().unwrap().push(format!("{window} {key}"));
+            Ok(())
+        }
+        fn open_chat(&self, _: &ChatWindow<'_>) -> Done<WindowId> {
+            unreachable!()
+        }
+        fn hide_chat(&self, _: &WindowId, _: bool) -> Done<()> {
+            unreachable!()
+        }
+        fn close_chat(&self, _: &WindowId) -> Done<()> {
+            unreachable!()
+        }
+        fn release_hidden(&self) -> Done<()> {
+            unreachable!()
+        }
+        fn notify(&self, _: &str, _: &str, _: u32) -> Done<()> {
+            unreachable!()
+        }
+        fn dismiss_notification(&self) -> Done<()> {
+            unreachable!()
+        }
+    }
+
+    /// Nạp lại tiện ích, F24 mở khóa âm thanh, phím trang xin: không ai chờ ba việc này, nhưng cả ba phải chạy tới cùng.
+    /// Bản Python nhấn F24 ngay khi trang báo chưa có thao tác; ở đây chỉ nhấn khi trang xin, vì trang tự mở khóa được bằng micro thật.
+    #[tokio::test]
+    async fn background_work_finishes_and_is_let_go() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("manifest.json"), r#"{"version":"mới"}"#).unwrap();
+        let config = Config {
+            endpoint: dir.path().join("s"),
+            extension_dir: Some(dir.path().into()),
+            ..Config::from_env()
+        };
+        std::fs::write(config.windows_file(), r#"{"x":"0x1"}"#).unwrap();
+        let keys = Arc::new(SlowKeys::default());
+        let engine = Rc::new(Engine::new(config, Arc::clone(&keys) as Arc<dyn Desktop>));
+        let (tx, mut to_extension) = unbounded_channel();
+        let conn = engine.connected(tx);
+        let from_page = |m: Value| engine.on_message(conn, m.as_object().unwrap().clone());
+        LocalSet::new()
+            .run_until(async {
+                from_page(json!({"type": "tabs", "hosts": ["x"], "version": "cũ", "protocol": 1}));
+                let a = engine.new_attempt("x", Rc::default(), Pacer::new(2, 0));
+                from_page(json!({"type": "need", "id": a.id, "key": "F24"}));
+                from_page(json!({"type": "need", "id": a.id, "key": "Return"}));
+                sleep(Duration::from_millis(10)).await;
+                assert!(keys.pressed.lock().unwrap().is_empty(), "còn đang nhấn");
+                let running = Rc::strong_count(&engine);
+                assert!(running > 1, "việc đang chạy phải giữ engine lại");
+                keys.allowed.store(true, Ordering::Relaxed);
+                let end = Instant::now() + Duration::from_secs(5);
+                while Rc::strong_count(&engine) > 1 && Instant::now() < end {
+                    sleep(Duration::from_millis(5)).await;
+                }
+            })
+            .await;
+        assert_eq!(to_extension.try_recv().unwrap(), r#"{"type":"reload"}"#);
+        let mut pressed = keys.pressed.lock().unwrap().clone();
+        pressed.sort();
+        assert_eq!(pressed, ["0x1 F24", "0x1 Return"]);
+        assert_eq!(Rc::strong_count(&engine), 1, "xong thì thôi giữ");
+    }
+}

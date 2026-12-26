@@ -38,7 +38,7 @@ Lập ngày 26/12/2026 sau khi rà toàn bộ mã, tài liệu và đọc mã Ha
 | 10 | Bản nháp sao lưu ở `o-nhap-cu.txt` không bao giờ được xóa | Đọc mã | 3 |
 | 11 | Trang chat đổi giao diện thì **mọi người hỏng cùng lúc**, sửa phải chờ Store duyệt | Từ khóa nhận nút nằm trong extension | 4 |
 | 12 | Cửa sổ chat mở nhiều ngày liền có thể cũ hoặc hết đăng nhập | Chưa thử | 4 |
-| 13 | CI không chạy `test/run.py` | Cần Chrome và PipeWire | 1 |
+| 13 | CI không chạy `cargo e2e` | Cần Chrome và PipeWire | 1 |
 | 14 | Bơm trong trang **chậm hơn micro ảo** khi nhả phím đúng lúc dứt lời: Claude khoảng 50–115 ms, ChatGPT 120 ms, Gemini 260–530 ms | Đo trên trang thật ([07](07-nhat-ky-cai-tien.md)) | 1, **xong**: còn ngang nhau |
 
 ## 3. Các sprint
@@ -53,7 +53,7 @@ Lập ngày 26/12/2026 sau khi rà toàn bộ mã, tài liệu và đọc mã Ha
 **Xong khi** các mục trên đạt. Không đạt thì Linux quay lại micro ảo, phần còn lại của kế hoạch không đổi.
 
 ### Sprint 1: lõi Rust
-Chuyển `daemon.py` và `webstt.py` sang Rust. Extension vẫn là JavaScript vì Chrome bắt buộc, giao diện vẫn là React. Bộ thử `test/run.py` giữ bằng Python: viết lại cùng lúc với lõi thì không còn gì để so.
+Chuyển `daemon.py` và `webstt.py` sang Rust. Extension vẫn là JavaScript vì Chrome bắt buộc, giao diện vẫn là React. Bộ thử `test/run.py` ban đầu giữ bằng Python để có cái mà so; lõi đã khớp rồi mới chuyển sang Rust (`crates/e2e`).
 
 - [x] `crates/core`: logic thuần, không mạng, không hệ điều hành.
 - [x] `crates/engine` và lệnh `vbctl`, giữ nguyên giao thức socket.
@@ -61,7 +61,8 @@ Chuyển `daemon.py` và `webstt.py` sang Rust. Extension vẫn là JavaScript v
 - [x] Vấn đề 1, 4, 5, 6, 14.
 - [x] `test/run.py --exe target/release/vbctl` đạt mọi nhóm; ba trang thật 5/5; độ trễ trong mức cho phép.
 - [x] Kiểm tra kiểu và lint cho Windows, macOS.
-- [ ] Chạy `test/run.py` trong CI (vấn đề 13).
+- [x] Chuyển bộ thử sang Rust, đủ mọi phép kiểm của `test/run.py`.
+- [ ] Chạy `cargo e2e` trong CI (vấn đề 13).
 - [x] Thử phần dán chữ của `vbctl`.
 - [ ] Bạn dùng F9 với engine Rust một ngày, kể cả giọng thật. Đã chuyển F9 ngày 26/12/2026.
 - [ ] Nộp extension lên Chrome Web Store, chế độ không niêm yết.

@@ -3891,6 +3891,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "voice-bridge-e2e"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tungstenite",
+ "voice-bridge-core",
+]
+
+[[package]]
 name = "voice-bridge-engine"
 version = "0.1.0"
 dependencies = [
@@ -3899,6 +3910,7 @@ dependencies = [
  "handy-recorder",
  "interprocess",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.24",
  "tokio",
  "tokio-tungstenite",

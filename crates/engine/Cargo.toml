@@ -26,5 +26,8 @@ voice-bridge-core.workspace = true
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 handy-recorder = "0.1.2"
 
+[dev-dependencies]
+tempfile.workspace = true
+
 [lints]
 workspace = true
