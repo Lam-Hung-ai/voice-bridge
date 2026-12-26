@@ -145,6 +145,9 @@ def g_loi1(e):
     e.ck("  giữ ?, !, ..., v.v. và dấu chấm giữa câu", not bad, str(bad))
     t = time.perf_counter(); d.no_dot("a." * 8000 + "x"); t = (time.perf_counter() - t) * 1000; e.ck("  chữ dài bất thường không làm server đứng", t < 100, f"{t:.0f}ms")
     if not EXE:  # chỉ có ở bản Python
+        thu = "import sys; f = sys.argv[1]; g = {'__file__': f, '__name__': 'thu'}; exec(open(f).read().removesuffix('main()\\n'), g); print(g['SOCK'])"
+        noi = [subprocess.run([sys.executable, "-c", thu, SRC / f], env={k: v for k, v in e.env.items() if k not in ("XDG_RUNTIME_DIR", "WEBSTT_SOCK")}, capture_output=True, text=True).stdout.strip() for f in ("daemon.py", "webstt.py")]
+        e.ck("thiếu XDG_RUNTIME_DIR: hai chương trình cùng dùng thư mục riêng, không phải /tmp", noi == [f"/run/user/{os.getuid()}/webstt.sock"] * 2, str(noi))
         la = [e.cli("open", u) for u in ("https://claude.ai.evil.com/", "http://evil.com/", "http://evil.com/.localhost:1/", "http://ws.localhost.evil.com:1/", "--app=x")]
         e.ck("open: từ chối địa chỉ lạ, vẫn nhận trang thử trên máy này", all("không biết trang" in r[1] for r in la) and "đã mở sẵn" in e.cli("open", e.urls["ws"].removesuffix("#webstt"))[0], str(la)[:200])
     # hai lượt gối nhau: lượt 2 bắt đầu khi trang còn xử lý lượt 1

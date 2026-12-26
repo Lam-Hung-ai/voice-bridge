@@ -108,3 +108,13 @@ pub fn keep_visible() -> bool {
 pub fn suffix() -> String {
     env::var("WEBSTT_SUFFIX").unwrap_or_else(|_| " ".into())
 }
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn socket_never_falls_back_to_a_shared_directory() {
+        assert!(private_dir().starts_with("/run/user"));
+    }
+}
