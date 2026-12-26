@@ -30,6 +30,7 @@ SOCK = os.environ.get("WEBSTT_SOCK") or os.path.join(os.environ.get("XDG_RUNTIME
 URLS = {"chatgpt": "https://chatgpt.com/", "gemini": "https://gemini.google.com/app", "claude": "https://claude.ai/new", "grok": "https://grok.com/"}
 
 def call(**c):
+    if os.environ.get("WEBSTT_INPUT"): c["input"] = os.environ["WEBSTT_INPUT"]  # "page" hoặc "pipewire", xem docs/02, mục 2
     s = socket.socket(socket.AF_UNIX); s.connect(SOCK); s.sendall(json.dumps(c).encode() + b"\n")
     return json.loads(s.makefile().readline() or '{"type":"error","error":"daemon đã tắt giữa chừng"}')
 
@@ -79,8 +80,9 @@ def open_sites(sites):
             if on_hypr and hidden and host in NEED_FRAMES and known.get(host): hide(host, known[host], active())
             continue
         if on_hypr: focus = active(); before = {c["address"] for c in hypr("clients")}
+        # Cửa sổ kiểu ứng dụng: Chrome không tính nó là cửa sổ duyệt web, nên người dùng tắt rồi mở lại Chrome vẫn được khôi phục tab cũ.
         subprocess.Popen([*os.environ.get("WEBSTT_BROWSER", "google-chrome-stable").split(), f"--profile-directory={os.environ.get('WEBSTT_PROFILE', 'Default')}",
-                          "--new-window", url + "#webstt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                          f"--app={url}#webstt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         if not on_hypr: continue
         for _ in range(600):  # Chrome chưa chạy sẵn thì lần đầu mất vài giây
             new = next((c["address"] for c in hypr("clients") if c["address"] not in before and "chrom" in c["class"].lower()), None)

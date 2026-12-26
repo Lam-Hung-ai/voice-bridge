@@ -5,6 +5,7 @@
 ## Đọc trước khi sửa
 - `docs/01-thiet-ke-tong-the.md`: bức tranh chung. `docs/02-thiet-ke-chi-tiet.md`: mã, giao thức, hằng số.
 - `docs/04-kinh-nghiem.md`: lỗi đã gặp và **giả thuyết đã bị bác bỏ**. Đọc trước khi chẩn đoán.
+- `docs/08-muc-tieu-ung-dung-desktop.md`: quyết định đã chốt cho ứng dụng desktop. Đọc trước khi viết mã giao diện, phím tắt hay lịch sử.
 
 ## Bản đồ mã
 `webstt.py` máy khách, cửa sổ, chèn chữ · `daemon.py` server: âm thanh, lượt nói, thử lại · `ext/page.js` chạy trong trang · `ext/background.js`, `bridge.js` chuyển tin · `test/run.py` kiểm thử.
@@ -22,7 +23,7 @@ test/run.py loi1 loi2 loi3 ket mic kieu_a # ~1 phút, tách riêng khỏi máy t
 3. Đạt trên trang mô phỏng là chưa đủ. Kiểm trên trang thật ít nhất 5 lượt mỗi trang trước khi báo xong.
 4. Không thêm `if` theo tên miền trong `page.js`; sửa quy tắc chung.
 5. Mọi bước chờ trong một lượt dùng `during()`. Mọi lối thoát phải đóng micro và gửi `clean`.
-6. Không ghi nội dung nói ra tệp. `trace` và `o-nhap-cu.txt` có thể chứa nội dung riêng tư.
+6. Nội dung nói chỉ được ghi vào kho lịch sử của ứng dụng desktop (`docs/08`, mục 6; chưa làm). Không bao giờ ghi vào nhật ký hay số đo. `trace` và `o-nhap-cu.txt` có thể chứa nội dung riêng tư.
 7. Người dùng muốn server chạy **trước mắt trong tmux**, không chạy nền. Không khởi động lại server khi họ đang nói thử.
 8. Dọn tiến trình thử theo đúng PID hoặc thư mục tạm. Không `pkill -f` mẫu rộng, dễ trúng server thật.
 9. Đổi hành vi thì sửa tài liệu trong cùng lần sửa, và ghi vào `docs/07-nhat-ky-cai-tien.md`: trước ra sao, đổi gì, đo được gì.

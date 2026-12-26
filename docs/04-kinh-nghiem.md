@@ -49,7 +49,8 @@ Tức là đỡ nhiều nhưng **không dứt điểm**, nên Gemini chỉ làm 
 | Chuỗi sự kiện đầy đủ | Được | Được | Không | Không |
 | Phím thật từ Hyprland vào nút đang focus | Được | Không | **Có** | **Có** |
 
-- `AudioContext` của trang **vẫn bị khóa kể cả khi micro đã mở**, nếu chưa có thao tác thật.
+- `AudioContext` bị khóa tới khi có thao tác thật, **trừ khi trang đang thu micro thật của Chrome** (micro ảo PipeWire cũng tính). Đo lại 26/12/2026 trên Chromium, không cờ autoplay, không thao tác: micro ảo chạy được ngay, track tự tạo thì bị khóa. Mã Chromium (`AutoplayPolicy::IsDocumentAllowedToPlay`) cũng ghi vậy. Bản trước của tài liệu này ghi "vẫn bị khóa kể cả khi micro đã mở"; chưa rõ lần đó đo trong điều kiện nào.
+- Cú bấm qua API trợ năng được Chromium tính là thao tác thật (`AXObject::OnNativeClickAction`). Mới đọc mã, **chưa thử**. Cửa sổ `--app` không được miễn khóa, chỉ ứng dụng web đã cài mới được.
 - Chrome không tính `Shift` là thao tác của người dùng. `F24` thì có, và vô hại.
 - Cửa sổ không có focus thì `el.focus()` đổi `activeElement` nhưng **không phát sự kiện** `focus`; phải phát bù.
 - `hyprctl dispatch hl.dsp.send_shortcut` gửi được phím tới cửa sổ **ẩn** mà không đổi focus.
@@ -86,7 +87,13 @@ Tức là đỡ nhiều nhưng **không dứt điểm**, nên Gemini chỉ làm 
 ### Máy chủ của trang báo hết chữ
 Theo dõi 7 lượt Claude: sau khi bấm dừng 220–300 ms, chữ cuối về dồn dập rồi tới `TranscriptEndpoint` và `TranscriptStreamEnd`. Nút của Claude về nghỉ **ngay** khi bấm dừng, nên trạng thái nút không cho biết chữ đã về đủ chưa. WebSocket cũng **không đóng** trong ít nhất một giây sau đó, nên không dùng việc đóng kết nối làm dấu hiệu được.
 
-### Bơm âm thanh ngay trong trang (đã bỏ, giữ để tham khảo)
+### Bơm âm thanh ngay trong trang (làm lại 26/12/2026, thử nghiệm)
+Đã chạy được trên Claude, ChatGPT, Gemini bằng `AudioContext` + `MediaStreamAudioDestinationNode`, xem [02](02-thiet-ke-chi-tiet.md), mục 2. Điều học được:
+- **Track giả phải cư xử như micro.** Gemini gọi `applyConstraints` ngay sau khi mở; track tự tạo từ chối và Gemini báo "Unable to access the microphone".
+- **Đệm cố định 60 ms không đủ.** Khung đi qua luồng chính của trang; trên ChatGPT có 3/5 lượt bị hụt tiếng. Đệm tự chỉnh thì hết.
+- **Trang tự đóng micro mà không ra chữ từng làm webstt lặp mãi** và chặn mọi lượt sau. Giờ dừng sau ba lần.
+
+Ghi chép của lần thử đầu, đã bỏ:
 Track tạo từ `AudioContext` bị kẹt `suspended`. `MediaStreamTrackGenerator` chạy được với MediaRecorder và WebRTC, nhưng là API phi chuẩn của Chromium.
 
 ### Chrome
@@ -94,6 +101,13 @@ Track tạo từ `AudioContext` bị kẹt `suspended`. `MediaStreamTrackGenerat
 - Tắt Developer mode thì extension nạp tay bị vô hiệu ở lần nạp lại kế tiếp.
 - Đọc `chrome.storage` lúc nhận lệnh làm lệnh sau vượt lệnh trước. Nạp sẵn vào bộ nhớ.
 - Headless Chromium chỉ nhận **một** URL trên dòng lệnh.
+- **Cửa sổ ẩn kiểu thường làm người dùng mất tab cũ.** Mọi profile trong một thư mục dữ liệu chung một tiến trình. Người dùng đóng hết cửa sổ của mình rồi mở lại, Chrome thấy còn cửa sổ duyệt web của webstt nên không khôi phục phiên. Cửa sổ `--app` không bị tính. Đo trên Chrome 159, profile tạm, Xvfb, bật "tiếp tục từ nơi đã dừng", mỗi ca một lần:
+
+  | Cửa sổ của webstt | Đóng rồi mở lại Chrome | webstt mở lúc Chrome đang tắt |
+  |---|---|---|
+  | Không có | Đủ tab cũ | |
+  | `--new-window` | Chỉ có New Tab, mất tab cũ | Kéo theo tab cũ của người dùng; sau đó họ mở Chrome chỉ thấy New Tab |
+  | `--app` | Đủ tab cũ | Chỉ hiện trang chat; sau đó họ mở Chrome vẫn đủ tab cũ |
 
 - Tab nền: `requestAnimationFrame` 0 lần, hẹn giờ 20 ms chỉ chạy 5/150 lần trong 3 giây. Cờ chống làm chậm cứu được hẹn giờ, **không cứu được khung hình**. Vì vậy mỗi trang một cửa sổ riêng, và nhịp chờ lấy từ server.
 

@@ -8,6 +8,7 @@
 | Biết vì sao làm vậy, tránh lỗi cũ | [04-kinh-nghiem.md](04-kinh-nghiem.md) |
 | Số đo độ trễ và việc nên làm tiếp | [05-so-do-do-tre.md](05-so-do-do-tre.md) |
 | Mỗi bản đã cải thiện gì, trước và sau | [07-nhat-ky-cai-tien.md](07-nhat-ky-cai-tien.md) |
+| Mục tiêu ứng dụng desktop, các quyết định đã chốt | [08-muc-tieu-ung-dung-desktop.md](08-muc-tieu-ung-dung-desktop.md) |
 | Các dự án tương tự, rủi ro điều khoản | [06-khao-sat.md](06-khao-sat.md) |
 
 Agent: bắt đầu từ [`../AGENTS.md`](../AGENTS.md).

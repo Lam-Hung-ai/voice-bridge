@@ -1,6 +1,6 @@
 # Thiết kế chi tiết (low level)
 
-Mô tả mã của bản extension **0.20.2**. Tham chiếu theo **tên hàm** thay vì số dòng để không lỗi thời. Đọc [01-thiet-ke-tong-the.md](01-thiet-ke-tong-the.md) trước.
+Mô tả mã của bản extension **0.21.3**. Tham chiếu theo **tên hàm** thay vì số dòng để không lỗi thời. Đọc [01-thiet-ke-tong-the.md](01-thiet-ke-tong-the.md) trước.
 
 Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh-daemonpy) · [3 Vòng đời lượt nói](#3-vòng-đời-lượt-nói-daemonpy) · [4 Giao thức](#4-giao-thức) · [5 Trong trang](#5-trong-trang-extpagejs) · [6 Extension](#6-extension-backgroundjs-bridgejs) · [7 Máy khách và Hyprland](#7-máy-khách-và-hyprland-websttpy) · [8 Thời hạn](#8-bảng-thời-hạn) · [9 Dữ liệu](#9-dữ-liệu-trên-đĩa-và-biến-môi-trường) · [10 Kiểm thử](#10-kiểm-thử)
 
@@ -64,6 +64,20 @@ Mỗi lần thử một luồng và một tiến trình `pw-cat`. Ống 4 KB nê
 
 Vì vậy phần "xả" sau **âm cuối** khoảng **220 ms** (HANG 120 + TAIL 100) cộng phần tồn đọng. Dứt lời rồi mới nhả phím thì phần lớn khoảng này đã trôi qua, `xa` chỉ còn 50–90 ms.
 
+### `PagePlayer`: phát thẳng vào trang (thử nghiệm, mặc định tắt)
+Bật bằng `WEBSTT_INPUT=page`, đặt cho server hoặc cho từng lệnh của máy khách. Không dùng PipeWire ở đầu phát, nhắm tới Windows và macOS.
+
+```
+Player.next() ─ tin pcm, 50 khung/giây ─▶ background ─▶ bridge ─▶ page.js play() ─ xếp lịch ─▶ AudioContext (sinkId none) ─▶ track ─▶ trang
+              ◀─ tin pos: đã phát tới khung nào, còn đệm bao nhiêu ─
+```
+- Dùng chung logic với `Player` (bỏ im lặng, tua lại, biết đã phát hết), chỉ khác đầu ra. `check()` dùng số khung trang **đã phát thật**, nên đệm cuối chỉ 2 khung thay vì 5.
+- **Đệm tự chỉnh** (`recipe.lead`, 60–240 ms): bằng mức tới muộn nhất đã thấy cộng 30 ms, tăng ngay, giảm từ từ. Tin đi qua luồng chính của trang, trang bận lâu hơn mức đệm là hụt tiếng.
+- **Đuổi kịp:** đệm dày hơn mức cần thì bỏ bớt khung im lặng.
+- `likeMic()`: track tự tạo phải cư xử như micro thật; trang gọi `applyConstraints` mà bị từ chối là bỏ cuộc.
+- Chrome **khóa** `AudioContext` tới khi có thao tác thật. Trên Hyprland là phím F24; hệ điều hành khác chưa có cách.
+- Số đo thêm: `dem_trang_ms` (đệm thấp nhất, cao nhất), `dem_dat_ms`, `hut_luc_im` (hụt lúc im lặng, vô hại).
+
 ## 3. Vòng đời lượt nói (`daemon.py`)
 
 - `Turn`: một lần nhấn phím. Có `audio`, `plan` (danh sách trang sẽ thử), `result` (Future).
@@ -107,6 +121,7 @@ Mỗi profile Chrome có extension là **một kết nối riêng**. `self.owner
 |---|---|---|
 | → | `begin {id, host, learn, trace}` | Bắt đầu. `background.js` gắn thêm `recipe` |
 | → | `tick {id, host, want, next}` | Trạng thái mong muốn. `next`: có lượt khác đang chờ, dọn nhanh |
+| → | `pcm {id, host, n, first, d}` | Một khung âm thanh, chỉ khi `input=page` |
 | → | `inspect`, `forget`, `focus` | Chẩn đoán |
 | → | `ping` mỗi 15 giây, `reload` | Giữ service worker thức; nạp mã mới |
 | ← | `tabs {hosts, version}` | Danh sách tab |
@@ -115,6 +130,7 @@ Mỗi profile Chrome có extension là **một kết nối riêng**. `self.owner
 | ← | `result {id, text, ms, api, uses}` / `error {id, error, retry}` | Kết quả |
 | ← | `late {id, text}` | Trang ra thêm chữ sau khi đã trả |
 | ← | `clean {id, clean, reload}` | Trang đã về trạng thái nghỉ; `reload`: sắp tự tải lại |
+| ← | `pos {id, i, n, gaps, lead, want}` | Trang đã phát tới đâu, chỉ khi `input=page` |
 | ← | `need {id, key}` | Xin một phím thật |
 | ← | `draft`, `gone`, `state`, `trace`, `learned` | Sao lưu nháp, mất tab, nhật ký |
 
@@ -155,7 +171,7 @@ Bộ từ nhận nhãn: `DICT`, `VOICE`, `CANCELS`, `SENDS`, `DONE`, `STOPS` (Vi
 1. `startMic()`: tìm ô nhập → dọn → tìm nút → `press()` (chuỗi `pointerdown` … `click`). Trang không xin micro trong 1,5 giây thì thử `pressReal()` (phím cách thật); không được thì bấm lại một lần.
 2. `untilHearing()`: mở khóa `AudioContext` nếu cần, đợi `ready`. Trang không cho dấu hiệu thì ghi `silentReady` để lần sau chỉ đợi 120 ms.
 3. Báo `mic open`, chờ `want=end` hoặc micro tự đóng.
-4. Tự đóng giữa lượt: thu phần chữ đã có vào `parts`, chờ `more` rồi quay lại bước 1. Các đoạn được nối bằng dấu cách.
+4. Tự đóng giữa lượt: thu phần chữ đã có vào `parts`, chờ `more` rồi quay lại bước 1. Các đoạn được nối bằng dấu cách. Ba lần liền tự đóng mà không ra chữ thì báo lỗi để chuyển trang.
 5. `stopMic()`: bấm dừng. Micro không đóng sau 1,2 giây thì thử phím thật, sau 2,5 giây nữa thì đóng hộ.
 6. `harvest()`: chờ chữ xong (bên dưới) → `result`.
 7. Theo dõi thêm 900 ms → `late` nếu có, `recipe` mới.
@@ -204,7 +220,7 @@ Thang có kiểm tra: chọn hết + `execCommand('delete')` → `beforeinput de
 
 ## 7. Máy khách và Hyprland (`webstt.py`)
 
-- `open`: mở cửa sổ mới `URL#webstt`, dò cửa sổ vừa xuất hiện, chuyển vào `special:webstt`, trả focus. Lưu địa chỉ cửa sổ để `key()` dùng.
+- `open`: mở cửa sổ kiểu ứng dụng `--app=URL#webstt` (không dùng cửa sổ thường, xem [04](04-kinh-nghiem.md), mục Chrome), dò cửa sổ vừa xuất hiện, chuyển vào `special:webstt`, trả focus. Lưu địa chỉ cửa sổ để `key()` dùng.
 - Gemini (`NEED_FRAMES`): tạo output headless `WEBSTT` 1280x800@15 ở tọa độ −20000, chuyển cửa sổ sang đó.
 - `press` / `release` / `toggle`: gọi `start` / `stop`, một thông báo cập nhật tại chỗ.
 - `insert()`: nhớ cửa sổ lúc **nhả phím**. Cửa sổ đã đổi thì chỉ để chữ ở clipboard. Còn đúng cửa sổ: lưu clipboard cũ (tệp, ảnh, chữ) → `wl-copy --sensitive` → `o.universal_paste` của Omarchy (tự chọn phím dán cho terminal), không có thì `Ctrl+V` → đợi 400 ms → trả clipboard cũ.
@@ -242,6 +258,7 @@ Thang có kiểm tra: chọn hết + `execCommand('delete')` → `beforeinput de
 | `WEBSTT_PROFILE`, `WEBSTT_BROWSER`, `WEBSTT_VISIBLE` | Profile Chrome, lệnh trình duyệt, không ẩn cửa sổ |
 | `WEBSTT_SUFFIX` | Ký tự thêm sau mỗi lượt |
 | `WEBSTT_PORT`, `WEBSTT_SOCK`, `WEBSTT_STATS`, `WEBSTT_EXT` | Dùng cho kiểm thử. Đổi cổng phải sửa cả `background.js` |
+| `WEBSTT_INPUT` | `pipewire` (mặc định) hoặc `page` (thử nghiệm, mục 2) |
 | `WEBSTT_TAIL`, `WEBSTT_TRAIL` | Dò thông số im lặng cuối |
 
 ## 10. Kiểm thử

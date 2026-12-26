@@ -8,7 +8,7 @@
 2. **Quyền micro**: mở từng trang một lần, bấm nút đọc chính tả, chọn Cho phép.
 3. **Phím tắt**: thêm vào `~/.config/hypr/bindings.lua` rồi chạy `hyprctl reload` và `hyprctl configerrors`. Sửa đường dẫn cho đúng:
    ```lua
-   local webstt = os.getenv("HOME") .. "/code/voice_web/webstt/webstt.py"
+   local webstt = os.getenv("HOME") .. "/code/voice-bridge/webstt.py"
    o.bind_hold("F9", "Dictate with web chat (hold)", webstt .. " press", "Insert dictated text", webstt .. " release")
    hl.monitor({ output = "WEBSTT", mode = "1280x800@15", position = "-20000x-20000", scale = 1 })
    ```
