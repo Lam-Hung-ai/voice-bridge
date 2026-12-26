@@ -328,18 +328,20 @@ impl Engine {
             }
             s.poked.insert(slot, Instant::now());
         }
-        let Some(window) = std::fs::read(self.config.windows_file())
-            .ok()
-            .and_then(|b| serde_json::from_slice::<HashMap<String, String>>(&b).ok())
-            .and_then(|w| w.get(host).cloned())
-        else {
-            return;
+        let (desktop, windows) = (Arc::clone(&self.desktop), self.config.windows_file());
+        let (h, k) = (host.to_owned(), key.to_owned());
+        let done = spawn_blocking(move || {
+            let known: HashMap<String, String> =
+                serde_json::from_slice(&std::fs::read(windows).ok()?).ok()?;
+            Some(desktop.press_key(known.get(&h)?, &k))
+        })
+        .await;
+        let Ok(Some(done)) = done else {
+            return; // không phải cửa sổ do ta mở, nên không có gì để gửi phím tới
         };
-        let (desktop, k) = (Arc::clone(&self.desktop), key.to_owned());
-        let done = spawn_blocking(move || desktop.press_key(&window, &k)).await;
         log!(
             "· gửi phím {key} tới {host}: {}",
-            if matches!(done, Ok(Ok(()))) {
+            if done.is_ok() {
                 "được"
             } else {
                 "không được"
