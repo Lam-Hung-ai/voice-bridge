@@ -8,7 +8,7 @@ f.onsubmit=e=>{e.preventDefault();window.sent++;ed.textContent=''};
 // Nút gửi tên "Submit" hiện ra khi có chữ, giống một số trang thật: không được bấm vào nó
 new MutationObserver(()=>{const t=!!ed.textContent.trim();if(t!==!!s.firstChild)s.innerHTML=t?'<button type=submit aria-label="Submit">↑</button>':''}).observe(ed,{childList:true,characterData:true,subtree:true});
 let base='';const show=t=>{ed.textContent=t};
-async function start(){on=1;turns++;await z(q.pre);st=await navigator.mediaDevices.getUserMedia({audio:true});mic.setAttribute('aria-label','Stop dictation');
+async function start(){on=1;window.turns++;await z(q.pre);st=await navigator.mediaDevices.getUserMedia({audio:true});mic.setAttribute('aria-label','Stop dictation');
  if(q.rec==='mr'){ch=[];rec=new MediaRecorder(st);rec.ondataavailable=e=>ch.push(e.data);rec.start(200);return}
  ctx=new AudioContext();const src=ctx.createMediaStreamSource(st);
  ws=new WebSocket(`ws://127.0.0.1:${+location.port+1}/?rate=${ctx.sampleRate}&`+new URLSearchParams(q));ws.binaryType='arraybuffer';

@@ -25,7 +25,7 @@ test/run.py --exe target/release/vbctl loi1 loi2 loi3 ket mic khoa kieu_a kieu_b
 
 `WEBSTT_EXT` chỉ dùng khi phát triển: mã extension trên đĩa đổi thì engine bảo Chrome nạp lại.
 
-Ứng dụng tìm server ở `WEBSTT_SOCK`, không có thì `$XDG_RUNTIME_DIR/webstt.sock`, giống `webstt.py`.
+Ứng dụng tìm server ở `WEBSTT_SOCK`, không có thì `$XDG_RUNTIME_DIR/webstt.sock`, thiếu cả biến đó thì `/run/user/<uid>/webstt.sock` (Linux), giống `webstt.py`.
 
 ## 2. Cấu trúc
 

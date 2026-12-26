@@ -2,6 +2,18 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 0.23.4 — 26/12/2026: xử lý hết cảnh báo của SonarCloud
+
+- **Trước:** SonarCloud báo 18 chỗ trên `main`, và cổng chất lượng trượt vì hai lời hứa (promise) không ai bắt lỗi ở `page.js`.
+- **Lỗi thật, đã sửa:**
+  - **Trang hỏng đường bơm âm thanh thì im lặng.** `warm()` chạy ngoài khối bắt lỗi của `run()`, nên không báo lỗi, không gửi `clean`. Bài thử mới trong `khoa`: trước phải chờ 27,7 giây rồi nhận "trang không phản hồi", giờ báo đúng lỗi ngay. Việc không ai chờ nay đi qua `detach()`, lỗi hiện ở nhật ký server.
+  - **Hai biểu thức chính quy chậm theo bình phương độ dài.** `no_dot` mất 25 giây với chuỗi `a.a.a…` 64 nghìn ký tự, giờ 3 ms. `raw()` trong `page.js` cũng vậy với nhiều dòng trống liền nhau, giờ dùng `chomp()`. Cách mới cho cùng kết quả trên 306 nghìn chuỗi đã thử.
+  - **Socket không lùi về `/tmp` nữa** khi thiếu `XDG_RUNTIME_DIR`, mà dùng `/run/user/<uid>`. Ở `/tmp`, người dùng khác trên máy dựng sẵn được socket giả. Đổi cả ở bản Rust trên Linux, vì hai bản dùng chung socket.
+  - **`webstt.py open` chỉ nhận bốn trang đã biết** và trang thử `http://….localhost:<cổng>/`. Trước đây nhận mọi địa chỉ `http://`.
+- **Sửa cho gọn, không đổi hành vi thấy được:** chờ trang dọn xong bằng sự kiện thay vì ngủ 30 ms một lần; khóa chống chạy hai server lấy trước khi vào asyncio (`only_one`); vài chỗ trong `start.sh` và trang thử.
+- **Ghi nhận khi kiểm thử:** bài "trang tự ngắt giữa câu" thỉnh thoảng hỏng vì một từ bị lặp ở lượt đầu, khi 14 trình duyệt cùng khởi động. Mã cũ cũng vậy (2/70 lượt), nên không phải do bản này.
+- **Chưa thử:** trang thật.
+
 ## 0.23.3 và lõi Rust — 26/12/2026
 
 **Lõi Rust** (`crates/core`, `crates/engine`, lệnh `vbctl`) làm mọi việc của `daemon.py` và `webstt.py`, cùng lệnh, cùng socket, chỉ dùng cách bơm trong trang. F9 vẫn dùng bản Python cho tới khi người dùng chuyển.

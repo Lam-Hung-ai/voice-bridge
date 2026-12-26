@@ -15,7 +15,7 @@ from pathlib import Path
 
 EXT_ID = "amhcioodpgpempepjkchdoaodfhaedjg"
 PORT = int(os.environ.get("WEBSTT_PORT", 8766))
-RUN = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")  # không lùi về /tmp: ở đó người dùng khác dựng sẵn được socket giả
 SOCK = Path(os.environ.get("WEBSTT_SOCK") or RUN / "webstt.sock")
 WINDOWS = Path(str(SOCK) + ".windows")  # host -> địa chỉ cửa sổ Hyprland, do `open` ghi
 STATS = Path(os.environ.get("WEBSTT_STATS") or Path.home() / ".local/state/webstt/turns.jsonl")
@@ -51,7 +51,7 @@ def sparse(text, audio):
     return secs >= 2.5 and n / secs < 8
 def no_dot(s):
     """Trang nào cũng tự thêm dấu chấm ở cuối lượt nói, người dùng không muốn. Giữ "?", "!", "..." và chữ viết tắt như "v.v."."""
-    if re.search(r"(\.\.|(?<!\w)([^\W\d_]\.){2,}|^\W)$", s): return s
+    if re.search(r"(\.\.|(?<!\w)[^\W\d_]\.[^\W\d_]\.|^\W)$", s): return s
     return s.removesuffix(".").removesuffix("。")
 class Fail(Exception):
     def __init__(self, msg, retry=False): super().__init__(msg); self.retry = retry
@@ -461,7 +461,10 @@ class Daemon:
                 end = now() + 6
                 p.close()
                 while not at.clean and now() < end:  # để trang dọn xong rồi mới thử lại
-                    await self.send(type="tick", id=at.id, host=host, want="cancel"); await asyncio.sleep(0.03)
+                    await self.send(type="tick", id=at.id, host=host, want="cancel")
+                    try: await asyncio.wait_for(wake.wait(), 0.03)
+                    except asyncio.TimeoutError: pass
+                    wake.clear()
                 raise Fail(m["error"], retry=m.get("retry", False))
         except Fail:
             await self.send(type="tick", id=at.id, host=host, want="cancel"); raise
@@ -553,9 +556,6 @@ class Daemon:
 
     async def serve(self):
         from websockets.asyncio.server import serve
-        lock = open(str(SOCK) + ".lock", "w")
-        try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError: sys.exit("webstt đang chạy rồi")
         quit_ = asyncio.Event()
         for s in (signal.SIGINT, signal.SIGTERM): asyncio.get_running_loop().add_signal_handler(s, quit_.set)
         # Chỉ nhận đúng tiện ích này: trang web bất kỳ cũng có thể thử nối tới 127.0.0.1.
@@ -574,4 +574,14 @@ class Daemon:
             finally: k.cancel(); srv.close(); SOCK.unlink(missing_ok=True); destroy_mic(); log("đã tắt webstt")
 
 
-if __name__ == "__main__": asyncio.run(Daemon().serve())
+def only_one():
+    """Chặn server thứ hai. Phải giữ tệp trả về tới khi tắt: đóng nó là nhả khóa."""
+    lock = open(str(SOCK) + ".lock", "w")
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError: sys.exit("webstt đang chạy rồi")
+    return lock
+
+
+if __name__ == "__main__":
+    lock = only_one()
+    asyncio.run(Daemon().serve())

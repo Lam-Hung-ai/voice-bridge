@@ -1,4 +1,4 @@
-<!doctype html><textarea id=box></textarea><div id=bar></div><script src=common.js></script><script>
+<!doctype html><textarea id=box aria-label="Tin nhắn"></textarea><div id=bar></div><script src=common.js></script><script>
 // Kiểu A: MediaRecorder, nút dừng là nút KHÁC, chữ về nhiều đợt
 let s,m,c;const mic='<button aria-label="Dictate"><svg><path d="M12 1a3 3 0 0 0-3 3"/></svg></button>',ok='<button aria-label="Submit"><svg><path d="M20 6L9 17"/></svg></button>';
 function idle(){bar.innerHTML=mic;bar.firstChild.onclick=async()=>{s=await navigator.mediaDevices.getUserMedia({audio:true});c=[];m=new MediaRecorder(s);m.ondataavailable=e=>c.push(e.data);m.start(200);bar.innerHTML=ok;bar.firstChild.onclick=()=>{m.onstop=async()=>{idle();for(const w of (await stt(new Blob(c))).split(' ')){box.value+=w+' ';await zz(250)}};m.stop();s.getTracks().forEach(t=>t.stop())}}}

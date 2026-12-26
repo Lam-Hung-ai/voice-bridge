@@ -16,6 +16,9 @@
   };
   window.cancelAnimationFrame = id => { clearTimeout(frames.get(id)); frames.delete(id); realCAF(id); };
 
+  // Việc không ai chờ. Lỗi phải về nhật ký của server: để lọt thì nó mất tăm, hoặc rơi vào bộ gom lỗi của trang.
+  const detach = (p, id) => { p.catch(e => { const error = String(e?.message || e); out(id ? { type: 'error', id, error, retry: true } : { type: 'state', state: 'lỗi ngầm trong trang: ' + error }); }); };
+
   // ================= chờ =================
   // Nhịp do daemon gửi, vì setTimeout bị làm chậm khi cửa sổ ẩn. Trang đổi nội dung cũng đánh thức ngay.
   let waiters = [];
@@ -94,10 +97,11 @@
     const r = el.getBoundingClientRect(), root = el.getRootNode();
     return [.5, .25, .75].some(k => { const t = root.elementFromPoint(r.left + r.width * k, r.top + r.height / 2); return !!t && (el === t || el.contains(t)); });
   }
+  const chomp = s => { let n = s.length; while (s[n - 1] === '\n') n--; return s.slice(0, n); }; // không dùng /\n+$/: thời gian tăng theo bình phương số dòng trống
   function raw(el) {
     if ('value' in el) return el.value;
     const kids = [...el.children].filter(k => /^(P|DIV|LI|UL|OL|BLOCKQUOTE)$/.test(k.tagName));
-    return kids.length ? kids.map(k => k.innerText.replace(/\n+$/, '')).join('\n') : el.innerText;
+    return kids.length ? kids.map(k => chomp(k.innerText)).join('\n') : el.innerText;
   }
   const textOf = el => (el ? raw(el) ?? '' : '').replace(/[\u200b\ufeff\ufffc]/g, '').replace(/\u00a0/g, ' ').trim().normalize('NFC');
   // Các ô nhập chồng lên nhau là một ô đối với người dùng (Claude phủ một ô tạm lên ô thật). Đọc ô nào có nhiều chữ nhất, dọn thì dọn hết.
@@ -192,7 +196,7 @@
   }
   // Trang nhận micro ảo thay cho micro mặc định. Vẫn là track thật của Chrome.
   // Tắt khử vọng và lọc ồn: chúng cần vài trăm ms để thích nghi, làm méo đúng những từ đầu.
-  async function open(c = { audio: true }) {
+  async function open(c) {
     if (job?.input === 'page') { await feed.real; return pageMic(); }
     const want = id => ({ ...c, audio: { ...(typeof c.audio === 'object' ? c.audio : {}), deviceId: { exact: id }, echoCancellation: false, noiseSuppression: false } });
     if (micId) try { return await gum(want(micId)); } catch (e) { micId = null; }
@@ -267,7 +271,7 @@
     SR.prototype.start = function (...a) {
       const j = job; if (!j) return real.apply(this, a);
       j.asked = true; j.ready = true; j.uses.add('SpeechRecognition'); this.addEventListener('end', () => { j.tracks.forEach(t => t.stop()); closed(); });
-      open().then(s => { real.call(this, s.getAudioTracks()[0]); opened(j, s, 'SpeechRecognition'); }).catch(e => { j.fatal = fail(e.message || String(e), true); });
+      open({ audio: true }).then(s => { real.call(this, s.getAudioTracks()[0]); opened(j, s, 'SpeechRecognition'); }).catch(e => { j.fatal = fail(e.message || String(e), true); });
     };
     hook(SR.prototype, 'stop', closed); hook(SR.prototype, 'abort', closed);
   }
@@ -424,7 +428,7 @@
   }
   async function run(j) {
     job = j; let bad = false;
-    try { await (j.learn ? doLearn(j) : doJob(j)); }
+    try { if (j.input === 'page') warm(j); await (j.learn ? doLearn(j) : doJob(j)); }
     catch (e) { bad = e !== CANCEL && e.retry; out({ type: 'error', id: j.id, error: String(e.message || e), retry: !!e.retry, audioContext: j.ctx?.state }); }
     if (j.trace) out({ type: 'trace', id: j.id, trace: j.trace });
     // Dù lỗi gì cũng đưa trang về trạng thái nghỉ: micro đóng, ô nhập trống.
@@ -443,7 +447,7 @@
     job = null; out({ type: 'clean', id: j.id, clean, reload: again }); // báo trước là sẽ tải lại, để daemon không giao lượt mới đúng lúc đó
     if (again) {
       sessionStorage.websttReload = performance.timeOrigin + now(); out({ type: 'state', state: 'trang kẹt, tải lại: ' + location.hostname }); location.reload();
-    } else info();
+    } else detach(info());
   }
 
   // Báo tình trạng trước khi người dùng cần tới.
@@ -471,22 +475,22 @@
   });
   const keys = []; addEventListener('keydown', e => { if (e.isTrusted) keys.push(e.key + '>' + e.target.tagName); }, true);
   for (const t of ['error', 'unhandledrejection']) addEventListener(t, e => { if (job?.trace) (job.ev ||= []).push('LỖI ' + String(e.message || e.reason?.stack || e.reason).slice(0, 200)); });
-  addEventListener('keydown', e => { if (e.key === 'F24' && e.isTrusted) { e.stopImmediatePropagation(); info(); } }, true); // phím mở khóa của daemon: trang không cần thấy
+  addEventListener('keydown', e => { if (e.key === 'F24' && e.isTrusted) { e.stopImmediatePropagation(); detach(info()); } }, true); // phím mở khóa của daemon: trang không cần thấy
   addEventListener('message', e => {
     if (e.source !== window || e.data?.webstt !== 'in') return;
     const m = e.data.m;
-    if (m.type === 'probe') { if (document.body) info(); else addEventListener('DOMContentLoaded', info); }
+    if (m.type === 'probe') { const go = () => detach(info()); if (document.body) go(); else addEventListener('DOMContentLoaded', go); }
     else if (m.type === 'focus') { const b = composer(); if (b) focus(b); }
-    else if (m.type === 'inspect') (async () => {
+    else if (m.type === 'inspect') detach((async () => {
       let khung = 0; const f = () => { khung++; requestAnimationFrame(f); }; requestAnimationFrame(f); await new Promise(r => setTimeout(r, 1000));
       const b = composer(), s = autoStart();
       out({ type: 'result', id: m.id, text: JSON.stringify({ url: location.origin + location.pathname, visibility: document.visibilityState, khung_hinh_moi_giay: khung, phim: keys.slice(-5), co_focus: document.hasFocus(), activation: navigator.userActivation.hasBeenActive, composer: b && describe(b), start: s && label(s),
         o_nhap: [...deep()].filter(editable).map(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); let o = 1, hid = ''; for (let p = e; p; p = up(p)) { o *= +getComputedStyle(p).opacity; if (p.inert || p.getAttribute('aria-hidden') === 'true') hid = 'an-tro-nang'; }
           return [e.tagName, e.id, e.getAttribute('data-testid'), (e.getAttribute('class') || '').slice(0, 60), [r.x, r.y, r.width, r.height].map(Math.round).join(), 'tren=' + onTop(e), 'mo=' + o, hid, c.pointerEvents, 'doc=' + (e.readOnly || e.disabled || ''), textOf(e).length].join(' | '); }), buttons: dump(b) }, null, 1) });
-    })(); else if (m.type === 'begin') {
+    })(), m.id); else if (m.type === 'begin') {
       const j = { id: m.id, recipe: m.learn ? null : m.recipe, learn: m.learn, input: m.input, tracks: [], uses: new Set(), T: {}, want: 'run', beat: now(), trace: m.trace && [], t0: now() };
       const old = job; if (old) old.want = 'cancel'; // lượt cũ còn kẹt: hủy nó rồi mới chạy
-      until(() => !job, 9000).then(() => { if (job) return out({ type: 'error', id: j.id, error: 'trang đang bận lượt trước', retry: true }); if (j.input === 'page') warm(j); run(j); });
+      detach(until(() => !job, 9000).then(() => (job ? out({ type: 'error', id: j.id, error: 'trang đang bận lượt trước', retry: true }) : run(j))), j.id);
     } else if (m.type === 'pcm') { if (job?.id === m.id && feed) play(m); }
     else if (job?.id === m.id) {
       Object.assign(job, { want: m.want, next: m.next, beat: now(), wantAt: now() }); if (job.trace) snap(job); pulse();

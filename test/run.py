@@ -143,6 +143,13 @@ def g_loi1(e):
     import importlib.util as iu; sp = iu.spec_from_file_location("daemon", SRC / "daemon.py"); d = iu.module_from_spec(sp); sp.loader.exec_module(d)
     bad = [(a, d.no_dot(a)) for a, b in {"Xong. Rồi.": "Xong. Rồi", "Thật à?": "Thật à?", "Hay!": "Hay!", "Để xem...": "Để xem...", "cam, táo, v.v.": "cam, táo, v.v.", "bản 3.5.": "bản 3.5", "好的。": "好的", ".": ".", "": ""}.items() if d.no_dot(a) != b]
     e.ck("  giữ ?, !, ..., v.v. và dấu chấm giữa câu", not bad, str(bad))
+    t = time.perf_counter(); d.no_dot("a." * 8000 + "x"); t = (time.perf_counter() - t) * 1000; e.ck("  chữ dài bất thường không làm server đứng", t < 100, f"{t:.0f}ms")
+    if not EXE:  # chỉ có ở bản Python
+        thu = "import sys; f = sys.argv[1]; g = {'__file__': f, '__name__': 'thu'}; exec(open(f).read().removesuffix('main()\\n'), g); print(g['SOCK'])"
+        noi = [subprocess.run([sys.executable, "-c", thu, SRC / f], env={k: v for k, v in e.env.items() if k not in ("XDG_RUNTIME_DIR", "WEBSTT_SOCK")}, capture_output=True, text=True).stdout.strip() for f in ("daemon.py", "webstt.py")]
+        e.ck("thiếu XDG_RUNTIME_DIR: hai chương trình cùng dùng thư mục riêng, không phải /tmp", noi == [f"/run/user/{os.getuid()}/webstt.sock"] * 2, str(noi))
+        la = [e.cli("open", u) for u in ("https://claude.ai.evil.com/", "http://evil.com/", "http://evil.com/.localhost:1/", "http://ws.localhost.evil.com:1/", "--app=x")]
+        e.ck("open: từ chối địa chỉ lạ, vẫn nhận trang thử trên máy này", all("không biết trang" in r[1] for r in la) and "đã mở sẵn" in e.cli("open", e.urls["ws"].removesuffix("#webstt"))[0], str(la)[:200])
     # hai lượt gối nhau: lượt 2 bắt đầu khi trang còn xử lý lượt 1
     v = e.T / "v.wav"; ref2, _ = speech(v, 5, seed=9); j = e.bg("file", w, "ws.localhost"); time.sleep(sec + .5); r2 = e.cli("file", v, "ws.localhost"); r1 = j["join"]()
     e.ck("nói lượt 2 khi lượt 1 chưa xong: cả hai đủ chữ", (r1[0], r2[0]) == (ref, ref2), f"{r1[0]} / {r2[0]} | {ref2}")
@@ -241,7 +248,10 @@ def g_mic(e):
     e.ck("rút micro giữa lượt: giữ phần đã nói, có cảnh báo", "micro bị ngắt" in r[1] and r[0] and ref.find(" ".join(r[0].split()[1:-1])) >= 0, r[0] + " | " + ref + " | " + r[1][:90])
 def g_khoa(e):
     """Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang."""
-    e.env["WEBSTT_INPUT"] = "page"; micro_gia(e); w = e.T / "w.wav"; ref, _ = speech(w, 8, [(4, 300)], trail=600)
+    e.env["WEBSTT_INPUT"] = "page"; micro_gia(e); w = e.T / "w.wav"; ref, sec = speech(w, 8, [(4, 300)], trail=600)
+    e.js("w1", "g=BaseAudioContext.prototype.createGain;BaseAudioContext.prototype.createGain=()=>{throw Error('hong thu')}"); t = time.time(); r = e.cli("file", w, "w1.localhost"); t = time.time() - t - sec; e.js("w1", "BaseAudioContext.prototype.createGain=g;0")
+    e.ck("không dựng được đường âm thanh trong trang: báo đúng lỗi, không chờ hết giờ", "hong thu" in r[1] and t < 5, f"{t:.1f} giây sau khi nói xong; {r[1][:90]}")
+    while json.loads(e.cli("status")[0])["dang_thu"]: time.sleep(.05)  # lỗi về trước cả khi ffmpeg đọc xong tệp, nên lượt đó còn giữ chỗ khoảng 0,1 giây
     for h in ("w1", "w2"):
         for i in range(3): r = e.cli("file", w, h + ".localhost"); e.ck(f"{h}: đủ chữ, lượt {i + 1}", r[0] == ref, r[0] or r[1][:120])
         e.ck(f"{h}: chưa hề có thao tác thật, nên bài thử có ý nghĩa", e.js(h, "navigator.userActivation.hasBeenActive") is False)
