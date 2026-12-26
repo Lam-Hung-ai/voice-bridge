@@ -5,7 +5,7 @@ const infos = new Map();   // host -> tình trạng trang gần nhất, gửi l�
 const recipes = chrome.storage.local.get(null); // nạp một lần: tra kho lúc bắt đầu lượt vừa chậm vừa làm lệnh sau vượt lên trước
 let ws, wait = 500;
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
-const hello = () => { send({ type: 'tabs', hosts: [...tabs.keys()], version }); infos.forEach(send); };
+const hello = () => { send({ type: 'tabs', hosts: [...tabs.keys()], version, protocol: 1 }); infos.forEach(send); };
 
 function connect() {
   if (ws && ws.readyState < 2) return;

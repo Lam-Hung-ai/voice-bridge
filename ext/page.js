@@ -193,17 +193,21 @@
   // Trang nhận micro ảo thay cho micro mặc định. Vẫn là track thật của Chrome.
   // Tắt khử vọng và lọc ồn: chúng cần vài trăm ms để thích nghi, làm méo đúng những từ đầu.
   async function open(c = { audio: true }) {
-    if (job?.input === 'page') return pageMic();
+    if (job?.input === 'page') { await feed.real; return pageMic(); }
     const want = id => ({ ...c, audio: { ...(typeof c.audio === 'object' ? c.audio : {}), deviceId: { exact: id }, echoCancellation: false, noiseSuppression: false } });
     if (micId) try { return await gum(want(micId)); } catch (e) { micId = null; }
     return gum(want(await virtualMic()));
   }
   // THỬ NGHIỆM, thay cho micro ảo: daemon gửi từng khung, trang xếp lịch phát vào một track. Nhịp do đồng hồ âm thanh của Chrome giữ, nên trang bận vài chục ms không sao.
   // sinkId none: không mở loa, không phụ thuộc thiết bị nào.
+  // Chrome khóa AudioContext tới khi có người bấm vào trang, TRỪ khi trang đang thu micro thật. Nên mở kèm một micro trong lúc nói, rồi bỏ hết tiếng của nó: trang không bao giờ nhận được track này.
+  const openReal = () => gum({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(s => { feed.ctx.resume(); return s; }, () => null); // không có micro thì vẫn chạy được nếu trang đã được bấm
+  const closeReal = () => { feed.real?.then(s => s?.getTracks().forEach(t => t.stop())); feed.real = null; };
   const RealAC = window.AudioContext, clampLead = v => Math.round(Math.min(240, Math.max(60, v))); let feed = null;
   function warm(j) {
     if (!feed || feed.ctx.state === 'closed') { const ctx = new RealAC({ sampleRate: 48000, sinkId: { type: 'none' } }); feed = { ctx, bus: ctx.createGain(), at: 0, gaps: 0 }; }
     if (j) Object.assign(feed, { gaps: 0, late: 0, want: clampLead(j.recipe?.lead ?? 100) }); // want: phát trước bao nhiêu ms, tự học theo độ bận của trang
+    if (j) feed.real ||= openReal();
     feed.ctx.resume().then(pulse, () => {}); return feed;
   }
   function pageMic() {
@@ -220,7 +224,7 @@
     const { ctx, bus } = feed, cur = Math.ceil(ctx.currentTime * 48000), b = atob(m.d), n = b.length / 2, buf = ctx.createBuffer(1, n, 48000), x = buf.getChannelData(0);
     for (let i = 0; i < n; i++) x[i] = ((b.charCodeAt(2 * i) | b.charCodeAt(2 * i + 1) << 8) << 16 >> 16) / 32768;
     if (!m.first) { const l = (feed.at - cur) / 48; feed.peak = Math.max(feed.peak, l); feed.late = Math.max(feed.late, feed.peak - l); } // tin tới muộn nhất bao nhiêu
-    if (m.first || feed.at < cur) { if (!m.first) { feed.gaps++; feed.want = Math.max(feed.want, clampLead(feed.late + 30)); } feed.at = cur + feed.want * 48; feed.peak = 0; }
+    if (m.first || feed.at < cur) { if (!m.first) { feed.gaps++; feed.want = Math.max(feed.want, clampLead(feed.late + 30)); } feed.at = cur + (m.first ? Math.max(60, feed.want - (m.waiting || 0)) : feed.want) * 48; feed.peak = 0; } // waiting: tiếng đang chờ gửi ngay sau khung này cũng là đệm
     const s = ctx.createBufferSource(); s.buffer = buf; s.connect(bus); s.start(feed.at / 48000);
     const lead = (feed.at - cur) / 48; feed.at += n;
     out({ type: 'pos', id: m.id, i: m.n, n: m.n + 1 - Math.ceil((feed.at - cur) / n), gaps: feed.gaps, lead, want: feed.want });
@@ -294,7 +298,10 @@
     if (text() && text() !== leftover) out({ type: 'draft', text: text() }); // chữ không phải do webstt để lại: sao lưu trước khi dọn
     if (text() && !(await clear())) throw fail('không dọn được ô nhập trước khi bắt đầu', true);
     const btn = await during(j, () => { const b = startBtn(j); return b && !off(b) && b; }, 3000);
-    if (!btn) throw fail((startBtn(j) ? 'nút mic đang bị khóa' : 'không chắc nút mic nào') + '. Các nút: ' + JSON.stringify(dump(composer())));
+    if (!btn) { // thấy nút "dừng đọc chính tả" nghĩa là trang còn kẹt ở một lượt trước: tải lại trang là hết, nên đáng thử lại
+      const stuck = near(composer(), e => DICT.test(label(e)) && STOPS.test(label(e))).length > 0;
+      throw fail((startBtn(j) ? 'nút mic đang bị khóa' : 'không chắc nút mic nào') + '. Các nút: ' + JSON.stringify(dump(composer())), stuck);
+    }
     Object.assign(j, { startEl: btn, startDesc: describe(btn), anchors: [], base: new Map([...deep()].filter(editable).map(e => [e, textOf(e)])), before: new Set([...deep()].filter(isBtn)), tracks: [], isOpen: false, asked: false, ready: false, ctx: null, wire: null, shapes: new Map(), lastShape: null, endAt: 0 });
     for (let e = up(btn); e; e = up(e)) j.anchors.push(e);
     j.trusted = !!R?.trusted && await pressReal(j, btn);
@@ -421,6 +428,8 @@
     catch (e) { bad = e !== CANCEL && e.retry; out({ type: 'error', id: j.id, error: String(e.message || e), retry: !!e.retry, audioContext: j.ctx?.state }); }
     if (j.trace) out({ type: 'trace', id: j.id, trace: j.trace });
     // Dù lỗi gì cũng đưa trang về trạng thái nghỉ: micro đóng, ô nhập trống.
+    // Đã bấm nút mà trang chưa kịp mở micro: đợi nó mở xong rồi mới bấm dừng. Bỏ đi ngay thì trang kẹt ở "đang ghi" và mọi lượt sau hỏng theo.
+    if (j.T.press && !j.isOpen) await until(() => j.isOpen || j.fatal || (!j.asked && now() - j.T.press > 1500), 3000);
     j.over = true; let clean = false;
     try {
       const stuck = live(j) || (j.isOpen && !startBtn(j));
@@ -430,7 +439,7 @@
       clean = await clear(); leftover = text();
     } catch {}
     const again = (bad || !clean) && !j.learn && now() + performance.timeOrigin - (+sessionStorage.websttReload || 0) > 20000;
-    if (feed) { feed.bus.disconnect(); feed.ctx.suspend(); }
+    if (feed) { closeReal(); feed.bus.disconnect(); feed.ctx.suspend(); }
     job = null; out({ type: 'clean', id: j.id, clean, reload: again }); // báo trước là sẽ tải lại, để daemon không giao lượt mới đúng lúc đó
     if (again) {
       sessionStorage.websttReload = performance.timeOrigin + now(); out({ type: 'state', state: 'trang kẹt, tải lại: ' + location.hostname }); location.reload();
