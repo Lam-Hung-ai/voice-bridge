@@ -2,3 +2,5 @@
 channel = "1.101.0"
 profile = "minimal"
 components = ["rustfmt", "clippy"]
+# Chỉ để kiểm tra kiểu và lint cho hệ điều hành khác (pnpm rust:portable), không tạo ra tệp chạy.
+targets = ["x86_64-pc-windows-msvc", "aarch64-apple-darwin"]

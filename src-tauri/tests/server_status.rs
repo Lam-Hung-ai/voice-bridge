@@ -1,5 +1,12 @@
 //! Gọi lệnh qua đúng đường IPC của Tauri, với cấu hình và quyền thật, chỉ thay cửa sổ và server bằng bản giả.
 
+#![cfg(unix)] // server giả nghe trên Unix socket
+#![allow(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "bài thử: hỏng thì panic là đúng"
+)]
+
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;

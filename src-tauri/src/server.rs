@@ -1,32 +1,28 @@
-//! Nói chuyện với `daemon.py` qua Unix socket: gửi một dòng JSON, nhận một dòng JSON.
+//! Hỏi trạng thái server và đổi sang dạng giao diện cần.
 
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use std::collections::BTreeMap;
-use std::env;
-use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 use thiserror::Error;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::net::UnixStream;
 use tokio::time::timeout;
+use voice_bridge_engine::client::{ClientError, call};
+use voice_bridge_engine::config;
 
 const TIMEOUT: Duration = Duration::from_secs(2);
-const MAX_REPLY: u64 = 1 << 20; // bằng giới hạn phía daemon.py
 
 #[derive(Debug, Error)]
 pub enum ServerError {
-    #[error("cannot connect to the server socket")]
-    NotRunning(#[source] io::Error),
     #[error("the server did not answer in time")]
     Timeout,
-    #[error("the connection to the server broke")]
-    Io(#[from] io::Error),
+    #[error(transparent)]
+    Client(#[from] ClientError),
     #[error("the server sent an unexpected reply")]
     BadReply(#[from] serde_json::Error),
 }
 
-/// Trả lời của lệnh `status`, đúng tên trường trong `daemon.py`.
+/// Trả lời của lệnh `status`, đúng tên trường mà engine gửi.
 #[derive(Deserialize)]
 struct StatusReply {
     tien_ich: bool,
@@ -85,7 +81,7 @@ impl From<StatusReply> for ServerStatus {
     }
 }
 
-/// Đường dẫn socket của server.
+/// Nơi server đang nghe.
 pub struct ServerSocket(PathBuf);
 
 impl ServerSocket {
@@ -93,31 +89,14 @@ impl ServerSocket {
         Self(path)
     }
 
-    /// Cùng quy tắc với `daemon.py`: `WEBSTT_SOCK`, không có thì `$XDG_RUNTIME_DIR/webstt.sock`.
     pub fn from_env() -> Self {
-        let set = |name| env::var_os(name).filter(|v| !v.is_empty());
-        Self(set("WEBSTT_SOCK").map_or_else(
-            || PathBuf::from(set("XDG_RUNTIME_DIR").unwrap_or("/tmp".into())).join("webstt.sock"),
-            PathBuf::from,
-        ))
+        Self(config::endpoint())
     }
 
     pub async fn status(&self) -> Result<ServerStatus, ServerError> {
-        let line = timeout(TIMEOUT, self.ask(r#"{"op":"status"}"#))
+        let reply = timeout(TIMEOUT, call(&self.0, &json!({"op": "status"})))
             .await
             .map_err(|_| ServerError::Timeout)??;
-        Ok(serde_json::from_str::<StatusReply>(&line)?.into())
-    }
-
-    async fn ask(&self, request: &str) -> Result<String, ServerError> {
-        let mut stream = UnixStream::connect(&self.0)
-            .await
-            .map_err(ServerError::NotRunning)?;
-        stream.write_all(format!("{request}\n").as_bytes()).await?;
-        let mut line = String::new();
-        BufReader::new(stream.take(MAX_REPLY))
-            .read_line(&mut line)
-            .await?;
-        Ok(line)
+        Ok(serde_json::from_value::<StatusReply>(reply)?.into())
     }
 }

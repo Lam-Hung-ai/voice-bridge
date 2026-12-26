@@ -1,0 +1,220 @@
+//! Trạng thái của một lượt nói và của một lần thử trên một trang.
+
+use crate::Object;
+use serde_json::{Value, json};
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Instant;
+use tokio::sync::{Notify, watch};
+use voice_bridge_core::audio::Recording;
+use voice_bridge_core::pacer::Pacer;
+
+/// Lượt nói không thành. `retry`: đáng thử lại, trên trang này hoặc trang khác.
+#[derive(Debug, Clone)]
+pub struct Fail {
+    pub message: String,
+    pub retry: bool,
+}
+
+impl Fail {
+    pub fn new(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            retry: false,
+        }
+    }
+
+    pub fn retry(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            retry: true,
+        }
+    }
+}
+
+pub fn error(message: impl Into<String>) -> Object {
+    object(json!({"type": "error", "error": message.into()}))
+}
+
+pub fn object(v: Value) -> Object {
+    match v {
+        Value::Object(o) => o,
+        _ => Object::new(),
+    }
+}
+
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    #[default]
+    Dictate,
+    /// Người dùng tự bấm nút một lần để dạy.
+    Learn,
+    /// Ghi lại diễn biến trong trang để chẩn đoán.
+    Trace,
+}
+
+pub struct Turn {
+    pub plan: Vec<String>,
+    pub file: Option<PathBuf>,
+    pub mode: Mode,
+    pub recording: Rc<RefCell<Recording>>,
+    pub warnings: RefCell<Vec<String>>,
+    /// Bản chữ tốt nhất tới giờ, khi trang trả ít chữ bất thường.
+    pub best: RefCell<Option<Object>>,
+    pub cancelled: Cell<bool>,
+    pub started: Instant,
+    pub stopped_at: Cell<Option<Instant>>,
+    pub first_frame_at: Cell<Option<Instant>>,
+    pub closed_at: Cell<Option<Instant>>,
+    /// Micro đã mở xong (hoặc lượt đã có kết quả).
+    pub ready: watch::Sender<bool>,
+    result: watch::Sender<Option<Object>>,
+}
+
+impl Turn {
+    pub fn new(plan: Vec<String>, file: Option<PathBuf>, mode: Mode) -> Self {
+        Self::replay(plan, file, mode, Rc::new(RefCell::new(Recording::new())))
+    }
+
+    pub fn replay(
+        plan: Vec<String>,
+        file: Option<PathBuf>,
+        mode: Mode,
+        recording: Rc<RefCell<Recording>>,
+    ) -> Self {
+        Self {
+            plan,
+            file,
+            mode,
+            recording,
+            warnings: RefCell::default(),
+            best: RefCell::default(),
+            cancelled: Cell::new(false),
+            started: Instant::now(),
+            stopped_at: Cell::new(None),
+            first_frame_at: Cell::new(None),
+            closed_at: Cell::new(None),
+            ready: watch::Sender::new(false),
+            result: watch::Sender::new(None),
+        }
+    }
+
+    /// Nhả phím, hủy, hoặc hết giờ: ngừng thu.
+    pub fn end(&self) {
+        if self.stopped_at.get().is_none() {
+            self.stopped_at.set(Some(Instant::now()));
+        }
+    }
+
+    pub fn cancel(&self) {
+        self.cancelled.set(true);
+        self.end();
+    }
+
+    pub fn finished(&self) -> bool {
+        self.result.borrow().is_some()
+    }
+
+    /// Kết quả đầu tiên được giữ, các kết quả sau bỏ qua.
+    pub fn finish(&self, mut r: Object) {
+        if self.finished() {
+            return;
+        }
+        let millis = |from: Instant, to: Instant| json!((to - from).as_millis() as u64);
+        if let Value::Object(ms) = r.entry("ms").or_insert_with(|| json!({})) {
+            if let Some(t) = self.stopped_at.get() {
+                ms.insert("tong".into(), millis(t, Instant::now()));
+            }
+            if let Some(t) = self.first_frame_at.get() {
+                ms.insert("thu_dau_tien".into(), millis(self.started, t));
+            }
+        }
+        let warnings = self.warnings.borrow();
+        if !warnings.is_empty() {
+            r.insert("canh_bao".into(), json!(*warnings));
+        }
+        r.insert(
+            "giay_noi".into(),
+            json!((self.recording.borrow().seconds() * 10.0).round() / 10.0),
+        );
+        self.result.send_replace(Some(r));
+        self.ready.send_replace(true);
+    }
+
+    pub fn outcome(&self) -> Option<Object> {
+        self.result.borrow().clone()
+    }
+
+    pub async fn result(&self) -> Object {
+        let mut rx = self.result.subscribe();
+        // Người gửi nằm trong chính `self` nên kênh không thể đóng trong lúc chờ.
+        rx.wait_for(Option::is_some)
+            .await
+            .ok()
+            .and_then(|r| r.clone())
+            .unwrap_or_else(|| error("lượt nói bị bỏ dở"))
+    }
+
+    pub async fn wait_ready(&self) {
+        let _ = self.ready.subscribe().wait_for(|r| *r).await;
+    }
+}
+
+/// Một lần thử trên một trang.
+pub struct Attempt {
+    pub id: u64,
+    pub host: String,
+    pub recording: Rc<RefCell<Recording>>,
+    pub pacer: RefCell<Pacer>,
+    /// Trang đang nghe, được gửi tiếng.
+    pub hearing: Cell<bool>,
+    /// Trang tự đóng micro giữa lượt.
+    pub self_closed: Cell<bool>,
+    pub segments: Cell<u32>,
+    pub hearing_since: Cell<Option<Instant>>,
+    pub ended_at: Cell<Option<Instant>>,
+    pub reply: RefCell<Option<Object>>,
+    /// Trang đã dọn xong.
+    pub clean: Cell<bool>,
+    pub dead: Cell<bool>,
+    pub wake: Notify,
+    began: Instant,
+}
+
+impl Attempt {
+    pub fn new(id: u64, host: &str, recording: Rc<RefCell<Recording>>, pacer: Pacer) -> Self {
+        Self {
+            id,
+            host: host.to_owned(),
+            recording,
+            pacer: RefCell::new(pacer),
+            hearing: Cell::new(false),
+            self_closed: Cell::new(false),
+            segments: Cell::new(0),
+            hearing_since: Cell::new(None),
+            ended_at: Cell::new(None),
+            reply: RefCell::default(),
+            clean: Cell::new(false),
+            dead: Cell::new(false),
+            wake: Notify::new(),
+            began: Instant::now(),
+        }
+    }
+
+    /// Đồng hồ của lần thử này, ms.
+    pub fn clock_ms(&self) -> f64 {
+        self.began.elapsed().as_secs_f64() * 1000.0
+    }
+
+    pub fn answer(&self, m: Object) {
+        self.reply.borrow_mut().get_or_insert(m);
+    }
+
+    pub fn failed(&self) -> bool {
+        self.reply
+            .borrow()
+            .as_ref()
+            .is_some_and(|m| m.get("type").and_then(Value::as_str) == Some("error"))
+    }
+}

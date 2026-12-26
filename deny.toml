@@ -1,6 +1,6 @@
 # Chính sách thư viện Rust. Thêm ngoại lệ phải ghi lý do và khi nào bỏ được.
 [graph]
-targets = ["x86_64-unknown-linux-gnu"]
+targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-apple-darwin"]
 
 [advisories]
 # Chỉ xét "không còn bảo trì" với thư viện dự án khai trực tiếp: Tauri 2 trên Linux dùng bộ GTK 3 đã ngừng bảo trì.
@@ -10,6 +10,7 @@ yanked = "deny"
 [licenses]
 # Các giấy phép dùng được trong ứng dụng MIT. Giấy phép mới xuất hiện thì xem xét rồi mới thêm.
 allow = [
+  "0BSD",
   "MIT",
   "Apache-2.0",
   "Apache-2.0 WITH LLVM-exception",

@@ -13,7 +13,10 @@
 /.gitleaks.toml               @Lam-Hung-ai
 /.sonarcloud.properties       @Lam-Hung-ai
 /tests/                       @Lam-Hung-ai
-/src-tauri/Cargo.*            @Lam-Hung-ai
+/Cargo.*                      @Lam-Hung-ai
+/clippy.toml                  @Lam-Hung-ai
+/crates/*/Cargo.toml          @Lam-Hung-ai
+/src-tauri/Cargo.toml         @Lam-Hung-ai
 /src-tauri/build.rs           @Lam-Hung-ai
 /src-tauri/tauri.conf.json    @Lam-Hung-ai
 /src-tauri/capabilities/      @Lam-Hung-ai
