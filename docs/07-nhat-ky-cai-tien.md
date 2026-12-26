@@ -2,6 +2,46 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 0.23.3 và lõi Rust — 26/12/2026
+
+**Lõi Rust** (`crates/core`, `crates/engine`, lệnh `vbctl`) làm mọi việc của `daemon.py` và `webstt.py`, cùng lệnh, cùng socket, chỉ dùng cách bơm trong trang. F9 vẫn dùng bản Python cho tới khi người dùng chuyển.
+
+- **Nghe ra tiếng nói:** khớp bản Python từng khung trên cùng tín hiệu (`crates/core/tests/golden.rs`).
+- **Nhịp phát viết lại, không giữ như bản Python.** Trước đệm hai lần: engine giữ 80 ms, trang đệm thêm 60–240 ms. Giờ có khung là gửi ngay, tiếng đang chờ gửi cũng được tính là đệm. Từ lúc dứt lời tới lúc bấm dừng ở Claude: 421 xuống 251 ms.
+- **Trang thật**, nhả phím đúng lúc dứt lời, 5 lượt mỗi ô, tổng trung vị (thấp–cao), ms, hai bản đo liền nhau, không xen kẽ:
+
+| Trang | Rust, bơm trong trang | Python, micro ảo | Đủ câu |
+|---|---|---|---|
+| Claude | 629 (608–668) | 648 (625–661) | 5/5 và 5/5 |
+| ChatGPT | 1267 (1238–1335) | 1245 (1221–1255) | 5/5 và 5/5 |
+| Gemini | 1494 (1461–1751) | 1435 (1404–1472) | 5/5 và 5/5 |
+
+- **Micro kẹt mở khi nhấn và nhả gần như cùng lúc:** hết (0/7; bản Python kẹt 4/4).
+- **Lệnh bắt đầu thu:** 7 ms, bản Python khoảng 40 ms. Engine dùng 3 MB RAM.
+
+**Extension**, có tác dụng cho cả hai bản:
+- **Trang không còn kẹt khi hủy quá sớm.** Hủy sau khi bấm nút mà trang chưa kịp mở micro thì trang đứng ở "đang ghi" và mọi lượt sau hỏng. Giờ đợi trang mở xong rồi bấm dừng; nếu vẫn gặp trang kẹt thì tải lại.
+- Gửi kèm phiên bản giao thức, để ứng dụng và extension không cần trùng đúng phiên bản.
+
+**Chưa thử với bản Rust:** giọng thật, Grok, và phần dán chữ của `vbctl` (F9 vẫn dán bằng `webstt.py`).
+
+## 0.22.0 — 26/12/2026: bơm trong trang không còn cần ai bấm vào trang
+
+- **Trước:** ngoài Hyprland, Chrome khóa âm thanh tự tạo tới khi có người bấm vào trang, và chưa có cách mở.
+- **Đã đổi:** trong lúc nói, `page.js` mở kèm micro thật rồi bỏ hết tiếng đó (`openReal`, `closeReal`). Chỉ áp dụng cho `WEBSTT_INPUT=page`; mặc định vẫn là micro ảo nên F9 không đổi.
+- **Bài thử mới:** nhóm `khoa`, không cờ autoplay, không thao tác nào. Bản cũ hỏng 8/8 lượt trong cùng điều kiện, bản mới đạt.
+- **Đo được** trên trang thật, giọng tổng hợp, cách bơm trong trang; tổng trung vị (thấp–cao), ms:
+
+| Trang | Nhả phím đúng lúc dứt lời, 5 lượt | Cũng vậy, trên cửa sổ mới tinh, 5 lượt | Câu dài 34 giây, 3 lượt |
+|---|---|---|---|
+| Claude | 677 (657–691) | 739 (691–819) | 416 (415–463) |
+| ChatGPT | 1364 (1334–1497) | 1365 (1348–1616) | 1825 (1818–2114) |
+| Gemini | 1960 (1892–1992) | 1690 (1528–2078) | 1097 (1073–1122) |
+
+- 39/39 lượt đủ đầu và đủ đuôi. Câu dài khớp 118–120 trên 120 từ. Hụt tiếng một lần, ở một lượt dài của Claude, không mất chữ.
+- **Chậm hơn micro ảo khi nhả phím đúng lúc dứt lời.** Cùng câu mẫu, 5 lượt mỗi trang, đo ngay sau đó (không xen kẽ), micro ảo: Claude 624 (604–646), ChatGPT 1244 (1228–1566), Gemini 1428 (1404–1432), đều đủ câu. Tức là cách mới thêm khoảng 50–115 ms ở Claude, 120 ms ở ChatGPT, 260–530 ms ở Gemini. Một phần là đệm 60–240 ms trong trang; phần của Gemini chưa rõ vì sao. Có khoảng im trước khi nhả phím thì hai cách ngang nhau (bản 0.21.3).
+- **Chưa thử:** giọng thật, Grok, Windows, macOS.
+
 ## Server, 26/12/2026: giữ tham chiếu cho việc chạy ngầm
 
 - **Trước:** `on_msg` tạo ba việc chạy ngầm (nạp lại tiện ích, nhấn F24 mở khóa âm thanh, nhấn phím trang cần) mà không ai giữ. asyncio chỉ giữ tham chiếu yếu, nên Python có thể dọn mất việc đang chờ. SonarCloud chỉ ra chỗ này.

@@ -6,18 +6,22 @@
 - `docs/01-thiet-ke-tong-the.md`: bức tranh chung. `docs/02-thiet-ke-chi-tiet.md`: mã, giao thức, hằng số.
 - `docs/04-kinh-nghiem.md`: lỗi đã gặp và **giả thuyết đã bị bác bỏ**. Đọc trước khi chẩn đoán.
 - `docs/08-muc-tieu-ung-dung-desktop.md`: quyết định đã chốt cho ứng dụng desktop. Đọc trước khi viết mã giao diện, phím tắt hay lịch sử.
+- `docs/10-ke-hoach-sprint.md`: đang ở sprint nào, tiêu chí kết thúc, vấn đề đã biết. Đọc trước khi bắt đầu việc mới.
 - `docs/09-khung-ung-dung-desktop.md`: cấu trúc, ranh giới và kiểm tra của ứng dụng desktop. Cần lý do sâu hơn thì tra đúng mục trong `docs/TAURI2_PRODUCTION_ENGINEERING_GUIDE.md`, đừng đọc cả tệp.
 
 ## Bản đồ mã
 `webstt.py` máy khách, cửa sổ, chèn chữ · `daemon.py` server: âm thanh, lượt nói, thử lại · `ext/page.js` chạy trong trang · `ext/background.js`, `bridge.js` chuyển tin · `test/run.py` kiểm thử.
 
-Ứng dụng desktop: `src/` giao diện React · `src-tauri/` Rust · `tests/contract` mẫu dữ liệu chung · `tests/guardrails` bài thử cho các luật lint và kiến trúc.
+Lõi Rust, sẽ thay `daemon.py` và `webstt.py`: `crates/core` logic thuần · `crates/engine` chạy lượt nói, lệnh `vbctl`, phần riêng từng hệ điều hành ở `src/desktop/` và `src/mic/`. Sửa hành vi server thì sửa ở đây; bản Python chỉ sửa lỗi.
+
+Ứng dụng desktop: `src/` giao diện React · `src-tauri/` vỏ Tauri · `tests/contract` mẫu dữ liệu chung · `tests/guardrails` bài thử cho các luật lint và kiến trúc.
 
 ## Lệnh
 ```bash
 ./start.sh                            # tmux "webstt": tab server + tab test
 ./webstt.py status | inspect <trang> | trace <audio> <trang> | file <audio> [trang] | stats
-test/run.py loi1 loi2 loi3 ket mic kieu_a # ~1 phút, tách riêng khỏi máy thật
+test/run.py loi1 loi2 loi3 ket mic khoa kieu_a # ~1 phút, tách riêng khỏi máy thật
+test/run.py --exe target/release/vbctl loi1 ... # cùng bộ thử, cho lõi Rust (cargo build --release trước)
 pnpm tauri dev                        # ứng dụng desktop
 pnpm verify                           # mọi kiểm tra của ứng dụng desktop, giống CI
 ```

@@ -64,8 +64,8 @@ Mỗi lần thử một luồng và một tiến trình `pw-cat`. Ống 4 KB nê
 
 Vì vậy phần "xả" sau **âm cuối** khoảng **220 ms** (HANG 120 + TAIL 100) cộng phần tồn đọng. Dứt lời rồi mới nhả phím thì phần lớn khoảng này đã trôi qua, `xa` chỉ còn 50–90 ms.
 
-### `PagePlayer`: phát thẳng vào trang (thử nghiệm, mặc định tắt)
-Bật bằng `WEBSTT_INPUT=page`, đặt cho server hoặc cho từng lệnh của máy khách. Không dùng PipeWire ở đầu phát, nhắm tới Windows và macOS.
+### `PagePlayer`: phát thẳng vào trang (bản Python mặc định tắt, lõi Rust sẽ chỉ dùng cách này)
+Bật bằng `WEBSTT_INPUT=page`, đặt cho server hoặc cho từng lệnh của máy khách. Không dùng PipeWire ở đầu phát, nên dùng được cho mọi hệ điều hành.
 
 ```
 Player.next() ─ tin pcm, 50 khung/giây ─▶ background ─▶ bridge ─▶ page.js play() ─ xếp lịch ─▶ AudioContext (sinkId none) ─▶ track ─▶ trang
@@ -75,7 +75,7 @@ Player.next() ─ tin pcm, 50 khung/giây ─▶ background ─▶ bridge ─▶
 - **Đệm tự chỉnh** (`recipe.lead`, 60–240 ms): bằng mức tới muộn nhất đã thấy cộng 30 ms, tăng ngay, giảm từ từ. Tin đi qua luồng chính của trang, trang bận lâu hơn mức đệm là hụt tiếng.
 - **Đuổi kịp:** đệm dày hơn mức cần thì bỏ bớt khung im lặng.
 - `likeMic()`: track tự tạo phải cư xử như micro thật; trang gọi `applyConstraints` mà bị từ chối là bỏ cuộc.
-- Chrome **khóa** `AudioContext` tới khi có thao tác thật. Trên Hyprland là phím F24; hệ điều hành khác chưa có cách.
+- Chrome **khóa** `AudioContext` tới khi có thao tác thật, trừ khi trang đang thu micro thật. Nên `warm()` gọi `openReal()`: mở kèm micro mặc định trong suốt lượt, không đưa track đó cho trang, và `run()` đóng nó bằng `closeReal()` ở mọi lối thoát. Máy không có micro thì bỏ qua bước này. Phím F24 trên Hyprland vẫn là đường dự phòng.
 - Số đo thêm: `dem_trang_ms` (đệm thấp nhất, cao nhất), `dem_dat_ms`, `hut_luc_im` (hụt lúc im lặng, vô hại).
 
 ## 3. Vòng đời lượt nói (`daemon.py`)
@@ -274,6 +274,7 @@ Trang mô phỏng (`www/d.html`) nhận tham số trên URL để giả từng k
 | `loi2` | Nút hỏng và chuyển trang, trang chỉ nhận cú bấm thật, chữ về muộn |
 | `ket` | Học tin báo hết chữ, mạng chậm, trang thôi gửi tin đó, chữ đến sau cả tin đó |
 | `loi3` | Server chết, tự nạp mã mới, hai profile, `Ctrl+C` giữa lượt |
+| `khoa` | Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang |
 | `mic` | `start`/`stop` với micro giả, rút micro giữa lượt |
 | `ben` | 24 lượt liên tiếp, rò rỉ bộ nhớ và tệp mở |
 | `claude` `grok` `chatgpt` `gemini` | Độ trễ, với độ trễ mô phỏng theo số đo thật. `tên@N` đặt `TAIL=N` |
