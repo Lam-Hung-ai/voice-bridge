@@ -26,7 +26,7 @@ Biến môi trường: WEBSTT_PROFILE (mặc định "Default"), WEBSTT_BROWSER,
 import json, os, socket, sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-SOCK = os.environ.get("WEBSTT_SOCK") or os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "webstt.sock")
+SOCK = os.environ.get("WEBSTT_SOCK") or os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "webstt.sock")
 URLS = {"chatgpt": "https://chatgpt.com/", "gemini": "https://gemini.google.com/app", "claude": "https://claude.ai/new", "grok": "https://grok.com/"}
 
 def call(**c):
@@ -66,6 +66,13 @@ def hide(host, addr, focus):
     do(f'hl.dsp.window.move({{ workspace = "{ws}", follow = false, window = "address:{addr}" }})')
     if focus: do(f'hl.dsp.focus({{ window = "address:{focus}" }})')
 
+def url_of(site):
+    """Chỉ mở bốn trang đã biết, và trang mô phỏng trên chính máy này khi thử."""
+    if site in URLS: return URLS[site]
+    import re
+    if re.fullmatch(r"http://[a-z0-9-]+\.localhost:[0-9]+/[\w.?=&-]*", site, re.ASCII): return site
+    sys.exit(f"không biết trang {site}")
+
 def open_sites(sites):
     import subprocess, time
     on_hypr = bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")); hidden = not os.environ.get("WEBSTT_VISIBLE")
@@ -73,7 +80,7 @@ def open_sites(sites):
     except OSError: sys.exit("daemon chưa chạy: webstt.py serve")
     known, hosts = windows(), []
     for s in sites:
-        url = URLS.get(s) or (s if s.startswith("http://") else sys.exit(f"không biết trang {s}"))
+        url = url_of(s)
         host = url.split("/")[2].split(":")[0]; hosts.append((s, host))
         if host in up:
             print(f"{s}: đã mở sẵn")

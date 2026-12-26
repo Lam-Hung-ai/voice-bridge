@@ -247,7 +247,7 @@ Thang có kiểm tra: chọn hết + `execCommand('delete')` → `beforeinput de
 
 | Đường dẫn | Nội dung |
 |---|---|
-| `$XDG_RUNTIME_DIR/webstt.sock` | Socket lệnh |
+| `$XDG_RUNTIME_DIR/webstt.sock` | Socket lệnh. Thiếu biến này thì dùng `/run/user/<uid>` |
 | `….sock.lock` / `.windows` / `.nid` | Khóa một phiên bản / địa chỉ cửa sổ / ID thông báo |
 | `~/.local/state/webstt/turns.jsonl` | Số đo từng lượt, **không có nội dung nói** |
 | `~/.local/state/webstt/o-nhap-cu.txt` | Chữ lạ tìm thấy trong ô nhập, quyền 0600 |
@@ -274,7 +274,7 @@ Trang mô phỏng (`www/d.html`) nhận tham số trên URL để giả từng k
 | `loi2` | Nút hỏng và chuyển trang, trang chỉ nhận cú bấm thật, chữ về muộn |
 | `ket` | Học tin báo hết chữ, mạng chậm, trang thôi gửi tin đó, chữ đến sau cả tin đó |
 | `loi3` | Server chết, tự nạp mã mới, hai profile, `Ctrl+C` giữa lượt |
-| `khoa` | Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang |
+| `khoa` | Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang; đường bơm hỏng thì báo ngay |
 | `mic` | `start`/`stop` với micro giả, rút micro giữa lượt |
 | `ben` | 24 lượt liên tiếp, rò rỉ bộ nhớ và tệp mở |
 | `claude` `grok` `chatgpt` `gemini` | Độ trễ, với độ trễ mô phỏng theo số đo thật. `tên@N` đặt `TAIL=N` |

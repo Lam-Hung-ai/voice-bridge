@@ -58,8 +58,24 @@ pub fn endpoint() -> PathBuf {
         return r"\\.\pipe\voice-bridge".into();
     }
     var("XDG_RUNTIME_DIR")
-        .map_or_else(env::temp_dir, PathBuf::from)
+        .map_or_else(private_dir, PathBuf::from)
         .join("webstt.sock")
+}
+
+/// Thư mục chỉ người dùng này ghi được, giống `webstt.py`. Không lùi về `/tmp`: ở đó người dùng khác dựng sẵn được socket giả.
+#[cfg(target_os = "linux")]
+fn private_dir() -> PathBuf {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata("/proc/self").map_or_else(
+        |_| env::temp_dir(),
+        |me| PathBuf::from(format!("/run/user/{}", me.uid())),
+    )
+}
+
+/// Trên macOS thư mục tạm vốn là của riêng từng người dùng.
+#[cfg(not(target_os = "linux"))]
+fn private_dir() -> PathBuf {
+    env::temp_dir()
 }
 
 pub fn stats_file() -> PathBuf {
