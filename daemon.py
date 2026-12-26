@@ -10,7 +10,7 @@ Ba việc chạy độc lập để không việc nào làm chậm việc nào:
   Player   phát âm thanh đó vào micro ảo khi trang thật sự đang nghe, tua lại được
   attempt  điều khiển một trang; hỏng thì phát lại lượt nói cho lần thử sau
 """
-import array, asyncio, collections, fcntl, json, os, re, signal, subprocess, sys, threading, time
+import array, asyncio, base64, collections, fcntl, json, os, re, signal, subprocess, sys, threading, time
 from pathlib import Path
 
 EXT_ID = "amhcioodpgpempepjkchdoaodfhaedjg"
@@ -36,6 +36,7 @@ TAIL = int(os.environ.get("WEBSTT_TAIL", 5))  # khung phát thêm để âm cu�
 TRAIL = {"gemini.google.com": 600}
 if "WEBSTT_TRAIL" in os.environ: TRAIL = {"*": int(os.environ["WEBSTT_TRAIL"])}
 CUSHION = 4                  # 80 ms đệm chống giật: thu và phát chạy theo hai đồng hồ khác nhau
+INPUT = os.environ.get("WEBSTT_INPUT", "pipewire")  # "page": THỬ NGHIỆM, đưa âm thanh thẳng vào trang thay cho micro ảo
 POST = 0.3                   # nhả phím sớm khi chưa dứt lời: thu thêm tối đa chừng này
 MAX_TURN = 600
 
@@ -174,7 +175,9 @@ class Player(threading.Thread):
         if not a.stopped: return False
         t = a.last_loud + 1 + HANG
         if a.closed: t = min(t, len(a.f))
-        return t > 0 and self.pos >= t and self.clock - self.at[t - 1] >= self.tail
+        return t > 0 and self.pos >= t and self.played() - self.at[t - 1] >= self.tail
+
+    def played(self): return self.clock  # số khung đã ra khỏi ống
 
     def rewind(self):
         """Trang vừa tự đóng micro. Tiếng phát ra quanh lúc đó có thể đã mất: lùi về chỗ nghỉ gần nhất."""
@@ -184,9 +187,45 @@ class Player(threading.Thread):
         self.pos = i; self.quiet = 0
 
 
+class PagePlayer(Player):
+    """Như Player, nhưng gửi khung cho trang tự phát (`play` trong page.js), không qua PipeWire. Nhịp ở đây chỉ cần đúng trung bình:
+    trang xếp lịch trước vài chục ms và báo lại đã phát tới khung nào."""
+    def __init__(self, audio, wake, trail, send):
+        super().__init__(audio, wake, trail); self.send, self.heard, self.lead = send, 0, []
+        self.sent, self.over, self.mark, self.page_gaps, self.quiet_gaps, self.want = [], 0, 0, 0, 0, 0
+        self.tail = max(int(os.environ.get("WEBSTT_TAIL", 2)), trail // MS - HANG)  # trang báo đúng khung đã phát, nên không cần bù cho phần ống không nhìn thấy như PipeWire
+
+    def start(self): self.task = asyncio.create_task(self.pump())
+    def close(self): self.dead = True
+    def join(self, timeout=None): pass
+    def played(self): return self.heard
+
+    async def pump(self):
+        t = None
+        while not self.dead:
+            if not self.open.is_set(): t = None; await asyncio.sleep(0.005); continue
+            first = t is None; t = t or now(); a = self.a
+            if self.over >= MS and self.quiet >= 3 and self.pos < len(a.f) and not a.loud(self.pos, self.pos + 4):  # trang vừa bận, tiếng dồn lại: bỏ bớt khoảng lặng
+                self.at[self.pos] = self.clock; self.pos += 1; self.skipped += 1; self.over -= MS; self.mark = self.clock
+            else:
+                f = self.next(); self.sent.append(self.pos - 1)
+                await self.send(type="pcm", n=self.clock, first=first, d=base64.b64encode(f).decode()); self.clock += 1
+            t += MS / 1000; await asyncio.sleep(max(0, t - now()))
+
+    def report(self, m):
+        if m["gaps"] > self.page_gaps + self.quiet_gaps:  # chỉ tính là hụt khi rơi vào lúc đang có tiếng
+            i = self.sent[m["i"]]
+            if self.a.loud(max(0, i - 1), i + 1): self.page_gaps += 1
+            else: self.quiet_gaps += 1
+        self.heard, self.want = m["n"], m["want"]; self.lead.append(m["lead"])
+        if m["i"] >= self.mark: self.over = m["lead"] - m["want"]
+        if not self.drained and self.check(): self.drained = True; self.wake()
+
+
 # ================= một lượt nói =================
 class Turn:
-    def __init__(self, plan, file=None, learn=False, trace=False):
+    def __init__(self, plan, file=None, learn=False, trace=False, input=None):
+        self.input = input or INPUT
         self.trace = trace
         self.plan, self.file, self.learn = plan, file, learn
         self.audio, self.stop, self.cancelled = Audio(), asyncio.Event(), False
@@ -263,6 +302,9 @@ class Daemon:
             log("· ô nhập có sẵn chữ, đã sao lưu vào", p)
         elif t == "state": log("·", m["state"])
         elif not a or a.id != m.get("id"):
+            return
+        elif t == "pos":  # 50 tin mỗi giây: không đánh thức vòng điều khiển
+            if isinstance(a.player, PagePlayer): a.player.report(m)
             return
         elif t == "trace":
             for ms, s in m["trace"]: log(f"  {ms:>6} {s}")
@@ -367,13 +409,15 @@ class Daemon:
 
     async def attempt(self, t, host, n):
         if not await self.wait_tab(host, 12 if n or now() - self.reloading.get(host, -99) < 15 or now() - self.lost < 10 else 0.5): raise Fail(f"tab {host} không còn kết nối", retry=True)
-        if await asyncio.to_thread(ensure_mic): await asyncio.sleep(0.3)  # chờ Chrome thấy thiết bị mới
+        page = t.input == "page"
+        if not page and await asyncio.to_thread(ensure_mic): await asyncio.sleep(0.3)  # chờ Chrome thấy thiết bị mới
         loop, wake, a = asyncio.get_running_loop(), asyncio.Event(), t.audio
-        p = Player(a, lambda: loop.call_soon_threadsafe(wake.set), TRAIL.get(host, TRAIL.get("*", 0))); p.start()
-        self.seq += 1; at = self.at = Attempt(self.seq, host, p, wake)
+        self.seq += 1; id, trail = self.seq, TRAIL.get(host, TRAIL.get("*", 0))
+        p = PagePlayer(a, wake.set, trail, lambda **m: self.send(id=id, host=host, **m)) if page else Player(a, lambda: loop.call_soon_threadsafe(wake.set), trail)
+        p.start(); at = self.at = Attempt(self.seq, host, p, wake)
         t_begin, limit, want, backlog = now(), None, "run", None
         try:
-            await self.send(type="begin", id=at.id, host=host, learn=t.learn, trace=t.trace)
+            await self.send(type="begin", id=at.id, host=host, learn=t.learn, trace=t.trace, input=t.input)
             while True:
                 if t.stop.is_set() and backlog is None: backlog = max(0, len(a.f) - p.pos) * MS
                 silent = a.closed and not a.speech
@@ -429,7 +473,9 @@ class Daemon:
         r["nen_giong"] = [round(t.audio.floor), round(t.audio.top)]
         r["bo_im_lang_ms"] = at.player.skipped * MS
         r["nhip_chu"] = round(len(r["text"]) / max(0.5, t.audio.n_loud * MS / 1000), 1)  # ký tự trên giây có tiếng
-        if at.player.gaps: r["hut_tieng"] = at.player.gaps
+        gaps = at.player.gaps + getattr(at.player, "page_gaps", 0)  # PagePlayer
+        if gaps: r["hut_tieng"] = gaps
+        if t.input == "page": r["dau_vao"] = "page"; r["dem_trang_ms"] = [round(f(at.player.lead or [0])) for f in (min, max)]; r["mo_khoa"] = m.get("mo_khoa"); r["dem_dat_ms"], r["hut_luc_im"] = at.player.want, at.player.quiet_gaps
         if at.host != t.plan[0]: r["chuyen_trang"] = f"{t.plan[0]} -> {at.host}"
         r["so_doan"] = at.segments; return r
 
@@ -451,8 +497,8 @@ class Daemon:
         ok = sorted(self.tabs or PREFER[:1], key=lambda h: (self.failed.get(h, -1e9) > now() - 600, self.tabs.get(h, {}).get("ready") is False, PREFER.index(h) if h in PREFER else 99))
         return ok if len(ok) > 1 else ok * 2
 
-    async def begin(self, op, site, file):
-        t = Turn(self.plan(site)[:1 if op in ("learn", "trace") else None], file, op == "learn", op == "trace")
+    async def begin(self, op, site, file, input=None):
+        t = Turn(self.plan(site)[:1 if op in ("learn", "trace") else None], file, op == "learn", op == "trace", input)
         if not file:
             t.mic = await asyncio.to_thread(real_mic)
             if self.rec: raise Fail("đang thu một lượt khác")
@@ -469,7 +515,7 @@ class Daemon:
         if op == "last": return self.last or {"type": "error", "error": "chưa có lượt nào"}
         if op in ("start", "file", "learn", "trace"):
             if self.rec: raise Fail("đang thu một lượt khác")
-            t = await self.begin(op, site, c.get("file"))
+            t = await self.begin(op, site, c.get("file"), c.get("input"))
             return {"type": "ok"} if op == "start" else await t.result
         if op in ("stop", "cancel"):
             t = self.rec
@@ -479,7 +525,7 @@ class Daemon:
         if op == "retry":  # phát lại lượt vừa rồi, ví dụ sang trang khác
             old = self.last_turn
             if not old or not old.audio.closed: raise Fail("chưa có lượt nào để phát lại")
-            t = Turn(self.plan(site)); t.audio = old.audio; t.end(); self.last_turn = t
+            t = Turn(self.plan(site), input=c.get("input")); t.audio = old.audio; t.end(); self.last_turn = t
             await self.drive(t); return await t.result
         if op in ("inspect", "forget"):
             if self.at: raise Fail("đang bận")

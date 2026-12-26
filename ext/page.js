@@ -193,9 +193,37 @@
   // Trang nhận micro ảo thay cho micro mặc định. Vẫn là track thật của Chrome.
   // Tắt khử vọng và lọc ồn: chúng cần vài trăm ms để thích nghi, làm méo đúng những từ đầu.
   async function open(c = { audio: true }) {
+    if (job?.input === 'page') return pageMic();
     const want = id => ({ ...c, audio: { ...(typeof c.audio === 'object' ? c.audio : {}), deviceId: { exact: id }, echoCancellation: false, noiseSuppression: false } });
     if (micId) try { return await gum(want(micId)); } catch (e) { micId = null; }
     return gum(want(await virtualMic()));
+  }
+  // THỬ NGHIỆM, thay cho micro ảo: daemon gửi từng khung, trang xếp lịch phát vào một track. Nhịp do đồng hồ âm thanh của Chrome giữ, nên trang bận vài chục ms không sao.
+  // sinkId none: không mở loa, không phụ thuộc thiết bị nào.
+  const RealAC = window.AudioContext, clampLead = v => Math.round(Math.min(240, Math.max(60, v))); let feed = null;
+  function warm(j) {
+    if (!feed || feed.ctx.state === 'closed') { const ctx = new RealAC({ sampleRate: 48000, sinkId: { type: 'none' } }); feed = { ctx, bus: ctx.createGain(), at: 0, gaps: 0 }; }
+    if (j) Object.assign(feed, { gaps: 0, late: 0, want: clampLead(j.recipe?.lead ?? 100) }); // want: phát trước bao nhiêu ms, tự học theo độ bận của trang
+    feed.ctx.resume().then(pulse, () => {}); return feed;
+  }
+  function pageMic() {
+    const d = new MediaStreamAudioDestinationNode(warm().ctx, { channelCount: 1 }); feed.bus.connect(d);
+    d.stream.getAudioTracks().forEach(likeMic); return d.stream;
+  }
+  // Track tự tạo từ chối applyConstraints, còn micro thật thì nhận. Gemini gọi nó ngay sau khi mở và bỏ cuộc nếu bị từ chối.
+  function likeMic(t) {
+    let set = {}; const settings = t.getSettings.bind(t), clone = t.clone.bind(t);
+    t.applyConstraints = async c => { set = c || {}; }; t.getConstraints = () => set; t.clone = () => likeMic(clone());
+    t.getSettings = () => ({ ...settings(), deviceId: 'default', sampleRate: 48000, channelCount: 1 }); return t;
+  }
+  function play(m) {
+    const { ctx, bus } = feed, cur = Math.ceil(ctx.currentTime * 48000), b = atob(m.d), n = b.length / 2, buf = ctx.createBuffer(1, n, 48000), x = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) x[i] = ((b.charCodeAt(2 * i) | b.charCodeAt(2 * i + 1) << 8) << 16 >> 16) / 32768;
+    if (!m.first) { const l = (feed.at - cur) / 48; feed.peak = Math.max(feed.peak, l); feed.late = Math.max(feed.late, feed.peak - l); } // tin tới muộn nhất bao nhiêu
+    if (m.first || feed.at < cur) { if (!m.first) { feed.gaps++; feed.want = Math.max(feed.want, clampLead(feed.late + 30)); } feed.at = cur + feed.want * 48; feed.peak = 0; }
+    const s = ctx.createBufferSource(); s.buffer = buf; s.connect(bus); s.start(feed.at / 48000);
+    const lead = (feed.at - cur) / 48; feed.at += n;
+    out({ type: 'pos', id: m.id, i: m.n, n: m.n + 1 - Math.ceil((feed.at - cur) / n), gaps: feed.gaps, lead, want: feed.want });
   }
   function opened(j, s, api) {
     j.tracks.push(...s.getAudioTracks()); j.api = api; j.press ||= lastPress; j.isOpen = true; pulse();
@@ -284,9 +312,11 @@
   }
   // Micro mở chưa có nghĩa là trang đã nghe: nhiều trang còn phải nối máy chủ và bỏ phần tiếng trước đó.
   async function untilHearing(j) {
-    if (j.ctx?.state === 'suspended') {
-      j.ctx.resume();
-      if (!(await during(j, () => j.ctx.state !== 'suspended', 80))) { out({ type: 'need', id: j.id, key: 'F24' }); await during(j, () => { j.ctx.resume(); return j.ctx.state !== 'suspended'; }, 1000); }
+    const locked = () => [j.ctx, j.input === 'page' && feed.ctx].filter(c => c && c.state === 'suspended');
+    if (locked().length) {
+      j.unlock = 'resume'; locked().forEach(c => c.resume());
+      if (!(await during(j, () => !locked().length, 80))) { j.unlock = 'F24'; out({ type: 'need', id: j.id, key: 'F24' }); await during(j, () => { locked().forEach(c => c.resume()); return !locked().length; }, 1000); }
+      if (j.input === 'page' && feed.ctx.state === 'suspended') throw fail('Chrome đang khóa âm thanh của trang, hãy click vào trang một lần', true);
     }
     const t = now(); const ok = () => j.ready && !j.rtc; await during(j, ok, j.recipe?.silentReady ? 120 : j.rtc ? 3000 : 700);
     j.silentReady = !ok(); j.T.san ||= now() - t; // trang không cho dấu hiệu nào thì lần sau khỏi đợi lâu
@@ -328,7 +358,7 @@
   }
 
   async function doJob(j) {
-    const T = j.T, parts = []; let r;
+    const T = j.T, parts = []; let r, empty = 0;
     for (;;) {
       await startMic(j); await untilHearing(j);
       out({ type: 'mic', id: j.id, open: true }); // daemon bắt đầu xả bộ đệm
@@ -342,11 +372,11 @@
       r = await harvest(j, true); j.wantAt = 0;
       await during(j, () => j.wantAt && (j.want === 'more' || j.want === 'end'), 1e7);
       if (j.want === 'end') break;
-      if (r.text) parts.push(r.text);
+      if (r.text) { parts.push(r.text); empty = 0; } else if (++empty === 3) throw fail('trang cứ tự đóng micro mà không ra chữ', true); // không có chặn này thì lặp mãi và giữ chỗ của lượt sau
       if (parts.length > 40) throw fail('trang liên tục tự đóng micro');
     }
     const all = [...parts, r.text].filter(Boolean).join(' ');
-    out({ type: 'result', id: j.id, text: all, warn: j.warn, api: j.api, uses: [...j.uses], audioContext: j.ctx?.state, chot: j.endAt && j.recipe?.end?.n >= 3 ? 'tin kết thúc' : 'đứng yên',
+    out({ type: 'result', id: j.id, text: all, warn: j.warn, api: j.api, uses: [...j.uses], audioContext: j.ctx?.state, mo_khoa: j.unlock, chot: j.endAt && j.recipe?.end?.n >= 3 ? 'tin kết thúc' : 'đứng yên',
       ms: { trang_mo: ms(0.01, T.moMic), cho_trang_nghe: Math.round(T.san), dong_mic: ms(T.end, T.closed),
         trang_xu_ly: r.changed ? ms(T.end || 0, r.changed) : 0, cho_on_dinh: ms(r.changed || T.closed, now()) } });
     if (!all) return;
@@ -360,7 +390,7 @@
     // Tin báo hết chữ: loại tin chỉ đến đúng một lần, sau cùng, và khác loại tin chở chữ. Ba lượt liền như nhau mới tin; sai một lần là học lại từ đầu.
     const once = !isLate && j.shapes.size > 1 && j.shapes.get(j.lastShape) === 1;
     const end = once ? { shape: j.lastShape, n: R.end?.shape === j.lastShape ? Math.min(9, R.end.n + 1) : 1 } : undefined;
-    out({ type: 'recipe', recipe: { ...R, end, api: j.api, uses: [...j.uses], start: j.startDesc, stop: j.stopDesc || R.stop, hold: !!R.hold, output: describe(composer()), silentReady: j.silentReady, trusted: j.trusted,
+    out({ type: 'recipe', recipe: { ...R, end, api: j.api, uses: [...j.uses], start: j.startDesc, stop: j.stopDesc || R.stop, hold: !!R.hold, output: describe(composer()), silentReady: j.silentReady, trusted: j.trusted, lead: j.input !== 'page' ? R.lead : feed.late + 30 > feed.want ? clampLead(feed.late + 30) : Math.round((feed.want * 3 + clampLead(feed.late + 30)) / 4),
       settle: Math.round(isLate ? Math.min(1500, s * 2) : goal > s ? goal : (s * 2 + goal) / 3),
       tail: Math.round(isLate ? Math.min(2000, tail * 1.5) : tGoal > tail ? tGoal : (tail * 2 + tGoal) / 3) } });
   }
@@ -400,6 +430,7 @@
       clean = await clear(); leftover = text();
     } catch {}
     const again = (bad || !clean) && !j.learn && now() + performance.timeOrigin - (+sessionStorage.websttReload || 0) > 20000;
+    if (feed) { feed.bus.disconnect(); feed.ctx.suspend(); }
     job = null; out({ type: 'clean', id: j.id, clean, reload: again }); // báo trước là sẽ tải lại, để daemon không giao lượt mới đúng lúc đó
     if (again) {
       sessionStorage.websttReload = performance.timeOrigin + now(); out({ type: 'state', state: 'trang kẹt, tải lại: ' + location.hostname }); location.reload();
@@ -444,10 +475,11 @@
         o_nhap: [...deep()].filter(editable).map(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); let o = 1, hid = ''; for (let p = e; p; p = up(p)) { o *= +getComputedStyle(p).opacity; if (p.inert || p.getAttribute('aria-hidden') === 'true') hid = 'an-tro-nang'; }
           return [e.tagName, e.id, e.getAttribute('data-testid'), (e.getAttribute('class') || '').slice(0, 60), [r.x, r.y, r.width, r.height].map(Math.round).join(), 'tren=' + onTop(e), 'mo=' + o, hid, c.pointerEvents, 'doc=' + (e.readOnly || e.disabled || ''), textOf(e).length].join(' | '); }), buttons: dump(b) }, null, 1) });
     })(); else if (m.type === 'begin') {
-      const j = { id: m.id, recipe: m.learn ? null : m.recipe, learn: m.learn, tracks: [], uses: new Set(), T: {}, want: 'run', beat: now(), trace: m.trace && [], t0: now() };
+      const j = { id: m.id, recipe: m.learn ? null : m.recipe, learn: m.learn, input: m.input, tracks: [], uses: new Set(), T: {}, want: 'run', beat: now(), trace: m.trace && [], t0: now() };
       const old = job; if (old) old.want = 'cancel'; // lượt cũ còn kẹt: hủy nó rồi mới chạy
-      until(() => !job, 9000).then(() => (job ? out({ type: 'error', id: j.id, error: 'trang đang bận lượt trước', retry: true }) : run(j)));
-    } else if (job?.id === m.id) {
+      until(() => !job, 9000).then(() => { if (job) return out({ type: 'error', id: j.id, error: 'trang đang bận lượt trước', retry: true }); if (j.input === 'page') warm(j); run(j); });
+    } else if (m.type === 'pcm') { if (job?.id === m.id && feed) play(m); }
+    else if (job?.id === m.id) {
       Object.assign(job, { want: m.want, next: m.next, beat: now(), wantAt: now() }); if (job.trace) snap(job); pulse();
     }
   });

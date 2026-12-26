@@ -2,6 +2,21 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 0.21.3 — 26/12/2026: thử đưa âm thanh thẳng vào trang (mặc định vẫn là micro ảo)
+
+- **Vì sao:** micro ảo chỉ có trên PipeWire. Muốn chạy trên Windows và macOS mà không cài driver thì phải bơm âm thanh trong trang.
+- **Đã đổi:** thêm `PagePlayer` (`daemon.py`) và `play`, `likeMic` (`page.js`), bật bằng `WEBSTT_INPUT=page`. Dùng chung cho cả hai cách: trang tự đóng micro ba lần liền mà không ra chữ thì báo lỗi, không lặp mãi.
+- **Đo được**, trang thật, hai cách xen kẽ, mỗi ô 5 lượt, câu mẫu giọng tổng hợp có khoảng im ở cuối; tổng trung vị (thấp–cao), ms:
+
+| Trang | Trong trang | Micro ảo | Đủ câu | Hụt tiếng |
+|---|---|---|---|---|
+| Claude | 413 (404–421) | 424 (407–435) | 5/5 và 5/5 | 0 và 0 |
+| ChatGPT | 1283 (1061–2359) | 1090 (1034–1315) | 5/5 và 5/5 | 0 và 0 |
+| Gemini | 853 (818–857) | 838 (805–857) | 5/5 và 5/5 | 0 và 0 |
+
+- ChatGPT chênh ở phần trang xử lý (`trang_xu_ly`), không ở phần webstt (`xa` 52 so với 57). Chưa rõ là ngẫu nhiên hay do cách mới.
+- **Chưa biết:** nhả phím ngay khi dứt lời trên trang thật (đệm 60–240 ms sẽ cộng vào), giọng thật, câu dài, Grok, và cách mở khóa âm thanh trên Windows/macOS.
+
 ## 26/12/2026: tắt rồi mở lại Chrome không còn mất tab (`webstt.py`, extension vẫn 0.20.2)
 
 - **Trước:** webstt đang chạy, người dùng đóng hết cửa sổ Chrome rồi mở lại thì chỉ thấy New Tab, không có tab cũ.

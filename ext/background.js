@@ -19,7 +19,7 @@ function connect() {
     const known = await recipes, port = tabs.get(m.host);
     if (m.type === 'forget') { delete known[m.host]; await chrome.storage.local.remove(m.host); return send({ type: 'result', id: m.id, text: 'đã quên' }); }
     if (m.type === 'begin') m.recipe = known[m.host];
-    try { port.postMessage(m); } catch { if (m.type !== 'tick') { send({ type: 'error', id: m.id, error: `mất kết nối tab ${m.host}`, retry: true }); send({ type: 'clean', id: m.id, clean: true }); } }
+    try { port.postMessage(m); } catch { if (m.type !== 'tick' && m.type !== 'pcm') { send({ type: 'error', id: m.id, error: `mất kết nối tab ${m.host}`, retry: true }); send({ type: 'clean', id: m.id, clean: true }); } }
   };
 }
 chrome.runtime.onConnect.addListener(port => {

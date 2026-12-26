@@ -30,6 +30,7 @@ SOCK = os.environ.get("WEBSTT_SOCK") or os.path.join(os.environ.get("XDG_RUNTIME
 URLS = {"chatgpt": "https://chatgpt.com/", "gemini": "https://gemini.google.com/app", "claude": "https://claude.ai/new", "grok": "https://grok.com/"}
 
 def call(**c):
+    if os.environ.get("WEBSTT_INPUT"): c["input"] = os.environ["WEBSTT_INPUT"]  # "page" hoặc "pipewire", xem docs/02, mục 2
     s = socket.socket(socket.AF_UNIX); s.connect(SOCK); s.sendall(json.dumps(c).encode() + b"\n")
     return json.loads(s.makefile().readline() or '{"type":"error","error":"daemon đã tắt giữa chừng"}')
 
