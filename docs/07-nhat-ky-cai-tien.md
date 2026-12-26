@@ -2,6 +2,13 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## Server, 26/12/2026: giữ tham chiếu cho việc chạy ngầm
+
+- **Trước:** `on_msg` tạo ba việc chạy ngầm (nạp lại tiện ích, nhấn F24 mở khóa âm thanh, nhấn phím trang cần) mà không ai giữ. asyncio chỉ giữ tham chiếu yếu, nên Python có thể dọn mất việc đang chờ. SonarCloud chỉ ra chỗ này.
+- **Mức độ:** chưa thấy lần nào xảy ra thật. Khi nhấn phím, luồng phụ của `to_thread` tình cờ giữ hộ. Sửa để phòng, không phải để chữa một lỗi đã gặp.
+- **Đã đổi:** `Daemon.spawn` giữ tác vụ tới khi xong. Việc chạy ngầm mới phải dùng nó, không gọi thẳng `asyncio.create_task` rồi bỏ đó.
+- **Kiểm chứng:** bài mới trong `loi3` ép dọn bộ nhớ khi ba việc đang chờ: mã cũ mất cả ba, mã mới giữ đủ.
+
 ## 0.21.3 — 26/12/2026: thử đưa âm thanh thẳng vào trang (mặc định vẫn là micro ảo)
 
 - **Vì sao:** micro ảo chỉ có trên PipeWire. Muốn chạy trên Windows và macOS mà không cài driver thì phải bơm âm thanh trong trang.
