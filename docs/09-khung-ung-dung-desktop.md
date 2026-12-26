@@ -2,7 +2,7 @@
 
 Cách chạy, cấu trúc và kiểm tra của ứng dụng Tauri. Làm **cái gì** và vì sao: [08](08-muc-tieu-ung-dung-desktop.md). Chuẩn kỹ thuật đầy đủ: [TAURI2_PRODUCTION_ENGINEERING_GUIDE.md](TAURI2_PRODUCTION_ENGINEERING_GUIDE.md); khung này làm theo mục 16.1 "Giai đoạn khởi tạo" của tài liệu đó.
 
-**Hiện có:** một cửa sổ hỏi `daemon.py` xem server, tiện ích và từng trang chat có sẵn sàng không. Đây là tính năng thật đầu tiên đi hết đường: giao diện → Rust → server. Chưa có khung nổi, phím tắt, lịch sử.
+**Hiện có:** một cửa sổ hỏi engine (`vbctl serve`) xem server, tiện ích và từng trang chat có sẵn sàng không. Đây là tính năng thật đầu tiên đi hết đường: giao diện → Rust → server. Chưa có khung nổi, phím tắt, lịch sử.
 
 ## 1. Lệnh
 
@@ -15,17 +15,17 @@ pnpm verify:front            # hoặc từng nhóm: verify:front, verify:rust, v
 pnpm format                  # tự định dạng
 ```
 
-Chạy engine Rust thay cho `./webstt.py serve` (dừng server Python trước, hai bản dùng chung cổng):
+Ứng dụng cần engine đang chạy. `./start.sh` lo việc này; muốn chạy tay thì:
 
 ```bash
 cargo build --release -p voice-bridge-engine
-WEBSTT_EXT=$PWD/ext target/release/vbctl serve      # F9 và mọi lệnh webstt.py vẫn dùng được với nó
+WEBSTT_EXT=$PWD/ext target/release/vbctl serve
 test/run.py --exe target/release/vbctl loi1 loi2 loi3 ket mic khoa kieu_a kieu_b kieu_c
 ```
 
 `WEBSTT_EXT` chỉ dùng khi phát triển: mã extension trên đĩa đổi thì engine bảo Chrome nạp lại.
 
-Ứng dụng tìm server ở `WEBSTT_SOCK`, không có thì `$XDG_RUNTIME_DIR/webstt.sock`, thiếu cả biến đó thì `/run/user/<uid>/webstt.sock` (Linux), giống `webstt.py`.
+Ứng dụng tìm server ở `WEBSTT_SOCK`, không có thì `$XDG_RUNTIME_DIR/webstt.sock`, thiếu cả biến đó thì `/run/user/<uid>/webstt.sock` (Linux). Bản Python dự phòng dùng chung socket và cổng, nên mỗi lúc chỉ chạy được một trong hai.
 
 ## 2. Cấu trúc
 
@@ -37,7 +37,7 @@ crates/core/        logic thuần: nghe ra tiếng nói, nhịp phát, chọn tr
 crates/engine/      chạy một lượt nói; lệnh vbctl. Riêng từng hệ điều hành: src/desktop/ và src/mic/
 src-tauri/src/      commands.rs lệnh cho giao diện · server.rs hỏi engine · error.rs lỗi gửi ra ngoài
 src-tauri/capabilities/  cửa sổ nào được gọi lệnh nào
-tests/contract/     mẫu dữ liệu chung của daemon.py, Rust và giao diện
+tests/contract/     mẫu dữ liệu chung của engine, giao diện và bản Python dự phòng
 tests/guardrails/   bài thử cho chính các luật lint và kiến trúc
 ```
 
@@ -98,6 +98,6 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 ## 6. Giới hạn
 
 - **Chỉ chạy thử trên Linux với Hyprland.** Mã biên dịch được cho Windows và macOS, nhưng ở đó mở cửa sổ, dán chữ và phím báo "chưa hỗ trợ".
-- CI không chạy `test/run.py` (cần Chrome và PipeWire). Đổi trả lời `status` của `daemon.py` thì phải tự chạy `test/run.py loi1`: nhóm này so server thật với `tests/contract/daemon-status.json`.
+- CI không chạy `test/run.py` (cần Chrome và PipeWire). Đổi trả lời `status` của engine thì phải tự chạy `test/run.py --exe target/release/vbctl loi1`: nhóm này so server thật với `tests/contract/daemon-status.json`.
 - Chưa có thử tự động trên cửa sổ thật (WebdriverIO). Hướng dẫn xếp việc này trước lần phát hành đầu.
 - Chưa cài vì chưa cần: TanStack Router và Query, Tailwind, SQLx, tracing, Knip, plugin Tauri.

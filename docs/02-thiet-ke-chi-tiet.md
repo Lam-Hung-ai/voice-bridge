@@ -1,56 +1,103 @@
 # Thiết kế chi tiết (low level)
 
-Mô tả mã của bản extension **0.21.3**. Tham chiếu theo **tên hàm** thay vì số dòng để không lỗi thời. Đọc [01-thiet-ke-tong-the.md](01-thiet-ke-tong-the.md) trước.
+Mô tả **lõi Rust** (bản chính) và extension **0.23.4**. Bản Python là dự phòng, để đối chiếu; phần nào chỉ của nó đều ghi rõ. Tham chiếu theo **tên hàm** thay vì số dòng để không lỗi thời. Đọc [01-thiet-ke-tong-the.md](01-thiet-ke-tong-the.md) trước.
 
-Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh-daemonpy) · [3 Vòng đời lượt nói](#3-vòng-đời-lượt-nói-daemonpy) · [4 Giao thức](#4-giao-thức) · [5 Trong trang](#5-trong-trang-extpagejs) · [6 Extension](#6-extension-backgroundjs-bridgejs) · [7 Máy khách và Hyprland](#7-máy-khách-và-hyprland-websttpy) · [8 Thời hạn](#8-bảng-thời-hạn) · [9 Dữ liệu](#9-dữ-liệu-trên-đĩa-và-biến-môi-trường) · [10 Kiểm thử](#10-kiểm-thử)
+Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đời lượt nói](#3-vòng-đời-lượt-nói) · [4 Giao thức](#4-giao-thức) · [5 Trong trang](#5-trong-trang-extpagejs) · [6 Extension](#6-extension-backgroundjs-bridgejs) · [7 Máy khách và Hyprland](#7-máy-khách-và-hyprland) · [8 Thời hạn](#8-bảng-thời-hạn) · [9 Dữ liệu](#9-dữ-liệu-trên-đĩa-và-biến-môi-trường) · [10 Kiểm thử](#10-kiểm-thử)
 
 ## 1. Tệp
 
 | Tệp | Vai trò | Chạy ở đâu |
 |---|---|---|
-| `webstt.py` | Máy khách dòng lệnh, chỉ dùng thư viện chuẩn, khởi động ~20 ms | `/usr/bin/python3 -IS`, mỗi lần nhấn phím |
-| `daemon.py` | Server | `uv run --script` (cần `websockets`) |
-| `start.sh` | Dựng tmux hai tab `server`, `test` | |
+| `crates/core/src/` | Logic thuần: `audio.rs` nghe ra tiếng nói, `pacer.rs` nhịp phát, `sources.rs` chọn trang, `text.rs` xử lý chữ | Trong engine |
+| `crates/engine/src/engine.rs`, `turn.rs` | Vòng đời lượt nói | `vbctl serve` |
+| `crates/engine/src/server.rs` | Socket lệnh và WebSocket | `vbctl serve` |
+| `crates/engine/src/main.rs` | Lệnh `vbctl`: cửa sổ, phím tắt, chèn chữ, số đo | Mỗi lần nhấn phím |
+| `crates/engine/src/desktop/`, `mic/` | Phần riêng từng hệ điều hành | |
+| `start.sh` | Dựng `vbctl`, mở tmux hai tab `server`, `test` | |
 | `ext/manifest.json` | MV3. `key` cố định nên ID luôn là `amhcioodpgpempepjkchdoaodfhaedjg` | Chrome |
 | `ext/background.js` | Service worker: định tuyến, kho công thức | Chrome |
 | `ext/bridge.js` | Content script, isolated world | Tab `#webstt` |
 | `ext/page.js` | Content script, **MAIN world**, `document_start` | Tab `#webstt` |
 | `test/run.py`, `server.py`, `www/` | Kiểm thử trên trang mô phỏng | |
+| `daemon.py`, `webstt.py` | **Dự phòng, để đối chiếu.** Server và máy khách bản đầu tiên | `uv run --script`; `/usr/bin/python3 -IS` |
 
-## 2. Âm thanh (`daemon.py`)
+### Tên tương ứng giữa hai bản
 
-Định dạng xuyên suốt: PCM s16 mono 48 kHz, khung **20 ms** (`FRAME` = 1920 byte).
+| Việc | Rust (bản chính) | Python (dự phòng) |
+|---|---|---|
+| Bản thu, độ to, ngưỡng | `Recording` | `Audio` |
+| Nhịp phát | `Pacer`, `Engine::pump` | `Player` (micro ảo), `PagePlayer` (trong trang) |
+| Thu micro | `Mic`, `Engine::record`, `take_frames` | `capture()`, `real_mic()` |
+| Micro ảo | Không có | `create_mic()`, `ensure_mic()` |
+| Lượt nói, lần thử | `Turn`, `Attempt` | `Turn`, `Attempt` |
+| Chọn trang | `sources::plan`, `SITES`, `trail_ms` | `plan()`, `PREFER`, `ALIAS`, `TRAIL` |
+| Điều khiển một lần thử | `attempt()`, `converse()`, `accept()` | `attempt()` |
+| Nghi thiếu chữ | `looks_cut()` | `sparse()` |
+| Bỏ dấu chấm cuối | `drop_final_stop()` | `no_dot()` |
+| Đưa chữ về một dòng | `single_line()` | Không có |
+| Phím thật | `press_key()` | `key()` |
+| Dán chữ | `insert()`, `Desktop::paste` | `insert()` |
+
+## 2. Âm thanh
+
+Định dạng xuyên suốt: PCM s16 mono 48 kHz, khung **20 ms** (`FRAME_SAMPLES` = 960 mẫu).
 
 ```
-micro thật ─pw-record─▶ capture() ─▶ Audio.f[] ─▶ Player.next() ─ống 4 KB─▶ pw-cat ─pw-link─▶ webstt:input_MONO ─▶ Chrome
+micro thật ─pw-record─▶ Mic ─▶ Recording ─▶ Pacer.next() ─ tin pcm ─▶ background ─▶ bridge ─▶ page.js play() ─▶ AudioContext (sinkId none) ─▶ track ─▶ trang
+                                            ◀─ tin pos: đã xếp lịch tới khung nào, còn đệm bao nhiêu ─
 ```
 
-### Micro ảo
-`create_mic()` tạo node `support.null-audio-sink`, `media.class=Audio/Source/Virtual`, `object.linger=true`, `priority.session=1` (thấp, để không giành làm mặc định khi có micro thật). `ensure_mic()` chạy trước mỗi lần thử vì PipeWire có thể khởi động lại.
-
-### `Audio`: bản thu của một lượt
-Giữ **mọi khung** của lượt để phát lại được, kèm độ to từng khung (`lv`). `loud(i)` so độ to với ngưỡng **hiện tại**, nên khi biết rõ nền hơn thì các khung cũ cũng được xét lại.
+### `Recording`: bản thu của một lượt
+Giữ **mọi khung** của lượt để phát lại được, kèm độ to từng khung. `loud(i, j)` so độ to với ngưỡng **hiện tại**, nên khi biết rõ nền hơn thì các khung cũ cũng được xét lại.
 
 ```
 level()  gộp 4 mẫu một (12 kHz) → lọc bỏ dưới 200 Hz (Butterworth bậc 2) → RMS
 nền  = p5,  giọng = p95       trên 250 khung gần nhất, tính lại mỗi 5 khung, sau 25 khung đầu
-ngưỡng = max(QMIN=40,  min( max(RISE=1,7 × nền, giọng / DEEP=20),  max(giọng / 4, 1,4 × nền) ))
+ngưỡng = max(QUIET_FLOOR=40,  min( max(RISE=1,7 × nền, giọng / DEEP=20),  max(giọng / 4, 1,4 × nền) ))
 ```
 - **Lọc dưới 200 Hz** là phần quan trọng nhất: tiếng ù của quạt, bàn, micro nằm hết ở đó và to hơn cả giọng ([04](04-kinh-nghiem.md), mục 4).
 - `giọng / 20`: tiếng động trong phòng nhỏ hơn giọng chính 20 lần thì bỏ qua.
 - Trần `giọng / 4`: một câu nói liền không bị coi là tiếng ồn. `1,4 × nền`: cả lượt chỉ có tiếng nền thì không bị coi là có lời.
 
-`speech` là đúng khi có từ 4 khung có tiếng. Mỗi khung mất khoảng 0,07 ms tính toán.
+`has_speech()` là đúng khi có từ 4 khung có tiếng. `surely_quiet()` chặt hơn `!loud()`: nói liền một mạch từ đầu thì nền bị đo theo chính giọng nói, nên muốn bỏ khung phải dùng hàm này.
 
-Hai cờ: `stopped` (đã nhả phím và lấy hết phần kẹt trong bộ đệm micro), `closed` (không còn khung mới).
+Hai cờ: `stopping` (đã nhả phím và lấy hết phần kẹt trong bộ đệm micro), `closed` (không còn khung mới). `crates/core/tests/golden.rs` so kết quả từng khung với bản Python.
 
-### `capture()`: thu
-- Micro: `pw-record` với `node.dont-fallback` và `node.dont-reconnect`, để rút micro thì báo lỗi thay vì âm thầm đổi thiết bị.
+### `Mic`, `take_frames()`: thu
+- Linux: `pw-record` với `node.dont-fallback` và `node.dont-reconnect`, để rút micro thì báo lỗi thay vì âm thầm đổi thiết bị. Windows và macOS: `handy-recorder`, chưa chạy thử.
 - `file`: giải mã hết rồi phát ra **đúng nhịp thời gian thực**; hết file coi như nhả phím.
-- Sau khi nhả phím: bỏ qua 2 khung (còn nằm trong bộ đệm), rồi dừng khi đã im 120 ms (`HANG`) hoặc quá 300 ms (`POST`). Dứt lời từ trước khi nhả thì chỉ mất khoảng 60 ms; số thật nằm ở `thu_them`.
+- Sau khi nhả phím: bỏ qua 2 khung (còn nằm trong bộ đệm), rồi dừng khi đã im 120 ms (`HANG`) hoặc quá 300 ms (`AFTER_RELEASE`). Dứt lời từ trước khi nhả thì chỉ mất khoảng 60 ms; số thật nằm ở `thu_them`.
+- Lệnh dừng tới trước lệnh bắt đầu trong vòng 150 ms (`STRAY_STOP`) là một cú chạm quá nhanh: micro không bị bỏ mở.
 
-### `Player`: phát vào micro ảo
-Mỗi lần thử một luồng và một tiến trình `pw-cat`. Ống 4 KB nên lệnh ghi bị chặn đúng theo nhịp phát, không cần đồng hồ riêng. Ghi **im lặng** cho tới khi có cả `open` (trang đang nghe) và `linked` (đã nối dây).
+### `Pacer`: đưa vào trang đúng nhịp
+Có khung là gửi ngay, chỉ giữ lại khi trang đã đủ đệm. `pump()` gọi `next()` mỗi 5 ms trong lúc trang đang nghe.
+
+| Cơ chế | Cách làm |
+|---|---|
+| Đệm trong trang (`want`) | 60–240 ms, trang tự học và lưu ở `recipe.lead`: bằng mức tới muộn nhất đã thấy cộng 30 ms, tăng ngay, giảm từ từ. Tin đi qua luồng chính của trang, trang bận lâu hơn mức đệm là hụt tiếng |
+| Khung đầu | Tiếng đang chờ gửi (`waiting`) cũng là đệm, nên trang chỉ đợi thêm phần còn thiếu, thấp nhất 60 ms |
+| Đuổi kịp khi trễ | Đệm trong trang cộng phần chưa gửi quá `want` + 40 ms và đang im thì bỏ khung im lặng; vẫn chừa 6 khung ranh giới câu (3 khung khi trễ quá 12 khung) và 3 khung trước âm kế tiếp |
+| Biết đã phát hết | `check()`: trang đã xác nhận xếp lịch khung cuối của `loud_end + HANG`, và khung đó đã phát được ít nhất `tail` khung |
+| Tua lại | `rewind()`: trang tự đóng micro thì lùi về chỗ nghỉ gần nhất, tối đa 1 giây |
+| Hụt tiếng | Trang hết khung để phát đúng lúc có tiếng thì tăng `gaps` → `hut_tieng`; lúc im thì tính riêng, vô hại |
+
+`tail` = `max(WEBSTT_TAIL=2, trail_ms/20 − HANG)`. `trail_ms` hiện chỉ có Gemini, 600 ms.
+
+Trong trang:
+- `likeMic()`: track tự tạo phải cư xử như micro thật; trang gọi `applyConstraints` mà bị từ chối là bỏ cuộc.
+- Chrome **khóa** `AudioContext` tới khi có thao tác thật, trừ khi trang đang thu micro thật. Nên `warm()` gọi `openReal()`: mở kèm micro mặc định trong suốt lượt, không đưa track đó cho trang, và `run()` đóng nó bằng `closeReal()` ở mọi lối thoát. Máy không có micro thì bỏ qua bước này. Phím F24 trên Hyprland vẫn là đường dự phòng.
+- Số đo thêm: `dem_trang_ms` (đệm thấp nhất, cao nhất), `dem_dat_ms`, `hut_luc_im` (hụt lúc im lặng, vô hại).
+
+### Bản Python dự phòng: micro ảo
+Mặc định phát vào một micro ảo PipeWire thay vì bơm vào trang:
+
+```
+micro thật ─pw-record─▶ capture() ─▶ Audio.f[] ─▶ Player.next() ─ống 4 KB─▶ pw-cat ─pw-link─▶ webstt:input_MONO ─▶ Chrome
+```
+
+`create_mic()` tạo node `support.null-audio-sink`, `media.class=Audio/Source/Virtual`, `object.linger=true`, `priority.session=1` (thấp, để không giành làm mặc định khi có micro thật). `ensure_mic()` chạy trước mỗi lần thử vì PipeWire có thể khởi động lại.
+
+`Player` phát vào đó. Mỗi lần thử một luồng và một tiến trình `pw-cat`. Ống 4 KB nên lệnh ghi bị chặn đúng theo nhịp phát, không cần đồng hồ riêng. Ghi **im lặng** cho tới khi có cả `open` (trang đang nghe) và `linked` (đã nối dây).
 
 | Cơ chế | Cách làm |
 |---|---|
@@ -64,34 +111,23 @@ Mỗi lần thử một luồng và một tiến trình `pw-cat`. Ống 4 KB nê
 
 Vì vậy phần "xả" sau **âm cuối** khoảng **220 ms** (HANG 120 + TAIL 100) cộng phần tồn đọng. Dứt lời rồi mới nhả phím thì phần lớn khoảng này đã trôi qua, `xa` chỉ còn 50–90 ms.
 
-### `PagePlayer`: phát thẳng vào trang (bản Python mặc định tắt, lõi Rust sẽ chỉ dùng cách này)
-Bật bằng `WEBSTT_INPUT=page`, đặt cho server hoặc cho từng lệnh của máy khách. Không dùng PipeWire ở đầu phát, nên dùng được cho mọi hệ điều hành.
+`WEBSTT_INPUT=page` cho bản Python bơm trong trang bằng `PagePlayer`, dùng chung logic với `Player`. Lõi Rust thay nó bằng `Pacer`, vì `PagePlayer` đệm hai lần nên chậm hơn.
 
-```
-Player.next() ─ tin pcm, 50 khung/giây ─▶ background ─▶ bridge ─▶ page.js play() ─ xếp lịch ─▶ AudioContext (sinkId none) ─▶ track ─▶ trang
-              ◀─ tin pos: đã phát tới khung nào, còn đệm bao nhiêu ─
-```
-- Dùng chung logic với `Player` (bỏ im lặng, tua lại, biết đã phát hết), chỉ khác đầu ra. `check()` dùng số khung trang **đã phát thật**, nên đệm cuối chỉ 2 khung thay vì 5.
-- **Đệm tự chỉnh** (`recipe.lead`, 60–240 ms): bằng mức tới muộn nhất đã thấy cộng 30 ms, tăng ngay, giảm từ từ. Tin đi qua luồng chính của trang, trang bận lâu hơn mức đệm là hụt tiếng.
-- **Đuổi kịp:** đệm dày hơn mức cần thì bỏ bớt khung im lặng.
-- `likeMic()`: track tự tạo phải cư xử như micro thật; trang gọi `applyConstraints` mà bị từ chối là bỏ cuộc.
-- Chrome **khóa** `AudioContext` tới khi có thao tác thật, trừ khi trang đang thu micro thật. Nên `warm()` gọi `openReal()`: mở kèm micro mặc định trong suốt lượt, không đưa track đó cho trang, và `run()` đóng nó bằng `closeReal()` ở mọi lối thoát. Máy không có micro thì bỏ qua bước này. Phím F24 trên Hyprland vẫn là đường dự phòng.
-- Số đo thêm: `dem_trang_ms` (đệm thấp nhất, cao nhất), `dem_dat_ms`, `hut_luc_im` (hụt lúc im lặng, vô hại).
+## 3. Vòng đời lượt nói
 
-## 3. Vòng đời lượt nói (`daemon.py`)
-
-- `Turn`: một lần nhấn phím. Có `audio`, `plan` (danh sách trang sẽ thử), `result` (Future).
+- `Turn`: một lần nhấn phím. Có `recording`, `plan` (danh sách trang sẽ thử), `result`.
 - `Attempt`: một lần thử trên một trang. Có `id` duy nhất (khởi từ thời gian, nên không trùng khi server khởi động lại).
-- `self.rec` lượt đang thu · `self.at` lần thử đang chạy · `self.lock` chỉ một lần thử tại một thời điểm, vì chỉ có một micro ảo.
+- `State.recording` lượt đang thu · `State.attempt` lần thử đang chạy · khóa `page`: chỉ một lần thử tại một thời điểm, lượt sau vẫn được thu trong lúc chờ.
+- Engine chạy trên một luồng. Không giữ `borrow` của `state` qua `.await` (clippy chặn).
 
 ### Chọn trang: `plan()`
 - Có chỉ định trang: `[h, h]`, tức thử lại một lần trên chính nó.
-- Không chỉ định: xếp theo (vừa hỏng trong 10 phút, chưa sẵn sàng, thứ tự `PREFER` = Claude, Grok, ChatGPT, Gemini).
+- Không chỉ định: xếp theo (vừa hỏng trong 10 phút, chưa sẵn sàng, thứ tự `SITES` = Claude, Grok, ChatGPT, Gemini).
 
 ### `drive()`: thử lần lượt
 Chuyển sang trang kế tiếp khi lỗi. Dừng sớm khi: đã hủy; **hai** trang trả trống (coi như không có lời nào). Còn giữ `t.best` (bản bị nghi thiếu) thì trả bản đó kèm `nghi_thieu`.
 
-### `attempt()`: vòng lặp điều khiển, mỗi 25 ms hoặc khi có tin
+### `converse()`: vòng lặp điều khiển, mỗi 25 ms hoặc khi có tin
 Tính lại **trạng thái mong muốn** từ đầu ở mỗi vòng rồi gửi `tick`:
 
 | `want` | Khi nào |
@@ -103,10 +139,10 @@ Tính lại **trạng thái mong muốn** từ đầu ở mỗi vòng rồi gử
 
 Thứ tự xét tin quan trọng: xét `reply` **trước** `clean`, vì hai tin có thể về cùng lúc.
 
-### Nghi thiếu chữ: `sparse()`
+### Nghi thiếu chữ: `looks_cut()`
 Có từ 2,5 giây tiếng trở lên mà dưới **8 ký tự/giây** (chữ Hán, Nhật, Hàn nhân 2,5). Nếu trang kế tiếp khác trang này và lượt dưới 20 giây thì phát lại sang đó, sau cùng lấy bản dài hơn. Số đo thật: lượt cụt 2,5–6, lượt đủ từ 12.
 
-### Phím thật: `key()`
+### Phím thật: `press_key()`
 Gửi phím tới **đúng cửa sổ** qua `hyprctl dispatch hl.dsp.send_shortcut`, không đổi focus của người dùng. `F24` để mở khóa âm thanh, `space` để nhấn nút đang focus.
 
 ## 4. Giao thức
@@ -115,16 +151,16 @@ Gửi phím tới **đúng cửa sổ** qua `hyprctl dispatch hl.dsp.send_shortc
 Gửi `{"op", "site"?, "file"?}`. `op`: `status start stop cancel retry last file trace learn inspect forget key`. Trả `{"type": "ok|result|learned|status|error", ...}`. `stop` chỉ trả lời khi đã có chữ.
 
 ### Server ↔ extension: WebSocket
-Mỗi profile Chrome có extension là **một kết nối riêng**. `self.owner[host]` cho biết kết nối nào giữ tab đó; lệnh chỉ gửi tới kết nối ấy.
+Mỗi profile Chrome có extension là **một kết nối riêng**. `State.owner[host]` cho biết kết nối nào giữ tab đó; lệnh chỉ gửi tới kết nối ấy.
 
 | Chiều | Tin | Ý nghĩa |
 |---|---|---|
-| → | `begin {id, host, learn, trace}` | Bắt đầu. `background.js` gắn thêm `recipe` |
+| → | `begin {id, host, input, learn, trace}` | Bắt đầu. `input`: `page` là bơm trong trang. `background.js` gắn thêm `recipe` |
 | → | `tick {id, host, want, next}` | Trạng thái mong muốn. `next`: có lượt khác đang chờ, dọn nhanh |
-| → | `pcm {id, host, n, first, d}` | Một khung âm thanh, chỉ khi `input=page` |
+| → | `pcm {id, host, n, first, waiting, d}` | Một khung âm thanh, chỉ khi `input=page`. `waiting`: còn bao nhiêu ms chờ gửi ngay sau (bản Python không gửi) |
 | → | `inspect`, `forget`, `focus` | Chẩn đoán |
 | → | `ping` mỗi 15 giây, `reload` | Giữ service worker thức; nạp mã mới |
-| ← | `tabs {hosts, version}` | Danh sách tab |
+| ← | `tabs {hosts, version, protocol}` | Danh sách tab. Engine chỉ đòi khớp `protocol`, không đòi trùng `version` |
 | ← | `info {host, ready, start, mic, active, visible}` | Tình trạng trang |
 | ← | `mic {id, open}` | Trang bắt đầu nghe, hoặc tự đóng giữa lượt |
 | ← | `result {id, text, ms, api, uses}` / `error {id, error, retry}` | Kết quả |
@@ -157,7 +193,7 @@ Không có dòng nào riêng cho từng trang. Thoát ngay nếu tab không có 
 Bộ từ nhận nhãn: `DICT`, `VOICE`, `CANCELS`, `SENDS`, `DONE`, `STOPS` (Việt, Anh, một phần Trung). Giao diện ngôn ngữ khác thì bổ sung ở đây hoặc dùng `learn`.
 
 ### Micro
-`getUserMedia` của tab luôn được đổi sang thiết bị tên `webstt` (`deviceId: exact`), tắt khử vọng và lọc ồn. Gọi ngoài lượt thì track bị dừng ngay. Các hook khác chỉ để **quan sát**:
+`getUserMedia` của tab trả về track do `pageMic()` tạo, `play()` xếp lịch từng khung vào đó. Với bản Python dự phòng (`input` khác `page`), nó được đổi sang thiết bị tên `webstt` (`deviceId: exact`), tắt khử vọng và lọc ồn. Gọi ngoài lượt thì track bị dừng ngay. Các hook khác chỉ để **quan sát**:
 
 | Hook | Để biết |
 |---|---|
@@ -165,7 +201,7 @@ Bộ từ nhận nhãn: `DICT`, `VOICE`, `CANCELS`, `SENDS`, `DONE`, `STOPS` (Vi
 | `MediaRecorder.start`, `WebSocket.send` (gói lớn), `RTCPeerConnection` nối xong | Trang **thật sự nghe** (`ready`) |
 | Tin về trên WebSocket đang chở âm thanh | Máy chủ báo hết chữ chưa (`shapes`, `endAt`). Chỉ xem **hình dạng** tin: tên trường, loại tin, đúng/sai |
 | `AudioContext.createMediaStreamSource` | `AudioContext` có bị khóa không |
-| `SpeechRecognition.start` | Truyền track micro ảo vào Web Speech |
+| `SpeechRecognition.start` | Truyền track của ta vào Web Speech |
 
 ### Các bước của một lượt: `doJob()`
 1. `startMic()`: tìm ô nhập → dọn → tìm nút → `press()` (chuỗi `pointerdown` … `click`). Trang không xin micro trong 1,5 giây thì thử `pressReal()` (phím cách thật); không được thì bấm lại một lần.
@@ -218,13 +254,15 @@ Thang có kiểm tra: chọn hết + `execCommand('delete')` → `beforeinput de
 - Một tên miền chỉ giữ tab mới nhất.
 - **Tự nạp mã mới**: server so `version` với `ext/manifest.json`; khác thì gửi `reload` → `chrome.runtime.reload()` → `bridge.js` thấy ngữ cảnh mất, đợi 2,5 giây rồi tải lại tab. Cần Developer mode bật.
 
-## 7. Máy khách và Hyprland (`webstt.py`)
+## 7. Máy khách và Hyprland
 
-- `open`: mở cửa sổ kiểu ứng dụng `--app=URL#webstt` (không dùng cửa sổ thường, xem [04](04-kinh-nghiem.md), mục Chrome), dò cửa sổ vừa xuất hiện, chuyển vào `special:webstt`, trả focus. Lưu địa chỉ cửa sổ để `key()` dùng.
-- Gemini (`NEED_FRAMES`): tạo output headless `WEBSTT` 1280x800@15 ở tọa độ −20000, chuyển cửa sổ sang đó.
+Lệnh ở `crates/engine/src/main.rs`, phần Hyprland ở `desktop/hyprland.rs`.
+
+- `open`: chỉ nhận bốn trang đã biết, và trang thử `http://<tên>.localhost:<cổng>/`. Mở cửa sổ kiểu ứng dụng `--app=URL#webstt` (không dùng cửa sổ thường, xem [04](04-kinh-nghiem.md), mục Chrome), dò cửa sổ vừa xuất hiện, chuyển vào `special:webstt`, trả focus. Lưu địa chỉ cửa sổ để `press_key()` dùng.
+- Gemini (`NEEDS_FRAMES`): tạo output headless `WEBSTT` 1280x800@15 ở tọa độ −20000, chuyển cửa sổ sang đó.
 - `press` / `release` / `toggle`: gọi `start` / `stop`, một thông báo cập nhật tại chỗ.
 - `insert()`: nhớ cửa sổ lúc **nhả phím**. Cửa sổ đã đổi thì chỉ để chữ ở clipboard. Còn đúng cửa sổ: lưu clipboard cũ (tệp, ảnh, chữ) → `wl-copy --sensitive` → `o.universal_paste` của Omarchy (tự chọn phím dán cho terminal), không có thì `Ctrl+V` → đợi 400 ms → trả clipboard cũ.
-- Thêm một dấu cách sau mỗi lượt (`WEBSTT_SUFFIX`). Dấu chấm cuối lượt đã được server bỏ từ trước (`no_dot()`, giữ `?`, `!`, `...`, `v.v.`).
+- Thêm một dấu cách sau mỗi lượt (`WEBSTT_SUFFIX`). Dấu chấm cuối lượt đã được server bỏ từ trước (`drop_final_stop()`, giữ `?`, `!`, `...`, `v.v.`).
 
 ## 8. Bảng thời hạn
 
@@ -257,13 +295,14 @@ Thang có kiểm tra: chọn hết + `execCommand('delete')` → `beforeinput de
 |---|---|
 | `WEBSTT_PROFILE`, `WEBSTT_BROWSER`, `WEBSTT_VISIBLE` | Profile Chrome, lệnh trình duyệt, không ẩn cửa sổ |
 | `WEBSTT_SUFFIX` | Ký tự thêm sau mỗi lượt |
-| `WEBSTT_PORT`, `WEBSTT_SOCK`, `WEBSTT_STATS`, `WEBSTT_EXT` | Dùng cho kiểm thử. Đổi cổng phải sửa cả `background.js` |
-| `WEBSTT_INPUT` | `pipewire` (mặc định) hoặc `page` (thử nghiệm, mục 2) |
+| `WEBSTT_EXT` | Thư mục extension khi nạp tay: mã trên đĩa đổi thì engine bảo Chrome nạp lại. `start.sh` đặt sẵn |
+| `WEBSTT_PORT`, `WEBSTT_SOCK`, `WEBSTT_STATS` | Dùng cho kiểm thử. Đổi cổng phải sửa cả `background.js` |
+| `WEBSTT_INPUT` | Chỉ bản Python: `pipewire` (mặc định) hoặc `page` (mục 2) |
 | `WEBSTT_TAIL`, `WEBSTT_TRAIL` | Dò thông số im lặng cuối |
 
 ## 10. Kiểm thử
 
-`test/run.py [nhóm…]`, khoảng 1 phút. Mỗi nhóm có PipeWire, Xvfb, Chromium, server và cổng riêng nên chạy song song, không đụng máy thật.
+`test/run.py --exe target/release/vbctl [nhóm…]`, khoảng 1 phút. Không ghi `--exe` thì thử bản Python dự phòng. Mỗi nhóm có PipeWire, Xvfb, Chromium, server và cổng riêng nên chạy song song, không đụng máy thật.
 
 Trang mô phỏng (`www/d.html`) nhận tham số trên URL để giả từng kiểu trang và lỗi. "Nhận dạng" là **đo cao độ**: mỗi từ là một nốt, nên biết chính xác từ nào mất và mất bao nhiêu ms đầu, cuối.
 

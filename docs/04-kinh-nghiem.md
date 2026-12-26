@@ -130,7 +130,7 @@ Track tạo từ `AudioContext` bị kẹt `suspended`. `MediaStreamTrackGenerat
 - Nạp lại cấu hình sẽ xếp lại màn hình ảo sát màn hình thật, trừ khi có quy tắc `hl.monitor`.
 - `wtype` không kích hoạt phím tắt Hyprland, phím đi thẳng vào ứng dụng. Muốn thử phím tắt thì gọi trực tiếp lệnh của nó.
 - Dán trên Omarchy: `hyprctl dispatch 'o.universal_paste'` tự chọn đúng phím cho terminal.
-- Muốn thử chèn chữ mà không đụng người dùng: chạy một Hyprland lồng nhau trong workspace ẩn.
+- Muốn thử chèn chữ mà không đụng người dùng: chạy một Hyprland lồng nhau trong workspace ẩn. Đặt `XDG_RUNTIME_DIR` riêng và `HYPRLAND_NO_SD_VARS=1`, `HYPRLAND_NO_SD_TARGET=1`, `HYPRLAND_NO_SD_NOTIFY=1` để nó không đụng phiên thật. `sway` không màn hình không chứa được Hyprland 0.57 vì thiếu `xdg_wm_base` bản 6.
 
 ## 5. Bẫy khi đo và kiểm thử
 

@@ -2,6 +2,16 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 26/12/2026: F9 chuyển sang lõi Rust
+
+- **Trước:** F9 gọi `webstt.py`, server là `daemon.py`, âm thanh qua micro ảo.
+- **Đã đổi:** F9 gọi `target/release/vbctl`, `start.sh` tự dựng và chạy `vbctl serve`. Vì vậy F9 dùng cách bơm trong trang, không còn micro ảo. Màn hình server chỉ hiện số ký tự, không hiện câu đã nói.
+- **`vbctl open` chỉ nhận bốn trang đã biết** và trang thử trên máy này, giống `webstt.py`. Trước đó nhận mọi địa chỉ `http://`.
+- **Phần dán chữ của `vbctl`**, thử trong một Hyprland riêng với cấu hình dán của Omarchy, 14/14 đạt: chữ có dấu, ngoặc, `$` và chữ Hán vào `foot` và Chromium đúng từng ký tự, không tự Enter; clipboard cũ (chữ, ảnh, trống) được trả lại; đổi cửa sổ khi đang chờ chữ thì không dán bừa; im lặng và trang lỗi báo đúng.
+- **Trang thật qua bản Rust:** 12/12 lượt đủ câu (Claude 3, Grok 5, ChatGPT 2, Gemini 2). Claude khoảng 640 ms, ChatGPT 1270, Gemini 1500–1600, Grok 780–840; riêng lượt đầu của Grok ngay sau khi mở trang mất 4,8 giây, chưa rõ vì sao.
+- **Tài liệu:** Rust là bản chính ở mọi hướng dẫn. `daemon.py` và `webstt.py` giữ lại làm dự phòng và để đối chiếu.
+- **Chưa thử:** giọng thật.
+
 ## 0.23.4 — 26/12/2026: xử lý hết cảnh báo của SonarCloud
 
 - **Trước:** SonarCloud báo 18 chỗ trên `main`, và cổng chất lượng trượt vì hai lời hứa (promise) không ai bắt lỗi ở `page.js`.
@@ -45,7 +55,7 @@ Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi g
 - **Trang không còn kẹt khi hủy quá sớm.** Hủy sau khi bấm nút mà trang chưa kịp mở micro thì trang đứng ở "đang ghi" và mọi lượt sau hỏng. Giờ đợi trang mở xong rồi bấm dừng; nếu vẫn gặp trang kẹt thì tải lại.
 - Gửi kèm phiên bản giao thức, để ứng dụng và extension không cần trùng đúng phiên bản.
 
-**Chưa thử với bản Rust:** giọng thật, Grok, và phần dán chữ của `vbctl` (F9 vẫn dán bằng `webstt.py`).
+**Chưa thử với bản Rust lúc đó:** giọng thật, Grok, và phần dán chữ của `vbctl`. Xem mục trên.
 
 ## 0.22.0 — 26/12/2026: bơm trong trang không còn cần ai bấm vào trang
 

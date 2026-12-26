@@ -188,12 +188,29 @@ fn save(windows: &BTreeMap<String, String>) -> Outcome {
     std::fs::write(Config::from_env().windows_file(), text).map_err(|e| e.to_string())
 }
 
+/// Chỉ bốn trang đã biết, và trang mô phỏng trên chính máy này khi thử.
 fn url_of(site: &str) -> Result<&str, String> {
     let known = URLS.iter().find(|(name, _)| *name == site);
     known
         .map(|(_, url)| *url)
-        .or_else(|| site.starts_with("http://").then_some(site)) // trang mô phỏng khi thử
+        .or_else(|| is_test_page(site).then_some(site))
         .ok_or_else(|| format!("không biết trang {site}"))
+}
+
+/// `http://<tên>.localhost:<cổng>/<đường dẫn>`, giống `url_of` trong `webstt.py`.
+fn is_test_page(url: &str) -> bool {
+    let parts = || {
+        let (authority, path) = url.strip_prefix("http://")?.split_once('/')?;
+        let (host, port) = authority.split_once(':')?;
+        Some((host.strip_suffix(".localhost")?, port, path))
+    };
+    let only = |s: &str, extra: &str| {
+        s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || extra.contains(c))
+    };
+    parts().is_some_and(|(name, port, path)| {
+        !name.is_empty() && only(name, "-") && port.parse::<u16>().is_ok() && only(path, "_.?=&-")
+    })
 }
 
 fn host_in(url: &str) -> &str {
@@ -387,4 +404,27 @@ fn stats() -> Outcome {
         println!("{site:<20}{:>5}  {cells}", rows.len());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_known_sites_and_local_test_pages_can_be_opened() {
+        assert_eq!(url_of("claude"), Ok("https://claude.ai/new"));
+        assert!(url_of("http://ws.localhost:8842/d.html?rec=ws&conn=150").is_ok());
+        for bad in [
+            "http://evil.com/",
+            "https://claude.ai.evil.com/",
+            "http://evil.com/.localhost:1/",
+            "http://ws.localhost.evil.com:1/",
+            "http://user@ws.localhost:1/",
+            "http://.localhost:1/",
+            "http://ws.localhost/",
+            "--app=x",
+        ] {
+            assert!(url_of(bad).is_err(), "{bad}");
+        }
+    }
 }

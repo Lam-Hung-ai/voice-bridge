@@ -148,8 +148,8 @@ def g_loi1(e):
         thu = "import sys; f = sys.argv[1]; g = {'__file__': f, '__name__': 'thu'}; exec(open(f).read().removesuffix('main()\\n'), g); print(g['SOCK'])"
         noi = [subprocess.run([sys.executable, "-c", thu, SRC / f], env={k: v for k, v in e.env.items() if k not in ("XDG_RUNTIME_DIR", "WEBSTT_SOCK")}, capture_output=True, text=True).stdout.strip() for f in ("daemon.py", "webstt.py")]
         e.ck("thiếu XDG_RUNTIME_DIR: hai chương trình cùng dùng thư mục riêng, không phải /tmp", noi == [f"/run/user/{os.getuid()}/webstt.sock"] * 2, str(noi))
-        la = [e.cli("open", u) for u in ("https://claude.ai.evil.com/", "http://evil.com/", "http://evil.com/.localhost:1/", "http://ws.localhost.evil.com:1/", "--app=x")]
-        e.ck("open: từ chối địa chỉ lạ, vẫn nhận trang thử trên máy này", all("không biết trang" in r[1] for r in la) and "đã mở sẵn" in e.cli("open", e.urls["ws"].removesuffix("#webstt"))[0], str(la)[:200])
+    la = [e.cli("open", u) for u in ("https://claude.ai.evil.com/", "http://evil.com/", "http://evil.com/.localhost:1/", "http://ws.localhost.evil.com:1/", "--app=x")]
+    e.ck("open: từ chối địa chỉ lạ, vẫn nhận trang thử trên máy này", all("không biết trang" in r[1] for r in la) and "đã mở sẵn" in e.cli("open", e.urls["ws"].removesuffix("#webstt"))[0], str(la)[:200])
     # hai lượt gối nhau: lượt 2 bắt đầu khi trang còn xử lý lượt 1
     v = e.T / "v.wav"; ref2, _ = speech(v, 5, seed=9); j = e.bg("file", w, "ws.localhost"); time.sleep(sec + .5); r2 = e.cli("file", v, "ws.localhost"); r1 = j["join"]()
     e.ck("nói lượt 2 khi lượt 1 chưa xong: cả hai đủ chữ", (r1[0], r2[0]) == (ref, ref2), f"{r1[0]} / {r2[0]} | {ref2}")

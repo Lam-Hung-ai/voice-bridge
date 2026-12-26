@@ -27,11 +27,11 @@ Người dùng cần ba điều: nói là ra chữ, không mất câu đã nói,
 
 ## 3. Đưa âm thanh vào trang
 
-Đổi ngày 26/12/2026: **một cách cho mọi hệ điều hành**, bơm thẳng trong trang (`WEBSTT_INPUT=page`, [02](02-thiet-ke-chi-tiet.md), mục 2). Trước đó Linux định giữ micro ảo; bỏ để chỉ phải viết và thử một lần.
+Đổi ngày 26/12/2026: **một cách cho mọi hệ điều hành**, bơm thẳng trong trang ([02](02-thiet-ke-chi-tiet.md), mục 2). Trước đó Linux định giữ micro ảo; bỏ để chỉ phải viết và thử một lần.
 
 - Ứng dụng luôn tự thu micro và giữ bản thu.
 - Trong lúc người dùng nói, trang **mở kèm micro thật** để Chrome không khóa âm thanh, rồi bỏ hết tiếng đó: mã của trang chat không nhận được nó. Chrome hiện biểu tượng micro trong lúc này. Người dùng đã đồng ý đổi quy tắc cũ "trang chat không chạm micro thật".
-- Bản Python vẫn mặc định dùng micro ảo cho tới khi lõi Rust thay thế.
+- F9 đã chuyển sang lõi Rust ngày 26/12/2026 nên dùng cách này. Bản Python dự phòng vẫn mặc định dùng micro ảo.
 
 ## 4. Nguồn nhận dạng
 
@@ -133,15 +133,15 @@ Hai quy tắc cũ vẫn giữ: không bao giờ gửi tin nhắn, và không t�
 - **Chuyển hết sang Rust trước khi thêm tính năng** (đổi ngày 26/12/2026), để mỗi thứ chỉ viết một lần. `test/run.py` là thước đo khi chuyển. Extension vẫn là JavaScript vì Chrome bắt buộc.
 - Trạng thái phím nằm ở lõi Rust, không ở giao diện: giao diện treo thì phím và micro vẫn đúng.
 
-**Lõi phải thêm so với `daemon.py`:**
+**Lõi Rust còn phải thêm:**
 
 | Việc | Ghi chú |
 |---|---|
-| Lệnh theo dõi, giữ kết nối và nhận sự kiện | Trạng thái, thời gian, độ to giọng (`Audio.lv` đã có sẵn mỗi 20 ms), kết quả, lỗi |
+| Lệnh theo dõi, giữ kết nối và nhận sự kiện | Trạng thái, thời gian, độ to giọng (`Recording::last_level` đã có sẵn mỗi 20 ms), kết quả, lỗi |
 | Nhận cạnh phím kèm thời điểm | Thay cho `start`/`stop` ở đường phím tắt |
 | Hoàn tác sau khi hủy | Bản thu đã có trong RAM; `retry` hiện dùng được một phần |
 | Phân biệt "chưa đăng nhập" với "trang đổi giao diện" | Hiện cả hai đều là không thấy nút đọc chính tả |
-| Nhớ theo cặp (profile, trang) | `Daemon.owner` và `Daemon.tabs` đang theo tên trang |
+| Nhớ theo cặp (profile, trang) | `State.owner` và `State.tabs` trong `engine.rs` đang theo tên trang |
 | Tự mở trang khi có lượt nói | Hiện phải gõ `open` |
 
 ## 9. Thứ tự làm

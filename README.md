@@ -2,25 +2,30 @@
 
 Giữ `F9`, nói, nhả phím: chữ hiện ở con trỏ, trong bất kỳ ứng dụng nào. Nguồn nhận dạng là nút đọc chính tả của Claude, Grok, ChatGPT, Gemini đã đăng nhập trong Chrome. Không dùng API, không tốn phí API.
 
-Linux, PipeWire, Hyprland. Khoảng **0,5 đến 0,7 giây** từ lúc nhả phím tới lúc có chữ với Claude và Grok, 1 đến 1,7 giây với ChatGPT và Gemini.
+Viết bằng Rust. Linux, PipeWire, Hyprland. Khoảng **0,6 đến 0,9 giây** từ lúc nhả phím tới lúc có chữ với Claude và Grok, 1,2 đến 1,6 giây với ChatGPT và Gemini.
 
 ## Bắt đầu
 Lần đầu: làm theo [docs/03-van-hanh-go-loi.md](docs/03-van-hanh-go-loi.md), mục 1. Sau đó:
 
 ```bash
-./start.sh        # tmux "webstt": tab server (Ctrl+C là tắt hẳn), tab test
+./start.sh        # dựng vbctl rồi mở tmux "webstt": tab server (Ctrl+C là tắt hẳn), tab test
 ```
 
 ## Lệnh hay dùng
 ```bash
-./webstt.py status             # trang nào sẵn sàng
-./webstt.py retry [trang]      # phát lại lượt vừa nói, khỏi nói lại
-./webstt.py file mau.m4a grok  # thử bằng file
-./webstt.py stats              # độ trễ thực tế
-./webstt.py inspect <trang>    # trang có nút gì
-./webstt.py close              # đóng các cửa sổ chat ẩn
-./webstt.py                    # toàn bộ lệnh
+alias vbctl=$PWD/target/release/vbctl
+
+vbctl status             # trang nào sẵn sàng
+vbctl retry [trang]      # phát lại lượt vừa nói, khỏi nói lại
+vbctl file mau.m4a grok  # thử bằng file
+vbctl stats              # độ trễ thực tế
+vbctl inspect <trang>    # trang có nút gì
+vbctl close              # đóng các cửa sổ chat ẩn
+vbctl                    # toàn bộ lệnh
 ```
+
+## Bản Python: dự phòng
+`webstt.py` và `daemon.py` là bản đầu tiên, giữ lại để quay về khi cần và để đối chiếu. Cùng lệnh, cùng socket với `vbctl`, nhưng đưa âm thanh qua micro ảo. Cách quay về: [docs/03-van-hanh-go-loi.md](docs/03-van-hanh-go-loi.md), mục 1.
 
 ## Nên biết
 - **Đừng tắt Developer mode** của Chrome, tiện ích sẽ bị vô hiệu.
