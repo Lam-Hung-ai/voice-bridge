@@ -1,0 +1,23 @@
+{
+  "type": "status",
+  "tien_ich": true,
+  "ban_tien_ich": "0.21.3",
+  "tab": {
+    "claude.ai": {
+      "ready": true,
+      "active": true,
+      "start": "Dictate",
+      "mic": "granted",
+      "visible": "visible"
+    },
+    "grok.com": {
+      "ready": true,
+      "active": false,
+      "start": null,
+      "mic": "prompt",
+      "visible": "hidden"
+    }
+  },
+  "dang_thu": false,
+  "dang_xu_ly": true
+}

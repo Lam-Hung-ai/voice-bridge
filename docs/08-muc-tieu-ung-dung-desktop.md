@@ -157,11 +157,11 @@ Tauri 2 (Rust + web) ── Unix socket ──▶ daemon.py ── WebSocket ─
 
 **Rủi ro lớn nhất, chưa thử:** ngoài Hyprland, Chrome khóa `AudioContext` khi chưa có thao tác thật, và có thể ngừng vẽ cửa sổ ẩn. Hướng thử đầu tiên là bấm qua API trợ năng ([04](04-kinh-nghiem.md), mục "Bấm nút bằng mã"). Nên thử **trước** khi đầu tư nhiều vào bước 3, vì nếu hỏng thì phải đổi cách làm trên Windows và macOS.
 
-**Chuẩn bị máy cho bước 1:** Rust, Bun, WebKitGTK 4.1 đã có. Còn thiếu `gtk-layer-shell`: `omarchy pkg add gtk-layer-shell`.
+**Khung dự án đã dựng** ngày 26/12/2026: cấu trúc, lệnh và cách kiểm tra ở [09](09-khung-ung-dung-desktop.md).
 
 ## 10. Chưa chốt
 
-| bridgeCâu hỏi | Đề xuất |
+| Câu hỏi | Đề xuất |
 |---|---|
 | Hệ điều hành đầu tiên cho người khác dùng | Windows |
 | Trình duyệt đầu tiên | Chrome, rồi Edge và Brave |

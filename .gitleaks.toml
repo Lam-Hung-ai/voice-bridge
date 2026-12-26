@@ -1,0 +1,6 @@
+# Thư mục tạo ra khi cài và biên dịch, không commit. Phần còn lại của kho luôn được quét.
+[extend]
+useDefault = true
+
+[[allowlists]]
+paths = ['''^node_modules/''', '''^dist/''', '''^src-tauri/(target|gen)/''']

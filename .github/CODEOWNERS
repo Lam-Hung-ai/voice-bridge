@@ -1,0 +1,17 @@
+# Những tệp có thể làm yếu việc kiểm tra: đổi phải có chủ dự án xem.
+/.github/                     @Lam-Hung-ai
+/AGENTS.md                    @Lam-Hung-ai
+/package.json                 @Lam-Hung-ai
+/pnpm-lock.yaml               @Lam-Hung-ai
+/pnpm-workspace.yaml          @Lam-Hung-ai
+/mise.toml                    @Lam-Hung-ai
+/rust-toolchain.toml          @Lam-Hung-ai
+/tsconfig*.json               @Lam-Hung-ai
+/eslint.config.mjs            @Lam-Hung-ai
+/.dependency-cruiser.cjs      @Lam-Hung-ai
+/deny.toml                    @Lam-Hung-ai
+/tests/                       @Lam-Hung-ai
+/src-tauri/Cargo.*            @Lam-Hung-ai
+/src-tauri/build.rs           @Lam-Hung-ai
+/src-tauri/tauri.conf.json    @Lam-Hung-ai
+/src-tauri/capabilities/      @Lam-Hung-ai

@@ -1,0 +1,87 @@
+# Khung ứng dụng desktop
+
+Cách chạy, cấu trúc và kiểm tra của ứng dụng Tauri. Làm **cái gì** và vì sao: [08](08-muc-tieu-ung-dung-desktop.md). Chuẩn kỹ thuật đầy đủ: [TAURI2_PRODUCTION_ENGINEERING_GUIDE.md](TAURI2_PRODUCTION_ENGINEERING_GUIDE.md); khung này làm theo mục 16.1 "Giai đoạn khởi tạo" của tài liệu đó.
+
+**Hiện có:** một cửa sổ hỏi `daemon.py` xem server, tiện ích và từng trang chat có sẵn sàng không. Đây là tính năng thật đầu tiên đi hết đường: giao diện → Rust → server. Chưa có khung nổi, phím tắt, lịch sử.
+
+## 1. Lệnh
+
+```bash
+mise trust && mise install   # lần đầu: node, pnpm và công cụ kiểm tra, đúng phiên bản
+pnpm install
+pnpm tauri dev               # chạy ứng dụng, sửa giao diện là thấy ngay
+pnpm verify                  # mọi kiểm tra, ba nhóm chạy song song
+pnpm verify:front            # hoặc từng nhóm: verify:front, verify:rust, verify:security
+pnpm format                  # tự định dạng
+```
+
+Ứng dụng tìm server ở `WEBSTT_SOCK`, không có thì `$XDG_RUNTIME_DIR/webstt.sock`, giống `webstt.py`.
+
+## 2. Cấu trúc
+
+```
+src/app/            ghép các tính năng thành màn hình
+src/features/<tên>/ mỗi tính năng một thư mục, bên ngoài chỉ dùng qua index.ts
+src/shared/ipc/     nơi duy nhất gọi Rust
+src-tauri/src/      commands.rs lệnh cho giao diện · server.rs nói với daemon.py · error.rs lỗi gửi ra ngoài
+src-tauri/capabilities/  cửa sổ nào được gọi lệnh nào
+tests/contract/     mẫu dữ liệu chung của daemon.py, Rust và giao diện
+tests/guardrails/   bài thử cho chính các luật lint và kiến trúc
+```
+
+Hướng phụ thuộc: `app → features → shared`, không đi ngược. `dependency-cruiser` chặn khi vi phạm.
+
+**Thêm một lệnh Rust** phải sửa đủ bốn chỗ, thiếu là lệnh bị từ chối lúc chạy:
+1. Hàm `#[tauri::command]` trong `commands.rs`, và tên trong `generate_handler!` ở `lib.rs`.
+2. Tên trong `build.rs`. Quên bước này thì **mọi** cửa sổ gọi được lệnh.
+3. Quyền `allow-<tên-lệnh>` cho đúng cửa sổ trong `capabilities/`.
+4. Hàm gọi ở `src/features/<tên>/`, kèm khuôn dữ liệu zod và mẫu trong `tests/contract`.
+
+## 3. Điều luôn phải đúng
+
+| Mã | Quy tắc | Bài thử |
+|---|---|---|
+| IPC-01 | Rust và giao diện hiểu dữ liệu giống nhau | `daemon_reply_becomes_the_agreed_ui_contract` và `ServerStatusPanel.test.tsx` dùng chung một tệp mẫu |
+| IPC-02 | Cửa sổ không được cấp quyền thì không gọi được lệnh | `window_without_the_permission_is_refused` |
+| IPC-03 | Lỗi ra giao diện chỉ có mã và câu ngắn, không kèm nội dung server gửi | `unexpected_replies_are_rejected_without_leaking_them` |
+| SRV-01 | Server tắt, im lặng hay trả sai thì báo lỗi rõ trong 2 giây, không treo | `missing_server_is_reported`, `silent_server_times_out` |
+
+Ba tiêu chí bắt buộc của sản phẩm (không mất câu, không mở micro ngầm, không dán nhầm) nằm ở [08](08-muc-tieu-ung-dung-desktop.md), mục 7; thêm vào bảng này khi có mã.
+
+## 4. Phiên bản
+
+| Ghim ở | Cái gì |
+|---|---|
+| `mise.toml` | Node, pnpm, cargo-deny, gitleaks, actionlint, zizmor |
+| `rust-toolchain.toml` | Rust |
+| `package.json`, `pnpm-lock.yaml` | Thư viện giao diện |
+| `src-tauri/Cargo.toml`, `Cargo.lock` | Thư viện Rust |
+
+Cố ý **không** dùng bản mới nhất:
+
+| Cái gì | Đang dùng | Vì sao |
+|---|---|---|
+| `tauri` | 2.x | 3.0 còn là bản alpha |
+| TypeScript | 6.0 | `typescript-eslint` chưa nhận bản 7 |
+| Mọi gói npm | Đủ 3 ngày tuổi | `minimumReleaseAge`, tránh gói vừa bị cài mã độc |
+
+`eslint-plugin-jsx-a11y` chưa khai báo hỗ trợ ESLint 10, nên `pnpm-workspace.yaml` cho phép riêng nó. Mẫu `bad-react.tsx` chứng minh nó vẫn bắt lỗi.
+
+## 5. Kiểm tra
+
+| Nhóm | Gồm |
+|---|---|
+| `verify:front` | tsc, ESLint, Prettier, ranh giới kiến trúc, Vitest, Vite build |
+| `verify:rust` | rustfmt, Clippy, cargo test |
+| `verify:security` | cargo-deny, pnpm audit, gitleaks, actionlint, zizmor |
+
+`.github/workflows/quality.yml` chạy đúng ba lệnh này. Việc `quality-gate` chỉ đạt khi cả ba đạt; đặt nó làm điều kiện gộp trên GitHub.
+
+`cargo-deny` chỉ báo "thư viện ngừng bảo trì" với thư viện ta khai trực tiếp, vì Tauri 2 trên Linux dựa vào bộ GTK 3 đã ngừng bảo trì và ta không thay được.
+
+## 6. Giới hạn
+
+- **Chỉ chạy trên Linux.** `server.rs` dùng Unix socket; Windows cần đường khác ở bước 4 của [08](08-muc-tieu-ung-dung-desktop.md).
+- CI không chạy `test/run.py` (cần Chrome và PipeWire). Đổi trả lời `status` của `daemon.py` thì phải tự chạy `test/run.py loi1`: nhóm này so server thật với `tests/contract/daemon-status.json`.
+- Chưa có thử tự động trên cửa sổ thật (WebdriverIO). Hướng dẫn xếp việc này trước lần phát hành đầu.
+- Chưa cài vì chưa cần: TanStack Router và Query, Tailwind, SQLx, tracing, Knip, plugin Tauri.

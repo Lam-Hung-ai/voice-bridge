@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Cửa sổ chính: chỉ được hỏi trạng thái server",
+  "windows": ["main"],
+  "permissions": ["allow-server-status"]
+}

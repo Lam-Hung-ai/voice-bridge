@@ -1,0 +1,28 @@
+# Chính sách thư viện Rust. Thêm ngoại lệ phải ghi lý do và khi nào bỏ được.
+[graph]
+targets = ["x86_64-unknown-linux-gnu"]
+
+[advisories]
+# Chỉ xét "không còn bảo trì" với thư viện dự án khai trực tiếp: Tauri 2 trên Linux dùng bộ GTK 3 đã ngừng bảo trì.
+unmaintained = "workspace"
+yanked = "deny"
+
+[licenses]
+# Các giấy phép dùng được trong ứng dụng MIT. Giấy phép mới xuất hiện thì xem xét rồi mới thêm.
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-3-Clause",
+  "Unicode-3.0",
+  "Zlib",
+  "MPL-2.0", # chỉ ràng buộc tệp của chính thư viện đó; ta dùng nguyên bản, không sửa
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

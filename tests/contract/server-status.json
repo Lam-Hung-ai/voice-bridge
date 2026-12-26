@@ -1,0 +1,9 @@
+{
+  "extensionConnected": true,
+  "recording": false,
+  "processing": true,
+  "sources": [
+    { "host": "claude.ai", "state": "ready" },
+    { "host": "grok.com", "state": "noDictation" }
+  ]
+}
