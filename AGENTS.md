@@ -5,6 +5,7 @@
 ## Đọc trước khi sửa
 - `docs/01-thiet-ke-tong-the.md`: bức tranh chung. `docs/02-thiet-ke-chi-tiet.md`: mã, giao thức, hằng số.
 - `docs/04-kinh-nghiem.md`: lỗi đã gặp và **giả thuyết đã bị bác bỏ**. Đọc trước khi chẩn đoán.
+- `docs/11-dut-tu-va-bo-dem-chromium.md`: vì sao đường âm thanh trong `page.js` làm như vậy. Đọc trước khi sửa `play()`, `flush()`, `idle()`, `prime()`.
 - `docs/08-muc-tieu-ung-dung-desktop.md`: quyết định đã chốt cho ứng dụng desktop. Đọc trước khi viết mã giao diện, phím tắt hay lịch sử.
 - `docs/10-ke-hoach-sprint.md`: đang ở sprint nào, tiêu chí kết thúc, vấn đề đã biết. Đọc trước khi bắt đầu việc mới.
 - `docs/09-khung-ung-dung-desktop.md`: cấu trúc, ranh giới và kiểm tra của ứng dụng desktop. Cần lý do sâu hơn thì tra đúng mục trong `docs/TAURI2_PRODUCTION_ENGINEERING_GUIDE.md`, đừng đọc cả tệp.
@@ -12,9 +13,9 @@
 ## Bản đồ mã
 **Lõi Rust là bản chính**, F9 và `start.sh` dùng nó: `crates/core` logic thuần · `crates/engine` chạy lượt nói, lệnh `vbctl`, phần riêng từng hệ điều hành ở `src/desktop/` và `src/mic/`.
 
-Trong Chrome: `ext/page.js` chạy trong trang · `ext/background.js`, `bridge.js` chuyển tin. Kiểm thử cả đường ống: `test/run.py`.
+Trong Chrome: `ext/page.js` chạy trong trang · `ext/background.js`, `bridge.js` chuyển tin. Kiểm thử cả đường ống: `crates/e2e`, chạy bằng `cargo e2e`; trang giả ở `test/www`.
 
-**Bản Python là dự phòng, để đối chiếu:** `daemon.py` (server), `webstt.py` (máy khách). Không thêm tính năng và không sửa hành vi ở đó; muốn biết trước đây làm thế nào thì tra ở đó. Bảng tên tương ứng giữa hai bản: `docs/02`, mục 1. Chưa xóa khi người dùng chưa yêu cầu.
+**Bản Python là dự phòng, để đối chiếu:** `daemon.py` (server), `webstt.py` (máy khách), `test/run.py` và `test/server.py` (bộ thử). Không thêm tính năng và không sửa hành vi ở đó; muốn biết trước đây làm thế nào thì tra ở đó. Bảng tên tương ứng giữa hai bản: `docs/02`, mục 1. Chưa xóa khi người dùng chưa yêu cầu.
 
 Ứng dụng desktop: `src/` giao diện React · `src-tauri/` vỏ Tauri · `tests/contract` mẫu dữ liệu chung · `tests/guardrails` bài thử cho các luật lint và kiến trúc.
 
@@ -22,8 +23,8 @@ Trong Chrome: `ext/page.js` chạy trong trang · `ext/background.js`, `bridge.j
 ```bash
 ./start.sh                            # dựng vbctl, mở tmux "webstt": tab server + tab test
 target/release/vbctl status | inspect <trang> | trace <audio> <trang> | file <audio> [trang] | stats
-cargo build --release -p voice-bridge-engine && test/run.py --exe target/release/vbctl loi1 loi2 loi3 ket mic khoa kieu_a # ~1 phút, tách riêng khỏi máy thật
-test/run.py loi1 ...                  # cùng bộ thử, cho bản Python dự phòng; chỉ cần khi sửa ext/ hoặc chính nó
+cargo e2e [nhóm...]                   # cả đường ống, ~1,5 phút, tự dựng vbctl, tách riêng khỏi máy thật; cargo e2e --help: danh sách nhóm
+cargo e2e --exe webstt.py [nhóm...]   # cùng bộ thử, cho bản Python dự phòng; chỉ cần khi sửa ext/ hoặc chính nó
 pnpm tauri dev                        # ứng dụng desktop
 pnpm verify                           # mọi kiểm tra của ứng dụng desktop, giống CI
 ```

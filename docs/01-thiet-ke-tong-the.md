@@ -83,7 +83,7 @@ Nhờ đó: nói ngay lúc nhấn phím không mất chữ đầu; trang lỗi t
 | # | Quyết định | Phương án bị loại | Lý do |
 |---|---|---|---|
 | 1 | Điều khiển giao diện qua **extension** trong Chrome thường | CDP, Playwright headless, gọi endpoint nội bộ | Không chép token, không giả dấu vân tay trình duyệt; một mã cho mọi trang |
-| 2 | **Bơm âm thanh ngay trong trang** (`AudioContext`) | Micro ảo PipeWire (bản Python dự phòng còn dùng); `MediaStreamTrackGenerator`; để trang dùng micro thật | Một cách cho mọi hệ điều hành, không cần driver, phát lại được; đo trên trang thật ngang micro ảo ([07](07-nhat-ky-cai-tien.md)) |
+| 2 | **Bơm âm thanh ngay trong trang**, ghi thẳng vào track (`MediaStreamTrackGenerator`) | Micro ảo PipeWire (bản Python dự phòng còn dùng); bơm qua `AudioContext` (đứt từ 2,1% số lượt); để trang dùng micro thật | Một cách cho mọi hệ điều hành, không cần driver, phát lại được, tự đặt được đệm ([07](07-nhat-ky-cai-tien.md)) |
 | 3 | `page.js` thay track mà `getUserMedia` của tab trả về | Đổi micro mặc định của hệ thống, `PULSE_SOURCE` | Không ảnh hưởng ứng dụng khác; dùng được Chrome hằng ngày |
 | 4 | **Tự dò nút** theo nhãn, rồi lưu công thức | Selector viết tay từng trang; bắt người dùng dạy trước | Cả bốn trang tự dò được, không cần dạy. `learn` còn để dự phòng |
 | 5 | Lệnh theo **trạng thái mong muốn**, gửi lại mỗi 25 ms | Lệnh một lần (`stop`, `cancel`) | Mất hay đảo thứ tự tin không để lại micro mở. Mất nhịp 5 giây thì trang tự đóng |

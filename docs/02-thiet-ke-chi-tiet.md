@@ -18,8 +18,10 @@ Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đ�
 | `ext/background.js` | Service worker: định tuyến, kho công thức | Chrome |
 | `ext/bridge.js` | Content script, isolated world | Tab `#webstt` |
 | `ext/page.js` | Content script, **MAIN world**, `document_start` | Tab `#webstt` |
-| `test/run.py`, `server.py`, `www/` | Kiểm thử trên trang mô phỏng | |
+| `crates/e2e/` | Kiểm thử cả đường ống trên trang mô phỏng: `cargo e2e` | |
+| `test/www/` | Các trang mô phỏng | Chromium |
 | `daemon.py`, `webstt.py` | **Dự phòng, để đối chiếu.** Server và máy khách bản đầu tiên | `uv run --script`; `/usr/bin/python3 -IS` |
+| `test/run.py`, `test/server.py` | **Dự phòng, để đối chiếu.** Bộ thử bản đầu tiên | `uv run --script` |
 
 ### Tên tương ứng giữa hai bản
 
@@ -43,7 +45,7 @@ Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đ�
 Định dạng xuyên suốt: PCM s16 mono 48 kHz, khung **20 ms** (`FRAME_SAMPLES` = 960 mẫu).
 
 ```
-micro thật ─pw-record─▶ Mic ─▶ Recording ─▶ Pacer.next() ─ tin pcm ─▶ background ─▶ bridge ─▶ page.js play() ─▶ AudioContext (sinkId none) ─▶ track ─▶ trang
+micro thật ─pw-record─▶ Mic ─▶ Recording ─▶ Pacer.next() ─ tin pcm ─▶ background ─▶ bridge ─▶ page.js play() ─▶ gom khối 60 ms ─▶ track (MediaStreamTrackGenerator) ─▶ trang
                                             ◀─ tin pos: đã xếp lịch tới khung nào, còn đệm bao nhiêu ─
 ```
 
@@ -74,7 +76,7 @@ Có khung là gửi ngay, chỉ giữ lại khi trang đã đủ đệm. `pump()
 
 | Cơ chế | Cách làm |
 |---|---|
-| Đệm trong trang (`want`) | 60–240 ms, trang tự học và lưu ở `recipe.lead`: bằng mức tới muộn nhất đã thấy cộng 30 ms, tăng ngay, giảm từ từ. Tin đi qua luồng chính của trang, trang bận lâu hơn mức đệm là hụt tiếng |
+| Đệm trong trang (`want`) | 80–240 ms, lượt đầu 140, trang tự học và lưu ở `recipe.lead`: bằng mức tới muộn nhất đã thấy cộng 70 ms (`leadFor`: 40 ms chờ gom đủ khối, 30 ms dự phòng), tăng ngay, giảm từ từ. Tin đi qua luồng chính của trang, trang bận lâu hơn mức đệm là hụt tiếng |
 | Khung đầu | Tiếng đang chờ gửi (`waiting`) cũng là đệm, nên trang chỉ đợi thêm phần còn thiếu, thấp nhất 60 ms |
 | Đuổi kịp khi trễ | Đệm trong trang cộng phần chưa gửi quá `want` + 40 ms và đang im thì bỏ khung im lặng; vẫn chừa 6 khung ranh giới câu (3 khung khi trễ quá 12 khung) và 3 khung trước âm kế tiếp |
 | Biết đã phát hết | `check()`: trang đã xác nhận xếp lịch khung cuối của `loud_end + HANG`, và khung đó đã phát được ít nhất `tail` khung |
@@ -86,6 +88,11 @@ Có khung là gửi ngay, chỉ giữ lại khi trang đã đủ đệm. `pump()
 Trong trang:
 - `likeMic()`: track tự tạo phải cư xử như micro thật; trang gọi `applyConstraints` mà bị từ chối là bỏ cuộc.
 - Chrome **khóa** `AudioContext` tới khi có thao tác thật, trừ khi trang đang thu micro thật. Nên `warm()` gọi `openReal()`: mở kèm micro mặc định trong suốt lượt, không đưa track đó cho trang, và `run()` đóng nó bằng `closeReal()` ở mọi lối thoát. Máy không có micro thì bỏ qua bước này. Phím F24 trên Hyprland vẫn là đường dự phòng.
+- **Ghi thẳng vào track**, không qua `AudioContext`. Trang nghe bằng WebAudio thì sau track còn một bộ đệm của Chromium, và phần lớn quy tắc dưới đây là vì nó. Vì sao có từng quy tắc và từng con số: [11](11-dut-tu-va-bo-dem-chromium.md):
+  - `prime()`: trang vừa gọi `createMediaStreamSource` thì gửi một khối im lặng để mở khóa. `untilHearing()` đợi trang đọc được ba nhịp (tối đa 300 ms) rồi mới báo `mic open`. Trang có WebSocket thường đã đọc xong từ trước, nên không chờ thêm.
+  - `idle()`: chưa có tiếng nói thì im lặng vẫn chảy đều, như micro thật. Lúc dừng thì đưa im lặng tới ngay (`stopMic()` đưa ba khối, rồi mỗi nhịp một khối), vì Claude phải nhận thêm vài khối mới đóng micro.
+  - `flush()`: gom 3 khung thành khối 60 ms, và không ghi trước quá 240 ms (`ROOM`). Trang bị đứng rồi nhận dồn thì phần dư đợi ở `feed.queue`, nhịp sau ghi tiếp. Cỡ khối không đổi giữa chừng được.
+  - Hụt tiếng: nạp lại đệm, rồi ghi tiếp phần đang đợi. Không bỏ khung nào.
 - Số đo thêm: `dem_trang_ms` (đệm thấp nhất, cao nhất), `dem_dat_ms`, `hut_luc_im` (hụt lúc im lặng, vô hại).
 
 ### Bản Python dự phòng: micro ảo
@@ -200,12 +207,12 @@ Bộ từ nhận nhãn: `DICT`, `VOICE`, `CANCELS`, `SENDS`, `DONE`, `STOPS` (Vi
 | `MediaStreamTrack.stop/clone`, `MediaRecorder.stop` | Micro đã đóng chưa (`live()`) |
 | `MediaRecorder.start`, `WebSocket.send` (gói lớn), `RTCPeerConnection` nối xong | Trang **thật sự nghe** (`ready`) |
 | Tin về trên WebSocket đang chở âm thanh | Máy chủ báo hết chữ chưa (`shapes`, `endAt`). Chỉ xem **hình dạng** tin: tên trường, loại tin, đúng/sai |
-| `AudioContext.createMediaStreamSource` | `AudioContext` có bị khóa không |
+| `AudioContext.createMediaStreamSource` | `AudioContext` có bị khóa không; trang bắt đầu đọc track từ lúc nào (`pulled`) |
 | `SpeechRecognition.start` | Truyền track của ta vào Web Speech |
 
 ### Các bước của một lượt: `doJob()`
 1. `startMic()`: tìm ô nhập → dọn → tìm nút → `press()` (chuỗi `pointerdown` … `click`). Trang không xin micro trong 1,5 giây thì thử `pressReal()` (phím cách thật); không được thì bấm lại một lần.
-2. `untilHearing()`: mở khóa `AudioContext` nếu cần, đợi `ready`. Trang không cho dấu hiệu thì ghi `silentReady` để lần sau chỉ đợi 120 ms.
+2. `untilHearing()`: mở khóa `AudioContext` nếu cần, đợi `ready`. Trang không cho dấu hiệu thì ghi `silentReady` để lần sau chỉ đợi 120 ms. Trang nghe bằng WebAudio thì đợi thêm `pulled`.
 3. Báo `mic open`, chờ `want=end` hoặc micro tự đóng.
 4. Tự đóng giữa lượt: thu phần chữ đã có vào `parts`, chờ `more` rồi quay lại bước 1. Các đoạn được nối bằng dấu cách. Ba lần liền tự đóng mà không ra chữ thì báo lỗi để chuyển trang.
 5. `stopMic()`: bấm dừng. Micro không đóng sau 1,2 giây thì thử phím thật, sau 2,5 giây nữa thì đóng hộ.
@@ -302,13 +309,20 @@ Lệnh ở `crates/engine/src/main.rs`, phần Hyprland ở `desktop/hyprland.rs
 
 ## 10. Kiểm thử
 
-`test/run.py --exe target/release/vbctl [nhóm…]`, khoảng 1 phút. Không ghi `--exe` thì thử bản Python dự phòng. Mỗi nhóm có PipeWire, Xvfb, Chromium, server và cổng riêng nên chạy song song, không đụng máy thật.
+`cargo e2e [nhóm…]` (mã ở `crates/e2e`), khoảng 1,5 phút cho cả bộ. Nó tự dựng `vbctl` rồi mới thử. Mỗi nhóm có PipeWire, Xvfb, Chromium, engine và cổng riêng nên chạy song song, không đụng máy thật.
 
-Trang mô phỏng (`www/d.html`) nhận tham số trên URL để giả từng kiểu trang và lỗi. "Nhận dạng" là **đo cao độ**: mỗi từ là một nốt, nên biết chính xác từ nào mất và mất bao nhiêu ms đầu, cuối.
+| Tùy chọn | Tác dụng |
+|---|---|
+| `--jobs N` | Số nhóm chạy cùng lúc, mặc định 2/3 số nhân. Chạy nhiều hơn thì từ bị đứt đôi dễ gặp hơn ([07](07-nhat-ky-cai-tien.md)) |
+| `--exe TỆP` | Thử chương trình khác có cùng lệnh, ví dụ bản Python dự phòng: `--exe webstt.py` |
+| `--src THƯ_MỤC` | Thử một bản mã khác, để so với bản hiện tại. Dùng dải cổng riêng nên chạy cùng lúc được |
+
+Trang mô phỏng (`test/www/d.html`) nhận tham số trên URL để giả từng kiểu trang và lỗi. "Nhận dạng" là **đo cao độ**: mỗi từ là một nốt, nên biết chính xác từ nào mất và mất bao nhiêu ms đầu, cuối.
 
 | Nhóm | Kiểm tra |
 |---|---|
 | `kieu_a`, `kieu_b`, `kieu_c` | MediaRecorder · AudioWorklet nhấn giữ trong shadow DOM · WebRTC |
+| `kieu_d` | `MediaStreamTrackProcessor`, đọc thẳng từng khối như Claude thật; bấm dừng là trang đóng được micro ngay. Mới, không có ở bộ Python |
 | `loi1` | Trang tự ngắt, tab tải lại, micro ảo bị xóa, hủy liên tục, hai lượt gối nhau, server thứ hai |
 | `loi2` | Nút hỏng và chuyển trang, trang chỉ nhận cú bấm thật, chữ về muộn |
 | `ket` | Học tin báo hết chữ, mạng chậm, trang thôi gửi tin đó, chữ đến sau cả tin đó |
@@ -316,7 +330,29 @@ Trang mô phỏng (`www/d.html`) nhận tham số trên URL để giả từng k
 | `khoa` | Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang; đường bơm hỏng thì báo ngay |
 | `mic` | `start`/`stop` với micro giả, rút micro giữa lượt |
 | `ben` | 24 lượt liên tiếp, rò rỉ bộ nhớ và tệp mở |
+| `dung` | Trang bị đứng 130 ms mỗi 0,7 giây: đệm tự dày lên, không mất từ. Mới, không có ở bộ Python. Bắt được ngay cả khi thiếu bước mở khóa hay khối quá nhỏ |
 | `claude` `grok` `chatgpt` `gemini` | Độ trễ, với độ trễ mô phỏng theo số đo thật. `tên@N` đặt `TAIL=N` |
 | `hypr` | Cửa sổ ẩn trên Hyprland **thật**. Không chạy mặc định, phải gọi riêng |
+| `dan` | Dán chữ, `press` và `release`, trong một Hyprland riêng ở workspace ẩn. Không chạy mặc định vì cần Hyprland và cấu hình dán của Omarchy |
+
+**So với bộ thử Python (`test/run.py`).** Mọi phép kiểm đều có mặt, giữ nguyên tên để đối chiếu. Hai phép soi bên trong `daemon.py` không chạy từ ngoài vào được, nên thành bài thử đơn vị của engine:
+
+| Phép kiểm trong `test/run.py` | Ở bản Rust |
+|---|---|
+| Việc chạy ngầm không bị dọn mất khi đang chờ | `engine.rs`: `background_work_finishes_and_is_let_go`. Rust không có việc bộ dọn rác lấy mất tác vụ, nên bài này kiểm phần còn ý nghĩa: cả ba việc chạy tới cùng, xong thì không giữ gì lại |
+| Thiếu `XDG_RUNTIME_DIR` thì không dùng `/tmp` | `config.rs`: `socket_never_falls_back_to_a_shared_directory` |
+
+Bốn phép của bộ Python không thử gì khi chạy với `vbctl`, vì bản Rust không có micro ảo và `pw-cat`. Bộ Rust đổi chúng thành phép có nghĩa tương ứng:
+
+| Phép | Với bản Rust |
+|---|---|
+| "micro ảo bị xóa: tự tạo lại" | Track của lượt trước phải đóng hẳn, lượt sau tự dựng track mới. Với `--exe webstt.py` vẫn xóa micro ảo như cũ |
+| "Ctrl+C giữa lượt: không sót tiến trình" | Ngắt một lượt thu bằng micro giả, và đòi trước đó phải có tiến trình thu đang chạy |
+| "micro ảo không giành làm mặc định" | Đòi thêm: không có nguồn âm thanh nào tên `webstt` |
+| "không rò rỉ", vế node âm thanh thừa | Đòi thêm: không còn `pw-record`, `ffmpeg` nào của engine |
+
+Hai phép về trang hỏng (`loi2`) đòi đúng `dead.localhost -> ok.localhost`: bộ Python chỉ so chữ, nên trang tốt nối trước là đạt mà không hề chuyển trang.
+
+Bộ Rust có thêm nhóm `dan`, `dung`, `kieu_d`, và bài thử cho chính "tai nghe" của nó (`speech.rs`): nghe lại đúng câu, và nhận ra khi mất từ đầu, mất từ cuối hay đứt giữa từ.
 
 **Đạt ở đây chưa có nghĩa là chạy trên trang thật.** Xem bài học số 1 ở [04-kinh-nghiem.md](04-kinh-nghiem.md).

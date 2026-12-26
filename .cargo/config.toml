@@ -1,0 +1,3 @@
+[alias]
+# Kiểm thử cả đường ống: cargo e2e [nhóm...]
+e2e = "run --release --locked -q -p voice-bridge-e2e --"

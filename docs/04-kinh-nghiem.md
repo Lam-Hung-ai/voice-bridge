@@ -89,14 +89,35 @@ Tức là đỡ nhiều nhưng **không dứt điểm**, nên Gemini chỉ làm 
 ### Máy chủ của trang báo hết chữ
 Theo dõi 7 lượt Claude: sau khi bấm dừng 220–300 ms, chữ cuối về dồn dập rồi tới `TranscriptEndpoint` và `TranscriptStreamEnd`. Nút của Claude về nghỉ **ngay** khi bấm dừng, nên trạng thái nút không cho biết chữ đã về đủ chưa. WebSocket cũng **không đóng** trong ít nhất một giây sau đó, nên không dùng việc đóng kết nối làm dấu hiệu được.
 
-### Bơm âm thanh ngay trong trang (làm lại 26/12/2026, thử nghiệm)
-Đã chạy được trên Claude, ChatGPT, Gemini bằng `AudioContext` + `MediaStreamAudioDestinationNode`, xem [02](02-thiet-ke-chi-tiet.md), mục 2. Điều học được:
+### Bộ đệm giữa track và WebAudio
+Đầy đủ, kèm cách đo lại: [11](11-dut-tu-va-bo-dem-chromium.md). Trang nghe bằng `createMediaStreamSource` (trong bốn trang chỉ Grok có thể) thì Chromium đặt một bộ đệm ở giữa track và trang (`webaudio_media_stream_audio_sink.cc`, Chromium 159). Bốn tính chất của nó, đọc từ mã nguồn và khớp với trace:
+
+| Tính chất | Hậu quả |
+|---|---|
+| Lúc đầu **trống**, không tự nạp trước | Khối kế tới muộn 0,01 ms cũng là hụt |
+| Hụt thì chèn **cả một khối câm**, không mất mẫu nào | Một từ bị đứt đôi, trang nghe thành hai từ: "bay nam" → "bay bay nam" |
+| **Vứt mọi khối** tới trước lần đọc đầu tiên của trang, mà lần đọc chỉ tính sau khi đã có một khối cho biết định dạng | Nạp trước quá sớm là mất cả phần nạp lẫn 60–80 ms tiếng đầu câu |
+| Chứa đúng **6 khối**, đầy thì vứt khối mới. Cỡ khối do bên ghi chọn | Khối 20 ms chỉ được 120 ms; khối 60 ms được 360 ms |
+
+Từ đó ra ba việc phải làm cùng nhau; thiếu một là hỏng:
+1. **Ghi thẳng vào track** bằng `MediaStreamTrackGenerator`. Bơm qua `AudioContext` thì không bao giờ nạp trước được, vì nó chỉ phát đúng nhịp thời gian thực.
+2. **Mở khóa rồi mới nạp:** gửi một khối im lặng ngay khi trang nối track, đợi trang đọc ít nhất một nhịp (`prime()`).
+3. **Khối 60 ms**, để chịu được lúc trang đứng.
+
+Đo riêng việc 2, mỗi cách 90 lượt, ba cấu hình `AudioContext`: không mở khóa thì 90/90 lượt mất tiếng đầu và 7 lượt đứt từ; có mở khóa thì 0 và 0.
+MediaRecorder (Gemini, ChatGPT) và `MediaStreamTrackProcessor` (Claude) không đi qua bộ đệm này. WebRTC chưa xem mã, chỉ biết bài thử đạt.
+
+**Track tự tạo phải chảy liên tục tới khi trang đóng micro, như micro thật.** Claude phải nhận thêm vài khối sau cú bấm dừng mới chịu đóng; ngừng gửi ngay khi nói xong thì lượt nào cũng chậm thêm 85 ms.
+
+**Cách tìm ra, để lần sau dùng lại:** phát tín hiệu đánh số từng mẫu thay cho lời nói, nên biết chính xác chỗ nào chèn câm, chỗ nào mất mẫu; rồi ghi trace Chromium (`disabled-by-default-mediastream`) và so mốc thời gian.
+
+### Bơm âm thanh ngay trong trang (làm lại 26/12/2026)
+Bản đầu dùng `AudioContext` + `MediaStreamAudioDestinationNode`; từ 0.24.0 ghi thẳng vào track, xem [02](02-thiet-ke-chi-tiet.md), mục 2. Điều học được:
 - **Track giả phải cư xử như micro.** Gemini gọi `applyConstraints` ngay sau khi mở; track tự tạo từ chối và Gemini báo "Unable to access the microphone".
 - **Đệm cố định 60 ms không đủ.** Khung đi qua luồng chính của trang; trên ChatGPT có 3/5 lượt bị hụt tiếng. Đệm tự chỉnh thì hết.
 - **Trang tự đóng micro mà không ra chữ từng làm webstt lặp mãi** và chặn mọi lượt sau. Giờ dừng sau ba lần.
 
-Ghi chép của lần thử đầu, đã bỏ:
-Track tạo từ `AudioContext` bị kẹt `suspended`. `MediaStreamTrackGenerator` chạy được với MediaRecorder và WebRTC, nhưng là API phi chuẩn của Chromium.
+`MediaStreamTrackGenerator` cho âm thanh là API riêng của Chromium. Dự án chưa hỗ trợ Firefox nên dùng được, nhưng Chrome có thể đổi nó: `getUserMedia` báo lỗi ngay từ lượt đầu là phải xem chỗ này trước.
 
 ### Chrome
 - Chrome bản chính thức không nhận `--load-extension`; Chromium thì có. Vì vậy kiểm thử dùng Chromium, trang thật phải nạp tay.
@@ -116,7 +137,7 @@ Track tạo từ `AudioContext` bị kẹt `suspended`. `MediaStreamTrackGenerat
 ### Lõi Rust (26/12/2026)
 - **Tắt gom gói tin (`TCP_NODELAY`) cho WebSocket nội bộ.** asyncio tự tắt, Tokio thì không. Không tắt thì tin nhỏ trễ thêm khoảng 30 ms, lúc có lúc không, trông như do máy nặng tải.
 - **`handy-recorder` chậm trên Linux:** khoảng 340 ms mới có khung đầu, `pw-record` 55–63 ms, đo trên cùng máy. Trong PipeWire thử nghiệm nó còn không đóng được micro sau 5 giây. Vì vậy Linux dùng `pw-record`. Trên Windows và macOS chưa đo.
-- **Từ bị lặp ("tam tam") nghĩa là tiếng bị đứt giữa từ**, không phải máy nhận dạng sai. Nguyên nhân đã gặp: micro giao tiếng từng cục, và đệm đầu tiên quá mỏng khi trang vừa mở.
+- **Từ bị lặp ("tam tam") nghĩa là tiếng bị đứt giữa từ**, không phải máy nhận dạng sai. Nguyên nhân đã gặp: micro giao tiếng từng cục, đệm đầu tiên quá mỏng khi trang vừa mở, và bộ đệm của Chromium (ở trên).
 - **"Không to" chưa chắc là im lặng.** Nói liền một mạch từ đầu thì mức nền bị đo theo chính giọng nói. Muốn bỏ khung để đuổi kịp phải dùng `surely_quiet`, không dùng `!loud`.
 
 ### Đọc chữ
@@ -130,7 +151,7 @@ Track tạo từ `AudioContext` bị kẹt `suspended`. `MediaStreamTrackGenerat
 - Nạp lại cấu hình sẽ xếp lại màn hình ảo sát màn hình thật, trừ khi có quy tắc `hl.monitor`.
 - `wtype` không kích hoạt phím tắt Hyprland, phím đi thẳng vào ứng dụng. Muốn thử phím tắt thì gọi trực tiếp lệnh của nó.
 - Dán trên Omarchy: `hyprctl dispatch 'o.universal_paste'` tự chọn đúng phím cho terminal.
-- Muốn thử chèn chữ mà không đụng người dùng: chạy một Hyprland lồng nhau trong workspace ẩn. Đặt `XDG_RUNTIME_DIR` riêng và `HYPRLAND_NO_SD_VARS=1`, `HYPRLAND_NO_SD_TARGET=1`, `HYPRLAND_NO_SD_NOTIFY=1` để nó không đụng phiên thật. `sway` không màn hình không chứa được Hyprland 0.57 vì thiếu `xdg_wm_base` bản 6.
+- Muốn thử chèn chữ mà không đụng người dùng: chạy một Hyprland lồng nhau trong workspace ẩn. `cargo e2e dan` làm đúng việc này. Đặt `XDG_RUNTIME_DIR` riêng và `HYPRLAND_NO_SD_VARS=1`, `HYPRLAND_NO_SD_TARGET=1`, `HYPRLAND_NO_SD_NOTIFY=1` để nó không đụng phiên thật. `sway` không màn hình không chứa được Hyprland 0.57 vì thiếu `xdg_wm_base` bản 6.
 
 ## 5. Bẫy khi đo và kiểm thử
 
@@ -141,6 +162,13 @@ Track tạo từ `AudioContext` bị kẹt `suspended`. `MediaStreamTrackGenerat
 | Gọi `reload` nhầm một extension có sẵn của Chromium | Bài thử "đạt" mà không thử gì |
 | Profile thử không bật Developer mode | Tưởng cơ chế tự nạp lại bị hỏng |
 | Hai bộ thử dùng chung cổng | Lỗi ngẫu nhiên, trông như lỗi sản phẩm |
+| Thấy từ bị lặp thì đổ cho máy quá tải | Tải nặng chỉ làm dễ gặp hơn. Đó là lỗi thật, 2,1% số lượt, sửa ở 0.24.0 ([07](07-nhat-ky-cai-tien.md)) |
+| Sửa được lỗi hiếm thì chỉ chạy lại đúng bài thử đó | Bản sửa đầu hết đứt từ (540/540) nhưng hỏng 33/48 lượt khi trang bị đứng, vì đệm mỏng hơn trước. Phải thử cả thứ mà cách cũ đang làm tốt |
+| Đặt ngưỡng của bài thử bằng đúng thời gian chờ tối đa trong mã | Ngưỡng 12 giây che mất một lỗi làm chờ đủ 12 giây. Đặt theo thời gian đáng lẽ phải có |
+| Trang giả mang tên trang thật nhưng đọc micro theo cách khác | Tưởng Claude nghe bằng WebAudio, và không thấy bản mới làm Claude chậm đi. Trang giả `claude` nay đọc đúng cách của trang thật |
+| So độ trễ với số đo của buổi khác | Không biết chậm do mã hay do máy chủ. Đo xen kẽ cũ, mới, cũ, mới trong cùng buổi mới kết luận được |
+| Đo vài chục lượt với lỗi 1–2% | 134 lượt đều đạt vẫn có thể do may. Cần khoảng 300 lượt không lỗi mới loại được mức 1% |
+| So danh sách tên phép thử giữa hai bộ | Tên khớp chưa có nghĩa là có thử: bốn phép về micro ảo luôn đạt trên bản Rust vì bản đó không có micro ảo |
 | Môi trường khởi động dở không được dọn | Lần chạy sau hỏng dây chuyền |
 | `pkill -f` theo mẫu rộng | Giết nhầm server khác, hoặc chính lệnh đang chạy |
 | Người dùng bấm F9 đúng lúc agent đang chạy `file` | Lượt thử bị cắt ngang. Đã chặn: `stop` chỉ dừng lượt thu từ micro |
@@ -162,6 +190,8 @@ Ghi lại để không ai đi lại đường cũ.
 | Kết nối nhận dạng đóng lại là dấu hiệu hết chữ | Claude giữ kết nối mở; phải dựa vào tin kết thúc |
 | Micro ồn thì phải nâng ngưỡng | Ồn là ù trầm; lọc bỏ âm trầm mới đúng |
 | PipeWire bị treo khi không lượt nào chạy | PipeWire khỏe; lệnh bị gửi nhầm profile Chrome |
+| Đứt từ vì tin tới trễ nên xếp lịch hụt | Đệm của ta luôn còn từ 59 ms ở mọi lượt hỏng. Chỗ hụt nằm sau đó, trong Chromium |
+| Ghi thẳng vào track và nạp trước 60 ms là đủ | Phần nạp trước bị vứt hết vì gửi quá sớm; vẫn hỏng 6/402 lượt |
 | Điều khiển qua DevTools cho chắc | Tác giả MicPipe báo từng bị bắt xác minh; quyền `debugger` cũng quá rộng |
 
 ## 7. Quy tắc bất biến khi sửa mã

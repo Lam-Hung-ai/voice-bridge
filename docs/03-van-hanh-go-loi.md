@@ -3,7 +3,7 @@
 ## 1. Cài trên máy mới
 
 **Cần có:** `cargo` (rustup), PipeWire (`pw-record`), `pactl`, `tmux`, `wl-clipboard`, `notify-send`, `gdbus`, Google Chrome, Hyprland bản dùng cấu hình Lua (đã chạy trên 0.57.2, Omarchy; bản khác chưa thử). Lệnh `file` và `trace` cần thêm `ffmpeg`.
-Chạy kiểm thử cần thêm [`uv`](https://docs.astral.sh/uv/), `ffmpeg`, `chromium`, `Xvfb`, `wireplumber`, `pipewire-pulse`, `pw-cat`, `pw-link`, `pw-cli`. Bản Python dự phòng cần `uv`, `setpriv`, `ffmpeg`, `pw-cat`, `pw-link`, `pw-cli`.
+Chạy kiểm thử cần thêm `ffmpeg`, `chromium`, `Xvfb`, `wireplumber`, `pipewire-pulse`, `pw-cat`, `pw-link`, `pw-cli`. Bản Python dự phòng cần [`uv`](https://docs.astral.sh/uv/), `setpriv`, `ffmpeg`, `pw-cat`, `pw-link`, `pw-cli`.
 
 Trong tài liệu này, `vbctl` là `target/release/vbctl`. Đặt sẵn cho gọn: `alias vbctl=$PWD/target/release/vbctl`.
 
@@ -79,14 +79,13 @@ Mỗi dòng là một lần trạng thái đổi: `mic` (micro mở), `nghi` (tr
 | `daemon.py`, `webstt.py` | Chỉ là dự phòng, sửa hành vi thì sửa ở `crates/` |
 
 Trình tự kiểm tra:
-1. `cargo build --release -p voice-bridge-engine`
-2. `test/run.py --exe target/release/vbctl loi1 loi2 loi3 ket mic khoa kieu_a kieu_b kieu_c`
-3. `test/run.py --exe target/release/vbctl claude grok chatgpt gemini` nếu đụng tới âm thanh hoặc thời gian chờ
-4. **Trang thật**: `vbctl file mau.m4a <trang>` ít nhất 5 lượt mỗi trang. Bước này không bỏ được.
+1. `cargo e2e`. Chỉ sửa một phần thì gọi đúng nhóm liên quan cho nhanh, xem `cargo e2e --help`
+2. `cargo e2e dan` nếu đụng tới dán chữ, `cargo e2e hypr` nếu đụng tới cửa sổ
+3. **Trang thật**: `vbctl file mau.m4a <trang>` ít nhất 5 lượt mỗi trang. Bước này không bỏ được.
 
-Không ghi `--exe` thì `test/run.py` thử bản Python dự phòng. Sửa `ext/*` thì nên chạy cả hai, vì hai bản dùng chung extension.
+Sửa `ext/*` thì nên chạy thêm `cargo e2e --exe webstt.py`, vì bản Python dự phòng dùng chung extension.
 
-`test/run.py` và server thật dùng cổng khác nhau nên chạy cùng lúc được. Không chạy hai `run.py` cùng lúc, vì chúng có thể trùng cổng.
+Bộ thử và server thật dùng cổng khác nhau nên chạy cùng lúc được. Không chạy hai lần `cargo e2e` cùng lúc, vì trùng cổng; riêng `--src` có dải cổng khác.
 
 ## 5. Thêm một trang
 

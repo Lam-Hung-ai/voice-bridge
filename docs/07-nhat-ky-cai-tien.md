@@ -2,6 +2,44 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 0.24.1 — 26/12/2026: theo cảnh báo của SonarCloud
+
+- Lỗi khi ghi âm thanh vào track nay về nhật ký server qua `detach()`, trước đó không ai bắt. Không đổi hành vi nào khác. Chưa chạy trên trang thật.
+
+## 0.24.0 — 26/12/2026: hết đứt từ khi bơm trong trang
+
+Đầy đủ, kèm cách đo lại khi Chrome lên bản mới: [11](11-dut-tu-va-bo-dem-chromium.md).
+
+- **Trước:** trên trang giả, khoảng 2% số lượt có một từ nghe thành hai ("bay nam" → "bay bay nam"), chỉ ở trang nghe bằng WebAudio. Trên trang thật chưa từng bắt gặp: trong bốn trang chỉ Grok có thể dính.
+- **Nguyên nhân:** giữa track và WebAudio của trang, Chromium có một bộ đệm lúc đầu trống. Khối kế tới muộn 0,01 ms là nó chèn một khối câm. Bơm bằng `AudioContext` thì không cách nào nạp trước vào đó. Đã chứng minh: 15/15 chỗ đứt trùng đúng sự kiện cạn đệm trong trace của Chromium.
+- **Đã đổi:** ghi thẳng vào track, mở khóa bộ đệm rồi mới nạp trước, khối 60 ms. Bỏ hẳn `AudioContext` của ta.
+- **Đo được** trên trang giả, sáu tới chín nhóm `ben` chạy cùng lúc:
+
+| Bản | Lượt đứt từ | Trang WebAudio bị đứng 90–200 ms, số lượt đúng |
+|---|---|---|
+| 0.23.4 | 17/813 (2,1%) | 42/48 |
+| Ghi thẳng, nạp trước 60 ms | 6/402 (1,5%) | |
+| Thêm bước mở khóa | 0/540 | 15/48 |
+| **Khối 60 ms (bản này)** | **0/994** | **47/48** |
+
+- **Trang thật:** 126/126 lượt đủ câu, không lặp từ, gồm bốn lượt dài 34 giây. Tổng trung vị: Claude 676 ms, Grok 892, ChatGPT 1312, Gemini 1502.
+- **Chậm hơn khoảng 30 ms** ở Claude (645 → 676, đo cùng buổi), vì phải chờ gom đủ khối 60 ms.
+- **Suýt để lọt:** bản đầu đạt hết bài thử nhưng làm Claude thật chậm thêm khoảng 100 ms, vì nói xong là ngừng gửi trong khi Claude đợi thêm vài khối mới đóng micro. Đã sửa, và thêm trang giả đọc micro đúng cách của Claude.
+- **Sửa thêm một lỗi cũ: trang tự tải lại xong mà lượt nói vẫn đợi 12 giây.** Server bỏ qua tên trang trong 1 giây sau khi trang báo sắp tải lại, để khỏi nhầm với tab cũ. Trang tải lại nhanh hơn 1 giây thì tin báo sẵn sàng bị bỏ qua, và không được gửi lại. Giờ extension báo lại sau 1,1 giây. Cùng một ca: 12,8–13,1 giây còn 1,2–2,2 giây; bản Python 12,9 còn 1,9. Bài thử cũ đặt ngưỡng 12 giây nên che mất, đã siết còn 6 giây.
+- **Bài thử mới:** nhóm `dung` (trang bị đứng) và `kieu_d` (đọc micro như Claude). Đã thử cố ý làm hỏng từng phần: cả hai đều báo hỏng.
+- **Giới hạn còn lại:** trang đứng liền quá khoảng 200 ms vẫn hụt tiếng, vì âm thanh đi qua luồng chính của trang.
+- **Chưa thử:** giọng thật qua micro thật.
+
+## 26/12/2026: bộ thử chuyển sang Rust
+
+- **Trước:** `test/run.py` và `test/server.py`, 385 dòng Python, cần `uv`.
+- **Đã đổi:** `crates/e2e`, chạy bằng `cargo e2e`. Giữ nguyên tên từng phép kiểm. Bộ Python thành bản dự phòng, để đối chiếu.
+- **Đủ bài:** 69/69 phép của bộ Python (khi chạy với `vbctl`) đều có đối ứng, nhóm `hypr` 6/6, hai phép soi bên trong `daemon.py` thành bài thử đơn vị. Review độc lập chỉ ra bốn phép trong số đó đạt mà không thử gì trên bản Rust, và hai phép về trang hỏng có thể đạt rỗng; đã thay bằng phép có nghĩa. Bảng ở [02](02-thiet-ke-chi-tiet.md), mục 10.
+- **Thêm:** nhóm `dan` cho phần dán chữ, trước đó chỉ là kịch bản tạm; bài thử cho chính phần "nhận dạng" của bộ thử.
+- **Bắt được lỗi thật:** chạy trên mã cũ `c840839` thì báo đúng hai lỗi đã sửa ở 0.23.4 và ở `vbctl open`.
+- **Tốc độ:** khoảng 95 giây cho cả bộ, chạy tối đa 2/3 số nhân (bộ cũ khoảng 60 giây, 14 nhóm một lúc).
+- **Bộ thử lộ ra lỗi thật:** bơm trong trang thỉnh thoảng làm một từ bị đứt đôi. Đã tìm ra gốc và sửa ở 0.24.0, ngay trên.
+
 ## 26/12/2026: F9 chuyển sang lõi Rust
 
 - **Trước:** F9 gọi `webstt.py`, server là `daemon.py`, âm thanh qua micro ảo.

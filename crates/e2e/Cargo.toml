@@ -1,0 +1,25 @@
+[package]
+name = "voice-bridge-e2e"
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "End-to-end tests: real Chromium, PipeWire and vbctl against a fake chat page. Linux only."
+
+[[bin]]
+name = "e2e"
+path = "src/main.rs"
+
+[dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+# Chỉ để bắt Ctrl+C mà dọn các tiến trình thử.
+tokio = { workspace = true, features = ["rt", "signal"] }
+# WebSocket chạy đồng bộ, cho trang giả và DevTools. Đã có sẵn trong cây thư viện qua tokio-tungstenite.
+tungstenite = "0.30.0"
+voice-bridge-core.workspace = true
+
+[lints]
+workspace = true

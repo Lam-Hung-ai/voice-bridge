@@ -26,6 +26,7 @@ chrome.runtime.onConnect.addListener(port => {
   if (port.sender.frameId !== 0) return;
   const host = new URL(port.sender.url).hostname;
   tabs.set(host, port); connect(); hello();
+  setTimeout(hello, 1100); // trang vừa tự tải lại thì server bỏ qua tên nó trong 1 giây, để khỏi nhầm với tab cũ. Không báo lại thì lượt nói phải đợi hết 12 giây
   port.onDisconnect.addListener(() => {
     if (tabs.get(host) !== port) return;
     tabs.delete(host); infos.delete(host); send({ type: 'gone', host });
