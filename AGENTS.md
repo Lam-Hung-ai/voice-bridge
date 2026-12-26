@@ -6,15 +6,20 @@
 - `docs/01-thiet-ke-tong-the.md`: bức tranh chung. `docs/02-thiet-ke-chi-tiet.md`: mã, giao thức, hằng số.
 - `docs/04-kinh-nghiem.md`: lỗi đã gặp và **giả thuyết đã bị bác bỏ**. Đọc trước khi chẩn đoán.
 - `docs/08-muc-tieu-ung-dung-desktop.md`: quyết định đã chốt cho ứng dụng desktop. Đọc trước khi viết mã giao diện, phím tắt hay lịch sử.
+- `docs/09-khung-ung-dung-desktop.md`: cấu trúc, ranh giới và kiểm tra của ứng dụng desktop. Cần lý do sâu hơn thì tra đúng mục trong `docs/TAURI2_PRODUCTION_ENGINEERING_GUIDE.md`, đừng đọc cả tệp.
 
 ## Bản đồ mã
 `webstt.py` máy khách, cửa sổ, chèn chữ · `daemon.py` server: âm thanh, lượt nói, thử lại · `ext/page.js` chạy trong trang · `ext/background.js`, `bridge.js` chuyển tin · `test/run.py` kiểm thử.
+
+Ứng dụng desktop: `src/` giao diện React · `src-tauri/` Rust · `tests/contract` mẫu dữ liệu chung · `tests/guardrails` bài thử cho các luật lint và kiến trúc.
 
 ## Lệnh
 ```bash
 ./start.sh                            # tmux "webstt": tab server + tab test
 ./webstt.py status | inspect <trang> | trace <audio> <trang> | file <audio> [trang] | stats
 test/run.py loi1 loi2 loi3 ket mic kieu_a # ~1 phút, tách riêng khỏi máy thật
+pnpm tauri dev                        # ứng dụng desktop
+pnpm verify                           # mọi kiểm tra của ứng dụng desktop, giống CI
 ```
 
 ## Quy tắc
@@ -27,3 +32,9 @@ test/run.py loi1 loi2 loi3 ket mic kieu_a # ~1 phút, tách riêng khỏi máy t
 7. Người dùng muốn server chạy **trước mắt trong tmux**, không chạy nền. Không khởi động lại server khi họ đang nói thử.
 8. Dọn tiến trình thử theo đúng PID hoặc thư mục tạm. Không `pkill -f` mẫu rộng, dễ trúng server thật.
 9. Đổi hành vi thì sửa tài liệu trong cùng lần sửa, và ghi vào `docs/07-nhat-ky-cai-tien.md`: trước ra sao, đổi gì, đo được gì.
+
+### Riêng ứng dụng desktop
+10. Chỉ dùng **pnpm**, không npm, yarn hay bun. Thêm thư viện phải nêu lý do; chưa dùng thì chưa cài.
+11. Giao diện chỉ hiển thị. Gọi Rust qua `src/shared/ipc`; Rust không tin dữ liệu từ giao diện, socket hay tệp.
+12. Không làm yếu việc kiểm tra để cho qua: không `any`, không tắt lint, không nới CSP hay `capabilities/`, không sửa kỳ vọng của bài thử cho khớp với lỗi.
+13. Báo đúng lệnh đã chạy và kết quả. Chưa chạy thì nói chưa chạy.

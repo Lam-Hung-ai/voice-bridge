@@ -1,0 +1,28 @@
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [react()],
+  clearScreen: false, // không xóa lỗi Rust khỏi màn hình
+  server: {
+    port: 1420, // phải khớp devUrl trong tauri.conf.json
+    strictPort: true,
+    watch: { ignored: ["**/src-tauri/**"] },
+  },
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "ui",
+          environment: "jsdom",
+          include: ["src/**/*.test.{ts,tsx}"],
+          setupFiles: ["src/test-setup.ts"],
+        },
+      },
+      {
+        test: { name: "guardrails", include: ["tests/guardrails/*.test.ts"], testTimeout: 60_000 },
+      },
+    ],
+  },
+});

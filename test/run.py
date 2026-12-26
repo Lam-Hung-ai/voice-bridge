@@ -123,6 +123,9 @@ def g_kieu(s):
 
 def g_loi1(e):
     w = e.T / "w.wav"; ref, sec = speech(w, 9, [(3, 1400), (6, 1500)])
+    kieu = lambda x: {k: "trang" if k == "tab" else type(v).__name__ for k, v in x.items() if k not in ("type", "ban_tien_ich")}
+    d, m = json.loads(e.cli("status")[0]), json.loads((HERE.parent / "tests/contract/daemon-status.json").read_text())
+    e.ck("trả lời status khớp mẫu mà ứng dụng desktop dựa vào", kieu(d) == kieu(m) and d["tab"] and all(set(t) == set(m["tab"]["claude.ai"]) for t in d["tab"].values()), str(d)[:200])
     r = e.cli("file", w, "ep.localhost"); e.ck("trang tự ngắt giữa câu (nghỉ 1,4 giây): vẫn đủ chữ", r[0] == ref, r[0] + " | " + ref + r[1][-160:])
     e.ck("  không gửi tin nhắn nào", e.js("ep", "sent") == 0)
     ref, sec = speech(w, 8, [(4, 300)], seed=2)

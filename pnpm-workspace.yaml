@@ -1,0 +1,8 @@
+# Gói mới lên npm chưa đủ 3 ngày thì không cài: phần lớn gói bị cài mã độc được gỡ trong khoảng này.
+minimumReleaseAge: 4320
+strictPeerDependencies: true
+engineStrict: true
+savePrefix: ""
+overrides:
+  # Chưa khai báo ESLint 10 nhưng chạy đúng; tests/guardrails kiểm tra điều đó.
+  "eslint-plugin-jsx-a11y>eslint:peer": "^10.0.0"

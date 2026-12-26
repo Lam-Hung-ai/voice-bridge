@@ -1,0 +1,8 @@
+# Một nơi ghim phiên bản công cụ, dùng cho cả máy cá nhân và CI. Rust ghim ở rust-toolchain.toml.
+[tools]
+node = "26.13.1"
+pnpm = "12.30.1"
+cargo-deny = "0.22.3"
+gitleaks = "8.30.1"
+actionlint = "1.7.12"
+zizmor = "1.33.1"
