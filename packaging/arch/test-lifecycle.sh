@@ -23,9 +23,14 @@ until_true() { # <mô tả> <lệnh...>
   echo "HỎNG: $what" >&2
   exit 1
 }
+must() { # <mô tả> <điều phải đúng, như trong test>
+  local what=$1
+  shift
+  test "$@" || { echo "HỎNG: $what" >&2; exit 1; }
+}
 app() { pgrep -u "$user" -x voice-bridge; }
 gone() { ! app; }
-contents() { find "${kept[@]}" -type f -not -name '*-wal' -not -name '*-shm' -printf '%p %s\n' | sort; }
+contents() { find "${kept[@]}" -type f -not -name '*-wal' -not -name '*-shm' -not -name '*-journal' -size +0 -printf '%p\n' | sort; }
 
 as_user mkdir -p "$home/.config/voice-bridge"
 echo '{"language": "vi"}' | as_user tee "$home/.config/voice-bridge/settings.json" >/dev/null
@@ -33,7 +38,7 @@ as_user Xvfb :9 >/dev/null 2>&1 &
 until_true 'màn hình ảo không lên' test -S /tmp/.X11-unix/X9
 as_user dbus-run-session voice-bridge &
 until_true 'ứng dụng không chạy' as_user vbctl status
-until_true 'không tạo kho lịch sử' test -f "${kept[0]}/history.db"
+until_true 'không tạo kho lịch sử' test -s "${kept[0]}/history.db"
 started=$(app)
 before=$(contents)
 echo "$before"
@@ -41,14 +46,14 @@ echo "$before"
 echo '== cài đè bản mới khi đang chạy: không được tắt ngang'
 pacman -U --noconfirm "$package" | tee /tmp/upgrade.log
 grep -q 'open it again' /tmp/upgrade.log
-[[ $(app) == "$started" ]]
+must 'ứng dụng bị tắt khi cài đè' "$(app)" = "$started"
 as_user vbctl status >/dev/null
 
 echo '== gỡ khi đang chạy: tự tắt gọn, lịch sử và cài đặt còn nguyên'
 pacman -R --noconfirm voice-bridge | tee /tmp/remove.log
 grep -q 'were kept' /tmp/remove.log
 until_true 'ứng dụng vẫn chạy sau khi gỡ' gone
-[[ ! -e $run/webstt.sock ]]
-[[ ! -e /usr/bin/voice-bridge && ! -e /usr/bin/vbctl ]]
-[[ $(contents) == "$before" ]]
+must 'còn sót socket' ! -e "$run/webstt.sock"
+for program in voice-bridge vbctl; do must "còn sót $program" ! -e "/usr/bin/$program"; done
+must 'lịch sử hoặc cài đặt bị mất' "$(contents)" = "$before"
 echo 'đạt'

@@ -24,9 +24,9 @@ async function until(what: string, done: () => boolean | Promise<boolean>): Prom
   throw new Error(`chờ quá 15 giây: ${what}`);
 }
 
-const answers = (port: number) =>
+const answers = (where: { port: number; host: string } | { path: string }) =>
   new Promise<boolean>((tell) => {
-    const socket = connect(port, "127.0.0.1", () => {
+    const socket = connect(where, () => {
       socket.destroy();
       tell(true);
     });
@@ -45,6 +45,7 @@ export class Machine {
   private readonly started: ChildProcess[] = [];
   private driverPort = 0;
 
+  private readonly socket = join(this.home, "socket");
   readonly settingsFile = join(this.home, "settings.json");
   readonly logs = join(this.home, "logs");
 
@@ -88,7 +89,7 @@ export class Machine {
         DBUS_SESSION_BUS_ADDRESS: "disabled:",
         XDG_RUNTIME_DIR: runtime,
         TAURI_WEBVIEW_AUTOMATION: "true",
-        WEBSTT_SOCK: join(this.home, "socket"),
+        WEBSTT_SOCK: this.socket,
         WEBSTT_PORT: String(await freePort()),
         WEBSTT_STATS: join(this.home, "state", "turns.jsonl"),
         VOICE_BRIDGE_SETTINGS: this.settingsFile,
@@ -99,7 +100,9 @@ export class Machine {
       },
     });
     this.started.push(driver);
-    await until("trình điều khiển sẵn sàng", () => answers(this.driverPort));
+    await until("trình điều khiển sẵn sàng", () =>
+      answers({ port: this.driverPort, host: "127.0.0.1" }),
+    );
   }
 
   /** Mở ứng dụng như người dùng mở, rồi đứng ở cửa sổ chính. */
@@ -107,6 +110,11 @@ export class Machine {
     const app = await App.launch(`http://127.0.0.1:${String(this.driverPort)}/session`);
     await app.show("main");
     return app;
+  }
+
+  /** Ứng dụng còn chạy thì engine bên trong nó còn trả lời ở socket. */
+  isRunning(): Promise<boolean> {
+    return answers({ path: this.socket });
   }
 
   settings(): Record<string, unknown> {
@@ -145,18 +153,12 @@ async function ask(url: string, method = "GET", body?: object): Promise<unknown>
 
 /** Ứng dụng đang mở. Phần tử tìm bằng XPath, và lệnh nào cũng đợi nó hiện ra như người dùng đợi. */
 export class App {
-  private constructor(
-    private readonly session: string,
-    readonly pid: number,
-  ) {}
+  private constructor(private readonly session: string) {}
 
   static async launch(url: string): Promise<App> {
     const capabilities = { alwaysMatch: { "webkitgtk:browserOptions": { binary: APP } } };
-    const { sessionId, capabilities: got } = (await ask(url, "POST", { capabilities })) as {
-      sessionId: string;
-      capabilities: { "webkit:processID": number };
-    };
-    return new App(`${url}/${sessionId}`, got["webkit:processID"]);
+    const { sessionId } = (await ask(url, "POST", { capabilities })) as { sessionId: string };
+    return new App(`${url}/${sessionId}`);
   }
 
   async show(window: "main" | "overlay") {

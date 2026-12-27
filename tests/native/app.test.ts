@@ -94,19 +94,10 @@ test("báo cáo lỗi có đủ thông tin mà không lộ người dùng là ai
 });
 
 test("nút thoát tắt hẳn ứng dụng", async () => {
-  machine = await Machine.start(SET_UP);
-  const app = await machine.open();
+  const running = (machine = await Machine.start(SET_UP));
+  const app = await running.open();
   await app.see(button(vi.settings.quit));
-  expect(isRunning(app.pid)).toBe(true);
+  expect(await running.isRunning()).toBe(true);
   await app.click(button(vi.settings.quit)).catch(() => undefined); // ứng dụng tắt trước khi kịp trả lời
-  await expect.poll(() => isRunning(app.pid), { timeout: 5000 }).toBe(false);
+  await expect.poll(() => running.isRunning(), { timeout: 5000 }).toBe(false);
 });
-
-function isRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}

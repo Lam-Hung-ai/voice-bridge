@@ -56,12 +56,12 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: arch
-          path: package
+          path: /tmp/package # ngoài thư mục làm việc, vì bước checkout dọn sạch chỗ đó
       - name: Install the package with only its own dependencies
         run: |
-          (cd package && sha256sum --check SHA256SUMS)
+          (cd /tmp/package && sha256sum --check SHA256SUMS)
           pacman -Syu --noconfirm
-          pacman -U --noconfirm package/*.pkg.tar.zst
+          pacman -U --noconfirm /tmp/package/*.pkg.tar.zst
           for program in voice-bridge vbctl; do
             if ldd "/usr/bin/$program" | grep 'not found'; then exit 1; fi
           done
@@ -89,7 +89,7 @@ jobs:
           sudo -u tester --set-home env MISE_TRUSTED_CONFIG_PATHS="$PWD" MISE_ENABLE_TOOLS=node,pnpm VOICE_BRIDGE_APP=/usr/bin/voice-bridge \
             mise exec -- sh -c 'pnpm install --frozen-lockfile && pnpm test:native'
       - name: Upgrade and remove the package while the app is running
-        run: packaging/arch/test-lifecycle.sh package/*.pkg.tar.zst tester
+        run: packaging/arch/test-lifecycle.sh /tmp/package/*.pkg.tar.zst tester
 
   draft:
     if: github.ref_type == 'tag'
