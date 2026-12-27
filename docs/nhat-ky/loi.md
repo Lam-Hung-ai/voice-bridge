@@ -78,6 +78,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | L-S2-02 | Nghiêm trọng | Trên macOS **engine tắt ngay lúc bật**: `fchmod on sockets is not supported on this platform` | Job `native (macos-26)` của PR #11, bài `crates/engine/tests/engine/` | S2 | Đã sửa (`create()` trong `server.rs`) |
 | L-S2-03 | Trung bình | Màn hình làm việc **không có khay** (GNOME mặc định) thì không có chỗ nào để thoát ứng dụng hay bật khởi động cùng máy | Đọc mã: hai việc đó chỉ có ở menu khay. Cửa sổ vẫn mở lại được bằng cách mở ứng dụng lần nữa. Cần có trong màn hình cài đặt | S5 | Mới |
 | L-S2-04 | Trung bình | Thông báo lúc nhấn, nhả F9 chỉ có tiếng Việt | `press()`, `release()` trong `dictation.rs`. Khung nổi sẽ thay các thông báo này | S3 | Mới |
+| L-S2-05 | Cao | **Mất từ mà không báo.** Trang bị đứng lâu thì hụt tiếng giữa câu; engine biết (`hut_tieng` lớn hơn 0) nhưng vẫn trả chữ như thể đủ câu | CI của PR #11, commit `dda2bb7`, nhóm `claude`: lượt đầu mất 1 từ, có 1 lần hụt, trang mở micro mất 653 ms thay vì 315. Sáu lần CI trước và 55 lượt trên máy này đều không hụt. Đừng báo mọi lần hụt: trên trang thật từng có 3 lần hụt trong 20 lượt mà không mất chữ ([11](../11-dut-tu-va-bo-dem-chromium.md)). Bản thu còn đủ nên có thể tự phát lại | S4 | Mới |
 
 ## S3 phát hiện
 
