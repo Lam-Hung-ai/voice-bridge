@@ -2,6 +2,20 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 27/12/2026: chọn nguồn, và trang chat tự mở khi cần
+
+Extension không đổi, vẫn là 0.27.0.
+
+- **Trước:** ứng dụng luôn mở Claude và Grok bằng Chrome, profile mặc định. Trình duyệt đang tắt mà nhấn phím thì chỉ báo lỗi. Mở trang chat thì cửa sổ đó giành focus khoảng 0,1 giây. Brave không được nhận là trình duyệt.
+- **Đã đổi:**
+  - Lần đầu mở, ứng dụng nói rõ giọng nói đi đâu và rủi ro với tài khoản, rồi hỏi "Bạn đang dùng Claude ở đâu?". Chưa đồng ý thì không mở micro.
+  - Mục Trang chat trong cửa sổ chính: thứ tự, trình duyệt và tài khoản, thêm, bỏ. Cần đăng nhập thì có nút đưa đúng trang đó ra, xong thì tự ẩn.
+  - **Nhấn phím khi trình duyệt đang tắt thì nói được ngay**: tiếng được thu từ lúc nhấn, trang mở sau lưng.
+  - Cửa sổ chat mở thẳng vào chỗ ẩn, ô đang gõ không mất focus.
+  - Trình duyệt chưa cài extension thì nói rõ; cài xong thì trang tự mở lại.
+- **Bài thử bắt được:** giữ `borrow` suốt một vòng lặp `for` có `.await`, clippy không thấy. Bộ thử bỏ sót tiến trình có tên lạ khi dọn dẹp.
+- **Đã thử:** `cargo e2e opening`, nhóm mới, chạy Chrome, Chromium và Brave thật trong một Hyprland riêng. **Chưa thử:** trang chat thật với bản này, đăng nhập thật qua nút mới, Edge, Windows và macOS (hai hệ này chưa có mã mở cửa sổ chat).
+
 ## 27/12/2026: màn hình cài đặt
 
 - **Trước:** muốn đổi phím, ngôn ngữ hay thời hạn lịch sử phải sửa tệp JSON rồi mở lại ứng dụng.

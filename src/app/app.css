@@ -37,12 +37,6 @@ li {
   border-bottom: 1px solid light-dark(#e5e7eb, #374151);
 }
 
-.ready {
-  color: var(--ok);
-}
-
-.opening,
-.noDictation,
 .last-turn {
   color: var(--muted);
 }

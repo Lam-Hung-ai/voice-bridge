@@ -30,9 +30,10 @@ const running = (history: Partial<HistoryState> | null) => ({
 });
 const change = (view: unknown) => act(() => emit("engine-view", view));
 
+const NOW = Date.now(); // một lần thôi: gọi hai lần thì hai câu giống nhau có thể lệch 1 ms
 const spoken = (id: number, words: string): Entry => ({
   id,
-  at: Date.now(),
+  at: NOW,
   audioSeconds: 2,
   kind: "spoken",
   text: words,
@@ -41,7 +42,7 @@ const spoken = (id: number, words: string): Entry => ({
 });
 const failed = (id: number): Entry => ({
   id,
-  at: Date.now(),
+  at: NOW,
   audioSeconds: 2,
   kind: "failed",
   code: "PAGE_NOT_READY",

@@ -1,5 +1,5 @@
 import { useMessages } from "../../shared/i18n";
-import type { EngineState, EngineView } from "../../shared/ipc/engine-view";
+import type { EngineState, EngineView, SourceStatus } from "../../shared/ipc/engine-view";
 import type { ErrorCode } from "../../shared/ipc/error-codes";
 import { useEngineView } from "../../shared/ipc/use-engine-view";
 
@@ -33,24 +33,25 @@ function Body({ view }: { view: EngineView }) {
   }
 }
 
+/** Trang đang đóng hoặc đang mở thì vẫn nói được: engine nghe trước, rồi đợi trang sau. */
+const WILL_WORK: readonly SourceStatus[] = ["ready", "failing", "opening", "closed"];
+
+function problemOf({ extension, sources }: EngineState): ErrorCode | null {
+  // Trình duyệt đang tắt thì extension cũng không nối: đó không phải lỗi, nhấn phím là trang tự mở.
+  if (extension === "disconnected" && sources.some(({ status }) => WILL_WORK.includes(status))) {
+    return null;
+  }
+  if (extension !== "connected") return EXTENSION_PROBLEM[extension];
+  return sources.length === 0 ? "NO_CHAT_PAGE" : null;
+}
+
 function Running({ state }: { state: EngineState }) {
   const text = useMessages();
-  const { extension, sources } = state;
-  if (extension !== "connected") {
-    return <p role="alert">{text.errors[EXTENSION_PROBLEM[extension]]}</p>;
-  }
-  if (sources.length === 0) return <p role="alert">{text.errors.NO_CHAT_PAGE}</p>;
+  const problem = problemOf(state);
+  if (problem) return <p role="alert">{text.errors[problem]}</p>;
   return (
     <>
       <Activity state={state} />
-      <ul aria-label={text.sourcesLabel}>
-        {sources.map(({ host, status }) => (
-          <li key={host}>
-            <span>{host}</span>
-            <span className={status}>{text.source[status]}</span>
-          </li>
-        ))}
-      </ul>
       <LastTurn turn={state.lastTurn} />
     </>
   );
@@ -60,8 +61,15 @@ function Activity({ state }: { state: EngineState }) {
   const text = useMessages();
   if (state.recording) return <p role="status">{text.listening}</p>;
   if (state.processing) return <p role="status">{text.processing}</p>;
-  const usable = state.sources.some((source) => source.status === "ready");
-  return usable && <Ready talkKey={state.talkKey} />;
+  const statuses = state.sources.map(({ status }) => status);
+  if (!statuses.some((status) => WILL_WORK.includes(status))) return null;
+  const opening = statuses.includes("opening") && !statuses.includes("ready");
+  return (
+    <>
+      <Ready talkKey={state.talkKey} />
+      {opening && <p role="status">{text.openingPages}</p>}
+    </>
+  );
 }
 
 /** `null`: engine đang chạy không tự nghe phím nào, nên không có gì để hướng dẫn. */

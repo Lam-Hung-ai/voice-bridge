@@ -38,7 +38,7 @@ export const engineStateSchema = z.strictObject({
   sources: z.array(
     z.strictObject({
       host: z.string(),
-      status: z.enum(["opening", "ready", "noDictation"]),
+      status: z.enum(["closed", "opening", "noExtension", "ready", "noDictation", "failing"]),
     }),
   ),
   recording: z
@@ -76,6 +76,7 @@ export const engineViewSchema = z.discriminatedUnion("kind", [
 ]);
 
 export type EngineState = z.infer<typeof engineStateSchema>;
+export type SourceStatus = EngineState["sources"][number]["status"];
 export type EngineView = z.infer<typeof engineViewSchema>;
 export type KeyStatus = z.infer<typeof keyStatusSchema>;
 export type HistoryState = z.infer<typeof historyStateSchema>;

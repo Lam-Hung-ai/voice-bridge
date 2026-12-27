@@ -16,7 +16,9 @@ Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đ�
 | `crates/engine/src/client.rs` | Gọi engine: `Client::ask`, `Client::watch` | Bên gọi |
 | `crates/engine/src/dictation.rs` | Một hàng đợi cho phím, nút, khóa màn hình, máy ngủ; chữ đi đâu | Trong engine |
 | `crates/engine/src/notifier.rs` | Thông báo của hệ thống khi không có khung nổi | `vbctl serve` |
-| `crates/engine/src/chat_pages.rs` | Mở và đóng cửa sổ chat | Bên gọi |
+| `crates/engine/src/chat_pages.rs` | Mở, ẩn, hiện, đóng cửa sổ chat, và nhớ cửa sổ nào của trang nào | Engine và `vbctl` |
+| `crates/engine/src/engine/sources.rs` | Nguồn đã chọn: mở sẵn, mở lại khi nhấn phím, đưa ra để đăng nhập | Trong engine |
+| `crates/engine/src/browsers.rs` | Tìm trình duyệt và profile, chỉ đọc tên | Ứng dụng |
 | `crates/engine/src/main.rs` | Lệnh `vbctl`: đọc tham số, in kết quả | Bên gọi |
 | `crates/engine/src/desktop/`, `mic/` | Phần riêng từng hệ điều hành. `desktop` gồm `ChatWindows` (cửa sổ chat) và `UserDesktop` (phím, clipboard, dán, khóa màn hình, thông báo): `hyprland/`, `logind.rs`, `portable.rs` cho Windows và macOS | |
 | `crates/native/` | Vài lời gọi hệ điều hành không thư viện an toàn nào có. **Crate duy nhất được dùng `unsafe`** | |
@@ -143,7 +145,24 @@ Vì vậy phần "xả" sau **âm cuối** khoảng **220 ms** (HANG 120 + TAIL 
 
 ### Chọn trang: `plan()`
 - Có chỉ định trang: `[h, h]`, tức thử lại một lần trên chính nó.
-- Không chỉ định: xếp theo (vừa hỏng trong 10 phút, chưa sẵn sàng, thứ tự `SITES` = Claude, Grok, ChatGPT, Gemini).
+- Không chỉ định: xếp theo (vừa hỏng trong 10 phút, chưa sẵn sàng, thứ tự người dùng xếp, thứ tự `Site::ALL` = Claude, Grok, ChatGPT, Gemini).
+
+### Nguồn đã chọn (`engine/sources.rs`)
+Nguồn là bộ ba (trang, trình duyệt, profile) trong tệp cài đặt, cái đầu là nguồn chính. Mỗi trang chỉ dùng một tài khoản.
+
+| Lúc | Engine làm |
+|---|---|
+| Vừa bật, hoặc vừa đổi nguồn | Đóng cửa sổ của nguồn đã bỏ, mở nguồn còn thiếu, lần lượt từng cái |
+| Nhấn phím mà **còn trang dùng được** | Dùng trang đó ngay. Xong câu mới mở lại nguồn đang đóng |
+| Nhấn phím mà **chưa trang nào dùng được** (`plan_or_open()` trả `None`) | Thu tiếng ngay, mở trang sau lưng, khung nổi báo `openingPage`. Trang nào dùng được trước thì dùng trang đó |
+| Trang hay trình duyệt bị đóng | Không làm gì cho tới lần nói sau: có thể người dùng cố ý tắt |
+| Trang nối được mà không có nút đọc chính tả | `noDictation`. Lệnh `showSource` đưa cửa sổ ra để đăng nhập, xong thì tự ẩn |
+| Mở được mà không ai nối về sau 20 giây | `noExtension`: trình duyệt đó chưa cài extension |
+| Extension nối tới mà chưa có trang nào | Nó vừa được cài, hoặc trình duyệt vừa bật. Sau 4 giây trang vẫn chưa nối thì mở lại trang, vì extension không vào được trang đã mở từ trước |
+
+- Đợi trang tối đa 20 giây. Trang mở từ trước mà không dùng được thì chỉ đợi 4 giây: nó đang cần người dùng, không phải đang tải. Hết giờ thì báo lỗi, câu nói vẫn còn để thử lại.
+- Profile hay trình duyệt đã chọn không còn trên máy thì bỏ qua nguồn đó: mở một profile lạ là trình duyệt tạo ra profile trống.
+- Trong ứng dụng desktop, chưa qua màn hình đầu (`agreedTo` trong cài đặt) thì **không mở micro**, trả `NOT_SET_UP`. `vbctl serve` không hỏi, vì nó không có màn hình nào.
 
 ### `drive()`: thử lần lượt
 Chuyển sang trang kế tiếp khi lỗi. Dừng sớm khi: đã hủy; **hai** trang trả trống (coi như không có lời nào). Còn giữ `t.best` (bản bị nghi thiếu) thì trả bản đó kèm `maybeIncomplete`.
@@ -186,12 +205,15 @@ Mẫu trả lời của `status`: `tests/contract/status.json`. Khóa trong kế
 - Đổi phím nói: đang giữ phím cũ thì dừng câu đó và vẫn lấy chữ, trả phím cũ cho hệ thống, rồi mới nghe phím mới. Tin tới muộn từ phím cũ bị bỏ.
 - Đổi thời hạn lịch sử: dọn ngay theo hạn mới. Chọn `nothing` là xóa hết, kể cả câu đang nói (câu đó vẫn ra chữ).
 
+**`showSource`** `{"op": "showSource", "site"}` đưa cửa sổ của một nguồn đã chọn ra trước mặt người dùng. Trang dùng được rồi thì lệnh này không làm gì. Đây là chỗ **duy nhất** cửa sổ chat được hiện ra, và chỉ khi người dùng bấm.
+
 **`watch`** giữ kết nối và gửi trạng thái cho giao diện, mỗi lần đổi một dòng JSON. Mẫu đủ các trường: `tests/contract/engine-state.json`.
 - Mỗi dòng là **cả trạng thái**, không phải phần thay đổi. Bên nhận chậm thì bỏ qua các bản cũ, không làm chậm lượt nói.
 - Đang thu thì gửi mỗi 50 ms, kèm thời gian và độ to giọng (0 tới 1, tiếng ồn nền là 0).
 - Không có nội dung nói, chỉ có số ký tự. Chữ chỉ đi qua lệnh `history`, và trong ứng dụng chỉ cửa sổ chính được gọi lệnh đó.
 - `recording` và `processing` có thể cùng lúc: nói câu sau khi câu trước chưa xong.
 - `overlay` là thứ khung nổi phải hiện: `hidden`, `listening`, `processing`, `openingPage`, `cancelled`, `interrupted`, `failed`, `notice`. Engine quyết cả việc bao giờ hết hiện; giao diện chỉ vẽ.
+- `sources`: nguồn đã chọn theo thứ tự người dùng xếp, rồi tới trang khác đang mở. `status`: `closed`, `opening`, `noExtension`, `ready`, `noDictation`, `failing`.
 - `talkKey` cho biết phím nói dùng được chưa, và ai đang giữ nó (`taken`). `null`: engine này không nghe phím.
 - `history` cho biết đang giữ bao lâu (`keep`), có ghi được không (`failing`), và danh sách đã đổi chưa (`revision` khác trước thì đọc lại).
 
@@ -199,11 +221,11 @@ Mẫu trả lời của `status`: `tests/contract/status.json`. Khóa trong kế
 `EngineHost` (`crates/engine/src/host.rs`) chạy engine trên một thread riêng của ứng dụng.
 - **Đã có engine khác** (`vbctl serve`) thì ứng dụng dùng cái đó, mỗi giây thử lại một lần, và thay chỗ khi cái đó tắt. Hai bên phân biệt nhau bằng tệp khóa cạnh socket (Windows: named pipe).
 - **Trạng thái luôn đọc qua socket** bằng `watch`, nên engine riêng hay `vbctl serve` đều cho kết quả như nhau.
-- **Engine riêng thì tự mở trang**, mặc định Claude và Grok, và đóng các cửa sổ chat khi ứng dụng thoát. Engine của người khác thì để yên.
+- Engine nào cũng tự mở các nguồn trong cài đặt. **Engine riêng của ứng dụng** còn đóng các cửa sổ chat khi ứng dụng thoát; engine của người khác thì để yên.
 
 Giao diện nhận `EngineView`, một trong ba dạng: `starting`, `running {state}`, `stopped {code}`. Mẫu: `tests/contract/engine-view.json`. Lệnh `engine_view` cho giá trị lúc này, sự kiện `engine-view` cho mỗi lần đổi. `tests/contract/error-codes.json` là danh sách mọi mã lỗi, để giao diện không thiếu câu nào.
 
-**Cài đặt** (`src-tauri/src/preferences.rs`): lệnh `preferences` đọc, `change_preferences {kind, value}` đổi **một mục**, sự kiện `preferences` và `interface-language` báo giá trị mới. Trình tự: kiểm giá trị, ghi tệp, báo giao diện và khay, rồi `applySettings`. Giao diện luôn hiện giá trị Rust báo lại, nên ghi hỏng thì ô tự về như cũ. "Khởi động cùng máy" hỏi thẳng hệ điều hành, không chép vào tệp. Engine chưa chạy thì nó tự đọc tệp lúc bật.
+**Cài đặt** (`src-tauri/src/preferences.rs`): lệnh `preferences` đọc, `change_preferences {kind, value}` đổi **một mục**, sự kiện `preferences` và `interface-language` báo giá trị mới. Trình tự: kiểm giá trị, ghi tệp, báo giao diện và khay, rồi `applySettings`. Giao diện luôn hiện giá trị Rust báo lại, nên ghi hỏng thì ô tự về như cũ. "Khởi động cùng máy" hỏi thẳng hệ điều hành, không chép vào tệp. Engine chưa chạy thì nó tự đọc tệp lúc bật. Màn hình đầu gửi `setUp`, vừa ghi nguồn vừa ghi là đã đồng ý. Lệnh `browser_choices` liệt kê trình duyệt và profile, `show_source` là `showSource` ở trên.
 
 ### Server ↔ extension: WebSocket
 Mỗi profile Chrome có extension là **một kết nối riêng**. `State.owner[host]` cho biết kết nối nào giữ tab đó; lệnh chỉ gửi tới kết nối ấy.
@@ -313,7 +335,10 @@ Thang có kiểm tra: chọn hết + `execCommand('delete')` → `beforeinput de
 
 Lệnh ở `dictation.rs` và `chat_pages.rs` trong `crates/engine/src/`, phần Hyprland ở `desktop/hyprland/`.
 
-- `open`: chỉ nhận bốn trang đã biết, và trang thử `http://<tên>.localhost:<cổng>/`. Mở cửa sổ kiểu ứng dụng `--app=URL#webstt` (không dùng cửa sổ thường, xem [04](04-kinh-nghiem.md), mục Chrome), dò cửa sổ vừa xuất hiện, chuyển vào `special:webstt`, trả focus. Lưu địa chỉ cửa sổ để `press_key()` dùng.
+- Mở trang: chỉ nhận bốn trang đã biết, và trang thử `http://<tên>.localhost:<cổng>/`. Mở cửa sổ kiểu ứng dụng `--app=URL#webstt` (không dùng cửa sổ thường, xem [04](04-kinh-nghiem.md), mục Chrome). Lưu địa chỉ cửa sổ để ẩn, hiện, đóng và gửi phím.
+- **Mở ngầm:** ngay trước khi mở, đặt một `hl.window_rule` có tên, chỉ khớp cửa sổ của đúng trang đó, đưa nó thẳng vào `special:webstt` và `no_initial_focus`. Cửa sổ vừa hiện thì tắt quy tắc, để không giấu nhầm cửa sổ người dùng tự mở. Nhờ vậy mở trang giữa lúc đang gõ mà ô đó không mất focus lúc nào.
+- **Nhận cửa sổ:** trình duyệt đặt tên cửa sổ ứng dụng là `<trình duyệt>-<tên miền>__<đường dẫn>-<profile>`, ví dụ `chrome-claude.ai__new-Default`, `brave-grok.com__-Default` (Chromium cũng dùng chữ `chrome`). Trước khi gửi phím, ẩn hay đóng đều kiểm lại đó còn là cửa sổ trình duyệt, vì Hyprland dùng lại địa chỉ của cửa sổ đã đóng.
+- Trình duyệt chạy trong nhóm tiến trình riêng: `Ctrl+C` ở engine không kéo theo trình duyệt của người dùng.
 - Gemini (`NEEDS_FRAMES`): tạo output headless `WEBSTT` 1280x800@15 ở tọa độ −20000, chuyển cửa sổ sang đó.
 ### Phím nói (`talk_key.rs`, `dictation.rs`, `desktop/hyprland/keys.rs`)
 Mọi thứ vào **một hàng đợi**, mỗi thứ mang giờ nó thật sự xảy ra: phím, nút trên khung nổi, `vbctl`, khóa màn hình, máy ngủ. `TalkKey` là máy trạng thái thuần, không có đồng hồ:
@@ -422,7 +447,7 @@ remember() ─ chữ hoặc mã lỗi ─▶    〃    ─▶        〃        
 | `WEBSTT_PORT`, `WEBSTT_SOCK`, `WEBSTT_STATS` | Dùng cho kiểm thử. Lịch sử luôn nằm cạnh tệp số đo, nên đổi `WEBSTT_STATS` là đổi cả hai. Đổi cổng phải sửa cả `background.js` |
 | `WEBSTT_INPUT` | Chỉ bản Python: `pipewire` (mặc định) hoặc `page` (mục 2) |
 | `WEBSTT_TAIL`, `WEBSTT_TRAIL` | Dò thông số im lặng cuối |
-| `VOICE_BRIDGE_SITES` | Trang ứng dụng desktop mở sẵn, cách nhau bằng dấu cách, mặc định `claude grok`. Để rỗng là không mở |
+| `VOICE_BRIDGE_SITES` | Thay cho nguồn trong cài đặt: tên trang, cách nhau bằng dấu cách, mở bằng `WEBSTT_BROWSER` và `WEBSTT_PROFILE`. Để rỗng là không tự mở trang nào |
 | `VOICE_BRIDGE_TALK_KEY` | Thay cho `talkKey` trong cài đặt. Để rỗng là không nghe phím nào; bài thử luôn đặt, để không giành phím của máy thật |
 | `VOICE_BRIDGE_SETTINGS`, `VOICE_BRIDGE_LOGS` | Đổi chỗ tệp cài đặt, thư mục nhật ký. Dùng cho kiểm thử |
 

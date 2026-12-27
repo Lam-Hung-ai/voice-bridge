@@ -20,9 +20,22 @@ ShellRoot {
 }
 "#;
 
-struct Desk<'a, 'b> {
-    e: &'a Env<'b>,
+pub struct Desk<'a, 'b> {
+    pub e: &'a Env<'b>,
     typed: String,
+}
+
+/// Mở một terminal ghi lại từng ký tự nó nhận, và để nó giữ focus.
+pub fn terminal<'a, 'b>(e: &'a Env<'b>) -> Res<(Desk<'a, 'b>, String)> {
+    let typed = e.path("foot.txt");
+    std::fs::write(&typed, "")?;
+    // Mở để ghi nối: bài thử cắt tệp giữa chừng mà vẫn ghi đúng chỗ.
+    let reader =
+        format!("stty raw -echo; while IFS= read -rN1 c; do printf %s \"$c\" >> {typed}; done");
+    e.spawn("foot", &["foot", "-c", "/dev/null", "bash", "-c", &reader])?;
+    let terminal = window(e, "foot")?;
+    focus(e, &terminal)?;
+    Ok((Desk { e, typed }, terminal))
 }
 
 impl Desk<'_, '_> {
@@ -32,17 +45,17 @@ impl Desk<'_, '_> {
         self.e.cli.tool("wtype", &args).map(drop)
     }
 
-    fn holding(&self, key: &str, ms: u64) -> Res<std::process::Child> {
+    pub fn holding(&self, key: &str, ms: u64) -> Res<std::process::Child> {
         let mut wtype = self.e.cli.command("wtype");
         wtype.args(["-P", key, "-s", &ms.to_string(), "-p", key]);
         Ok(wtype.stdout(Stdio::null()).stderr(Stdio::null()).spawn()?)
     }
 
-    fn state(&self) -> Res<Value> {
+    pub fn state(&self) -> Res<Value> {
         self.e.ask(&json!({"op": "watch"}))
     }
 
-    fn until(&self, what: &str, wanted: impl Fn(&Value) -> bool) -> Res<Value> {
+    pub fn until(&self, what: &str, wanted: impl Fn(&Value) -> bool) -> Res<Value> {
         nested::until(what, || self.state().ok().filter(&wanted))
     }
 
@@ -51,7 +64,7 @@ impl Desk<'_, '_> {
     }
 
     /// Chữ tới terminal, đợi tối đa vài giây; rồi dọn để thử lần sau.
-    fn received(&self, wait_ms: u64) -> Res<String> {
+    pub fn received(&self, wait_ms: u64) -> Res<String> {
         let end = Instant::now() + Duration::from_millis(wait_ms);
         let mut text = String::new();
         while text.is_empty() && Instant::now() < end {
@@ -77,11 +90,11 @@ impl Desk<'_, '_> {
     }
 }
 
-fn overlay(kind: &str) -> impl Fn(&Value) -> bool {
+pub fn overlay(kind: &str) -> impl Fn(&Value) -> bool {
     move |state| state["overlay"]["kind"] == kind
 }
 
-fn key_is(status: &str) -> impl Fn(&Value) -> bool {
+pub fn key_is(status: &str) -> impl Fn(&Value) -> bool {
     move |state| state["talkKey"]["status"]["kind"] == status
 }
 
@@ -94,16 +107,8 @@ pub fn talking(e: &mut Env, _: &Group) -> Res {
     e.write_settings(&json!({"talkKey": "F9"}))?;
     e.start_daemon()?;
     e.open_browser(Place::NestedDesktop, true)?;
-    let typed = e.path("foot.txt");
-    std::fs::write(&typed, "")?;
-    // Mở để ghi nối: bài thử cắt tệp giữa chừng mà vẫn ghi đúng chỗ.
-    let reader =
-        format!("stty raw -echo; while IFS= read -rN1 c; do printf %s \"$c\" >> {typed}; done");
-    e.spawn("foot", &["foot", "-c", "/dev/null", "bash", "-c", &reader])?;
-    let terminal = window(e, "foot")?;
+    let (d, terminal) = terminal(e)?;
     let browser = window(e, "chrom")?;
-    let d = Desk { e, typed };
-    focus(e, &terminal)?;
 
     hold_to_talk(&d, &terminal, &browser)?;
     taps(&d)?;

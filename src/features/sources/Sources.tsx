@@ -1,0 +1,146 @@
+import { useState } from "react";
+import { useMessages } from "../../shared/i18n";
+import { errorCodeOf } from "../../shared/ipc/client";
+import type { SourceStatus } from "../../shared/ipc/engine-view";
+import type { ErrorCode } from "../../shared/ipc/error-codes";
+import type { Change, Preferences } from "../../shared/ipc/preferences";
+import { showSource, SITES, type Browser, type Source } from "../../shared/ipc/sources";
+import { useEngineView } from "../../shared/ipc/use-engine-view";
+import { hostOf, siteName } from "../../shared/sites";
+import { usePlaces } from "./places";
+import { PlaceSelect } from "./PlaceSelect";
+import "./sources.css";
+
+interface Props {
+  preferences: Preferences;
+  change: (change: Change) => void;
+}
+
+/** Các trang chat đang dùng. Trang đầu là nguồn chính, các trang sau thay khi nó hỏng. */
+export function Sources({ preferences, change }: Props) {
+  const text = useMessages();
+  const view = useEngineView();
+  const browsers = usePlaces();
+  const [problem, setProblem] = useState<ErrorCode | null>(null);
+  const { sources } = preferences;
+  const states = view.kind === "running" ? view.state.sources : [];
+  const chosen = sources.map(({ site }) => hostOf(site));
+  const save = (value: Source[]) => {
+    change({ kind: "sources", value });
+  };
+  const signIn = (host: string) => {
+    setProblem(null);
+    showSource(host).catch((error: unknown) => {
+      setProblem(errorCodeOf(error));
+    });
+  };
+
+  return (
+    <section aria-label={text.sources.title} className="sources">
+      <h2>{text.sources.title}</h2>
+      <p className="hint">{text.sources.order}</p>
+      {problem && <p role="alert">{text.errors[problem]}</p>}
+      <ol>
+        {sources.map((source, index) => {
+          const host = hostOf(source.site);
+          const name = siteName(host);
+          const status = states.find((state) => state.host === host)?.status;
+          return (
+            <li key={host}>
+              <span className="name">{name}</span>
+              {browsers && (
+                <PlaceSelect
+                  label={text.sources.place(name)}
+                  value={source}
+                  browsers={browsers}
+                  onChange={(place) => {
+                    save(sources.with(index, { ...source, ...place }));
+                  }}
+                />
+              )}
+              <span className="buttons">
+                {status === "noDictation" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      signIn(host);
+                    }}
+                  >
+                    {text.sources.signIn}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={index === 0}
+                  aria-label={text.sources.moveUp(name)}
+                  onClick={() => {
+                    const others = sources.toSpliced(index, 1);
+                    save(others.toSpliced(index - 1, 0, source));
+                  }}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  disabled={sources.length === 1}
+                  aria-label={text.sources.remove(name)}
+                  onClick={() => {
+                    save(sources.toSpliced(index, 1));
+                  }}
+                >
+                  ✕
+                </button>
+              </span>
+              <Status status={status} />
+            </li>
+          );
+        })}
+        {states
+          .filter(({ host }) => !chosen.includes(host))
+          .map(({ host, status }) => (
+            <li key={host}>
+              <span className="name">{siteName(host)}</span>
+              <Status status={status} />
+            </li>
+          ))}
+      </ol>
+      <Add sources={sources} browsers={browsers} save={save} />
+    </section>
+  );
+}
+
+function Status({ status }: { status: SourceStatus | undefined }) {
+  const text = useMessages();
+  return status && <span className={`status ${status}`}>{text.sources.status[status]}</span>;
+}
+
+/** Thêm trang vào cuối, cùng chỗ với nguồn chính; ở chỗ khác thì đổi ngay trên dòng của nó. */
+function Add({
+  sources,
+  browsers,
+  save,
+}: {
+  sources: Source[];
+  browsers: Browser[] | null;
+  save: (sources: Source[]) => void;
+}) {
+  const text = useMessages();
+  const left = SITES.filter((site) => sources.every((source) => source.site !== site));
+  const [main] = sources;
+  if (!browsers || !main || left.length === 0) return null;
+  return (
+    <p className="add">
+      {left.map((site) => (
+        <button
+          key={site}
+          type="button"
+          onClick={() => {
+            save([...sources, { ...main, site }]);
+          }}
+        >
+          {text.sources.add(siteName(hostOf(site)))}
+        </button>
+      ))}
+    </p>
+  );
+}

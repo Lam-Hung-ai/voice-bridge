@@ -8,8 +8,10 @@ mod drive;
 mod memory;
 mod pages;
 mod report;
+mod sources;
 
 use crate::Object;
+use crate::chat_pages::{ChatPages, Page};
 use crate::config::Config;
 use crate::desktop::ChatWindows;
 use crate::history::{EntryId, History};
@@ -29,6 +31,7 @@ use tokio::time::{sleep, timeout};
 use voice_bridge_core::audio::Recording;
 use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_core::pacer::Pacer;
+use voice_bridge_core::sources::host_of;
 
 /// Lệnh dừng tới trước lệnh bắt đầu trong khoảng này là một cú chạm quá nhanh, không phải muốn nói.
 const STRAY_STOP: Duration = Duration::from_millis(150);
@@ -63,6 +66,16 @@ struct State {
     stray_stop: Option<Instant>,
     seq: u64,
     shown: Shown,
+    /// Người dùng đã qua màn hình đầu, xem `Config::asks_first`.
+    set_up: bool,
+    /// Nguồn người dùng chọn, cái đầu là nguồn chính.
+    chosen: Vec<Page>,
+    /// Trang -> lúc ta mở cửa sổ của nó.
+    opening: HashMap<String, Instant>,
+    /// Lần mở gần nhất không được thì vì sao.
+    not_opened: Option<Fail>,
+    /// Có lượt đang đợi trang này mở.
+    waiting_for: Option<String>,
 }
 
 /// Phần chỉ `dictation` mới biết, để giao diện hiện ra.
@@ -77,7 +90,9 @@ pub struct Shown {
 pub struct Engine {
     pub config: Config,
     pub history: History,
-    windows: Arc<dyn ChatWindows>,
+    pages: ChatPages,
+    /// Mở, đóng, hiện từng cửa sổ chat một.
+    windows_in_use: Mutex<()>,
     state: RefCell<State>,
     /// Một lượt điều khiển trang tại một thời điểm; lượt sau vẫn đang được thu.
     page: Mutex<()>,
@@ -114,12 +129,15 @@ impl Engine {
             .map_or(0, |d| d.as_millis() as u64);
         Self {
             history: History::start(config.history_dir(), config.keep_history),
-            config,
-            windows,
+            pages: ChatPages::new(windows, &config),
+            windows_in_use: Mutex::new(()),
             state: RefCell::new(State {
                 seq: seed, // số lượt không trùng với lần chạy trước mà trang còn nhớ
+                chosen: config.pages.clone(),
+                set_up: config.set_up,
                 ..State::default()
             }),
+            config,
             page: Mutex::new(()),
             tabs_changed: Notify::new(),
             changed: Rc::default(),
@@ -135,7 +153,7 @@ impl Engine {
     /// Bắt đầu nghe micro, không đợi micro mở xong: micro hỏng thì lượt tự kết thúc với lỗi.
     pub fn listen(self: &Rc<Self>) -> Result<Rc<Turn>, Fail> {
         self.must_be_free()?;
-        Ok(self.begin(self.plan(None)?, None, Mode::Dictate))
+        Ok(self.begin(self.plan_or_open(None)?, None, Mode::Dictate))
     }
 
     /// Lượt đang nghe micro, dù ai bắt đầu nó.
@@ -149,7 +167,12 @@ impl Engine {
         self.state.borrow_mut().release(t);
     }
 
-    fn begin(self: &Rc<Self>, plan: Vec<String>, file: Option<PathBuf>, mode: Mode) -> Rc<Turn> {
+    fn begin(
+        self: &Rc<Self>,
+        plan: Option<Vec<String>>,
+        file: Option<PathBuf>,
+        mode: Mode,
+    ) -> Rc<Turn> {
         let spoken = file.is_none() && mode == Mode::Dictate;
         let entry = |id| {
             spoken.then(|| Entry {
@@ -164,13 +187,17 @@ impl Engine {
         // Ghi nhận lượt ngay, trước mọi bước chờ: lệnh dừng tới sát sau vẫn thấy lượt để dừng.
         self.state.borrow_mut().recording = Some(Rc::clone(&t));
         spawn_local(Rc::clone(self).capture(Rc::clone(&t)));
-        spawn_local(Rc::clone(self).drive(Rc::clone(&t)));
+        let (this, driven) = (Rc::clone(self), Rc::clone(&t));
+        spawn_local(async move {
+            Rc::clone(&this).drive(driven).await;
+            this.open_missing().await; // nguồn dự phòng bị đóng thì mở lại lúc này, khi trang không bận nghe
+        });
         t
     }
 
     fn new_turn(
         &self,
-        plan: Vec<String>,
+        plan: Option<Vec<String>>,
         file: Option<PathBuf>,
         mode: Mode,
         recording: Rc<RefCell<Recording>>,
@@ -204,10 +231,10 @@ impl Engine {
                     "trace" => Mode::Trace,
                     _ => Mode::Dictate,
                 };
-                let mut plan = self.plan(site)?;
-                if mode != Mode::Dictate {
-                    plan.truncate(1);
-                }
+                let plan = match mode {
+                    Mode::Dictate => self.plan_or_open(site)?,
+                    Mode::Learn | Mode::Trace => Some(vec![self.first_host(site)?]),
+                };
                 Ok(self.begin(plan, file, mode).result().await)
             }
             op @ ("stop" | "cancel") => {
@@ -246,6 +273,12 @@ impl Engine {
                 Ok(self.retry_entry(id, site).await?.result().await)
             }
             op @ ("inspect" | "forget") => self.ask_page(op, site).await,
+            "showSource" => {
+                let site =
+                    site.ok_or_else(|| Fail::new(ErrorCode::BadCommand, "thiếu tên trang"))?;
+                self.show_source(host_of(site)).await?;
+                Ok(object(json!({"type": "ok"})))
+            }
             "key" => {
                 let host = self.first_host(site)?;
                 self.send(&host, &json!({"type": "focus", "id": 0, "host": host}));
@@ -271,6 +304,10 @@ impl Engine {
     }
 
     fn must_be_free(&self) -> Result<(), Fail> {
+        if self.config.asks_first && !self.state.borrow().set_up {
+            let why = "chưa chọn nguồn ở màn hình đầu của ứng dụng";
+            return Err(Fail::new(ErrorCode::NotSetUp, why));
+        }
         match self.state.borrow().recording {
             Some(_) => Err(Fail::new(
                 ErrorCode::AlreadyRecording,
@@ -291,7 +328,7 @@ impl Engine {
                 "chạm quá nhanh, hãy giữ phím trong lúc nói",
             ));
         }
-        let t = self.begin(self.plan(site)?, None, Mode::Dictate);
+        let t = self.begin(self.plan_or_open(site)?, None, Mode::Dictate);
         t.wait_ready().await;
         if t.recording.borrow().closed() || t.cancelled.get() {
             // Micro không mở được: lượt đã kết thúc với lỗi, trả chỗ cho lượt sau.
@@ -339,8 +376,17 @@ impl State {
     fn drop_tab(&mut self, host: &str) {
         self.owner.remove(host);
         self.settled.remove(host);
+        self.opening.remove(host);
         self.tabs.retain(|(h, _)| h != host);
     }
+}
+
+fn cancelled() -> Fail {
+    Fail::new(ErrorCode::Cancelled, "đã hủy")
+}
+
+fn nothing_said() -> Fail {
+    Fail::new(ErrorCode::NoSpeech, "không có tiếng nói nào trong lượt này")
 }
 
 /// Mở tệp để ghi nối, chỉ chủ tài khoản đọc được.
@@ -384,6 +430,12 @@ mod tests {
             unreachable!()
         }
         fn hide_chat(&self, _: &WindowId, _: bool) -> Done<()> {
+            unreachable!()
+        }
+        fn show_chat(&self, _: &WindowId) -> Done<()> {
+            unreachable!()
+        }
+        fn is_open(&self, _: &WindowId) -> bool {
             unreachable!()
         }
         fn close_chat(&self, _: &WindowId) -> Done<()> {

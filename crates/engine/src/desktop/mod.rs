@@ -10,6 +10,7 @@ mod portable;
 #[cfg(not(any(windows, target_os = "macos")))]
 mod unsupported;
 
+use crate::browsers::Launch;
 use crate::state::KeyStatus;
 use std::io;
 use std::sync::Arc;
@@ -35,8 +36,7 @@ pub type Result<T> = std::result::Result<T, DesktopError>;
 /// Cửa sổ ứng dụng của một trang chat.
 pub struct ChatWindow<'a> {
     pub url: &'a str,
-    /// Lệnh chạy trình duyệt; `None` là trình duyệt mặc định của lớp này.
-    pub browser: Option<&'a str>,
+    pub browser: &'a Launch,
     pub profile: &'a str,
     pub hidden: bool,
     /// Trang chỉ chạy khi cửa sổ thật sự được vẽ, nên phải ẩn theo cách vẫn vẽ.
@@ -53,6 +53,12 @@ pub trait ChatWindows: Send + Sync {
 
     /// Ẩn lại một cửa sổ đã mở.
     fn hide_chat(&self, window: &WindowId, needs_frames: bool) -> Result<()>;
+
+    /// Đưa cửa sổ ra trước mặt người dùng, để họ đăng nhập. Chỉ khi chính họ bấm.
+    fn show_chat(&self, window: &WindowId) -> Result<()>;
+
+    /// Cửa sổ này còn đó không. Mã cửa sổ có thể được dùng lại, nên phải đúng là cửa sổ trình duyệt.
+    fn is_open(&self, window: &WindowId) -> bool;
 
     fn close_chat(&self, window: &WindowId) -> Result<()>;
 

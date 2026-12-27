@@ -27,7 +27,7 @@ Trong Chrome: `ext/page.js` chạy trong trang · `ext/background.js`, `bridge.j
 ./start.sh                            # dựng vbctl, mở tmux "webstt": tab server + tab test
 target/release/vbctl status | inspect <trang> | trace <audio> <trang> | file <audio> [trang] | stats | history
 cargo e2e [nhóm...]                   # cả đường ống, ~1,5 phút, tự dựng vbctl, tách riêng khỏi máy thật; cargo e2e --help: danh sách nhóm
-cargo e2e paste keys                  # dán chữ, phím: trong một Hyprland riêng, CI không chạy được
+cargo e2e paste keys opening          # dán chữ, phím, tự mở trang: trong một Hyprland riêng, CI không chạy được
 pnpm build && cargo e2e --app [nhóm...]  # cùng bộ thử, với engine chạy trong ứng dụng desktop; `--app keys` thử cả khung nổi
 cargo e2e --exe webstt.py [nhóm...]   # cùng bộ thử, cho bản Python dự phòng; chỉ cần khi sửa ext/ hoặc chính nó
 pnpm tauri dev                        # ứng dụng desktop

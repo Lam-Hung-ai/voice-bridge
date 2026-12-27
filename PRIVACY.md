@@ -15,11 +15,12 @@ Last updated: 27 December 2026. This policy covers the Voice bridge desktop app 
 | What was on your clipboard | Putting it back after the text is inserted | Stays in the app on your computer | In memory, until something else is copied or the app closes |
 | A draft already in the message box of that chat window | So clearing the box does not lose it | The history on your computer | As long as your text, 14 days unless you change it |
 | Which buttons the page uses, and how long it takes | Finding the dictation button faster next time | The extension's own storage in your browser | Until you remove the extension |
+| The names of your browsers and browser profiles | Letting you choose where you are signed in | Stays in the app on your computer | Only your choice is saved, in the settings file |
 | Timings, for example how long a page took to answer. Never what you said | Measuring speed | A file on your computer | Until you delete it |
 
 ## History on your computer
 
-Recordings and text are kept only on this computer and are never sent to us or synced. Only your user account can open the files, but they are **not encrypted**: a person or program using your account can read them. Set `"keepHistory": "nothing"` in the settings file to turn history off. That deletes everything already kept, and from then on nothing you say is written to disk, so an unfinished sentence cannot be recovered if the app stops suddenly.
+Recordings and text are kept only on this computer and are never sent to us or synced. Only your user account can open the files, but they are **not encrypted**: a person or program using your account can read them. To turn history off, choose "Do not keep" in the app's settings. That deletes everything already kept, and from then on nothing you say is written to disk, so an unfinished sentence cannot be recovered if the app stops suddenly.
 
 ## What the extension does and does not do
 
@@ -61,11 +62,12 @@ Cập nhật: 27/12/2026. Áp dụng cho ứng dụng Voice bridge và tiện í
 | Nội dung đang có trên clipboard | Trả lại sau khi chèn chữ | Chỉ ở trong ứng dụng trên máy bạn | Trong bộ nhớ, tới khi bạn sao chép thứ khác hoặc tắt ứng dụng |
 | Bản nháp có sẵn trong ô nhập của cửa sổ chat đó | Để khi dọn ô nhập không làm mất | Lịch sử trên máy bạn | Như chữ của bạn, 14 ngày nếu bạn không đổi |
 | Trang dùng nút nào, mất bao lâu | Lần sau tìm nút đọc chính tả nhanh hơn | Kho riêng của tiện ích trong trình duyệt | Tới khi bạn gỡ tiện ích |
+| Tên các trình duyệt và profile trên máy bạn | Để bạn chọn nơi mình đã đăng nhập | Ở trong ứng dụng trên máy bạn | Chỉ lưu lựa chọn của bạn, trong tệp cài đặt |
 | Số đo thời gian, ví dụ trang trả lời sau bao lâu. Không bao giờ có nội dung nói | Đo tốc độ | Một tệp trên máy bạn | Tới khi bạn xóa |
 
 ## Lịch sử trên máy bạn
 
-Bản thu và chữ chỉ nằm trên máy này, không bao giờ gửi cho chúng tôi hay đồng bộ đi đâu. Chỉ tài khoản của bạn mở được các tệp đó, nhưng chúng **không được mã hóa**: người hoặc chương trình dùng tài khoản của bạn vẫn đọc được. Muốn tắt, đặt `"keepHistory": "nothing"` trong tệp cài đặt. Khi đó mọi thứ đã giữ bị xóa, và từ đó không có gì bạn nói được ghi ra đĩa, nên ứng dụng tắt đột ngột thì không khôi phục được câu đang nói dở.
+Bản thu và chữ chỉ nằm trên máy này, không bao giờ gửi cho chúng tôi hay đồng bộ đi đâu. Chỉ tài khoản của bạn mở được các tệp đó, nhưng chúng **không được mã hóa**: người hoặc chương trình dùng tài khoản của bạn vẫn đọc được. Muốn tắt, chọn "Không lưu" trong phần Cài đặt của ứng dụng. Khi đó mọi thứ đã giữ bị xóa, và từ đó không có gì bạn nói được ghi ra đĩa, nên ứng dụng tắt đột ngột thì không khôi phục được câu đang nói dở.
 
 ## Tiện ích làm gì và không làm gì
 

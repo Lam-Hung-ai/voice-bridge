@@ -1,0 +1,107 @@
+.sources h2,
+.welcome h2 {
+  margin: 1.5rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+.sources .hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.sources ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sources li {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.sources .name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.sources .buttons {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.sources .status {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.sources .status::before {
+  content: "●";
+  margin-right: 0.4rem;
+}
+
+.sources .status.ready {
+  color: var(--ok);
+}
+
+.sources .status.noDictation,
+.sources .status.noExtension,
+.sources .status.failing {
+  color: var(--bad);
+}
+
+.sources .add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0;
+}
+
+.welcome li {
+  display: list-item;
+  margin-left: 1.1rem;
+  padding: 0.2rem 0;
+  border: 0;
+  list-style: disc;
+}
+
+.welcome form {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.welcome .where {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+.welcome fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.welcome legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+}
+
+.welcome .primary {
+  padding: 0.45rem 1.1rem;
+  color: light-dark(#fff, #111827);
+  background: var(--ok);
+  border-color: transparent;
+  font-size: 1rem;
+}
+
+.welcome .primary:disabled {
+  opacity: 0.5;
+}

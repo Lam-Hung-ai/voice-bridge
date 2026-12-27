@@ -1,52 +1,28 @@
 import { useEffect, useState } from "react";
 import { useMessages } from "../../shared/i18n";
-import { errorCodeOf } from "../../shared/ipc/client";
 import type { ErrorCode } from "../../shared/ipc/error-codes";
+import type { Change, Preferences } from "../../shared/ipc/preferences";
 import { useEngineView } from "../../shared/ipc/use-engine-view";
-import { changePreferences, followPreferences, type Change, type Preferences } from "./preferences";
 import { shortcutOf } from "./shortcut";
 import "./settings.css";
-
-export function Settings() {
-  const text = useMessages();
-  const [preferences, setPreferences] = useState<Preferences | null>(null);
-  const [problem, setProblem] = useState<ErrorCode | null>(null);
-
-  useEffect(
-    () =>
-      followPreferences(setPreferences, (error) => {
-        setProblem(errorCodeOf(error));
-      }),
-    [],
-  );
-
-  // Giao diện không tự coi là đã đổi: ô nào cũng hiện đúng giá trị Rust báo lại, nên ghi hỏng thì ô tự về như cũ.
-  const change = (wanted: Change) => {
-    setProblem(null);
-    changePreferences(wanted).catch((error: unknown) => {
-      setProblem(errorCodeOf(error));
-    });
-  };
-
-  return (
-    <section aria-label={text.settings.title} className="settings">
-      <h2>{text.settings.title}</h2>
-      {problem && <p role="alert">{text.errors[problem]}</p>}
-      {preferences && (
-        <>
-          <TalkKey preferences={preferences} change={change} />
-          <Language preferences={preferences} change={change} />
-          <KeepHistory preferences={preferences} change={change} />
-          <StartAtLogin preferences={preferences} change={change} />
-        </>
-      )}
-    </section>
-  );
-}
 
 interface Row {
   preferences: Preferences;
   change: (change: Change) => void;
+}
+
+export function Settings({ preferences, problem, change }: Row & { problem: ErrorCode | null }) {
+  const text = useMessages();
+  return (
+    <section aria-label={text.settings.title} className="settings">
+      <h2>{text.settings.title}</h2>
+      {problem && <p role="alert">{text.errors[problem]}</p>}
+      <TalkKey preferences={preferences} change={change} />
+      <Language preferences={preferences} change={change} />
+      <KeepHistory preferences={preferences} change={change} />
+      <StartAtLogin preferences={preferences} change={change} />
+    </section>
+  );
 }
 
 function TalkKey({ preferences, change }: Row) {

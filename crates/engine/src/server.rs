@@ -2,7 +2,7 @@
 
 use crate::Object;
 use crate::client::{MAX_LINE, name};
-use crate::config::{Config, beside};
+use crate::config::{self, Config, beside};
 use crate::desktop::{self, Desktop, UserDesktop};
 use crate::dictation::{Command, Dictation};
 use crate::engine::Engine;
@@ -141,6 +141,8 @@ async fn run(server: Server, desktop: Arc<dyn Desktop>, stop: impl Future<Output
     });
     let e = Rc::clone(&engine);
     spawn_local(async move { e.report_changes().await });
+    let e = Rc::clone(&engine);
+    spawn_local(async move { e.open_missing().await }); // mở sẵn, để câu đầu tiên không phải đợi
     log::info!("engine sẵn sàng");
     stop.await;
     engine.history.flush().await;
@@ -236,11 +238,19 @@ fn talk(dictation: &Dictation, request: &Object) -> Object {
 }
 
 /// Lệnh `applySettings`: giao diện vừa ghi tệp cài đặt. Nội dung lấy từ tệp chứ không từ lệnh, để engine nào cũng thấy như nhau.
-async fn apply_settings(engine: &Engine, dictation: &Rc<Dictation>) -> Object {
+async fn apply_settings(engine: &Rc<Engine>, dictation: &Rc<Dictation>) -> Object {
     let file = engine.config.settings_file.clone();
-    match spawn_blocking(move || settings::load(&file)).await {
-        Ok(Ok(loaded)) => {
-            dictation.apply(&loaded.settings);
+    let read = move || {
+        let loaded = settings::load(&file)?;
+        let pages = config::pages(&loaded.settings);
+        Ok::<_, io::Error>((loaded.settings, pages))
+    };
+    match spawn_blocking(read).await {
+        Ok(Ok((settings, pages))) => {
+            dictation.apply(&settings);
+            engine.set_up(settings.is_set_up());
+            let engine = Rc::clone(engine);
+            spawn_local(async move { engine.choose_sources(pages).await }); // mở trình duyệt mất vài giây, đừng bắt giao diện đợi
             object(json!({"type": "ok"}))
         }
         Ok(Err(e)) => {

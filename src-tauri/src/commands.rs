@@ -5,6 +5,7 @@ use tauri::State;
 use tokio::sync::watch;
 use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_engine::Fail;
+use voice_bridge_engine::browsers::{self, Browser};
 use voice_bridge_engine::client::Client;
 use voice_bridge_engine::dictation::Command;
 use voice_bridge_engine::history::{EntryId, HistoryPage};
@@ -70,4 +71,20 @@ pub async fn history_page(
 pub async fn retry_entry(entry: EntryId, client: State<'_, Client>) -> Result<(), CommandError> {
     client.retry_entry(entry, None).await?;
     Ok(())
+}
+
+/// Trình duyệt và tài khoản đang có trên máy. Chỉ có tên, không có gì khác của chúng.
+#[tauri::command]
+pub async fn browser_choices() -> Result<Vec<Browser>, CommandError> {
+    let found = tauri::async_runtime::spawn_blocking(browsers::installed).await;
+    found.map_err(|e| {
+        log::error!("việc tìm trình duyệt bị ngắt: {e}");
+        ErrorCode::Internal.into()
+    })
+}
+
+/// Đưa cửa sổ của một nguồn đã chọn ra để đăng nhập. Đăng nhập xong thì engine tự ẩn nó.
+#[tauri::command]
+pub async fn show_source(host: String, client: State<'_, Client>) -> Result<(), CommandError> {
+    Ok(client.show_source(&host).await?)
 }

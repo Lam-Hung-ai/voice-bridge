@@ -1,6 +1,6 @@
 //! Điều khiển một lượt nói trên trang: từng lần thử, thử lại, chuyển trang, nhận chữ về.
 
-use super::{Engine, flag, millis, number, private_append, text, within};
+use super::{Engine, cancelled, flag, millis, nothing_said, number, private_append, text, within};
 use crate::Object;
 use crate::turn::{Attempt, Fail, Mode, Turn};
 use base64::Engine as _;
@@ -97,10 +97,23 @@ impl Engine {
         if t.stopped_at.get().is_none() {
             t.wait_ready().await; // chưa có micro thì đừng đụng tới trang
         }
+        if t.plan().is_empty() {
+            match self.wait_for_a_page(&t).await {
+                Ok(plan) => t.set_plan(plan),
+                Err(e) => {
+                    log::warn!("{} {}", e.code.as_str(), e.message);
+                    t.finish(e.to_object());
+                    if t.file.is_some() {
+                        t.cancel();
+                    }
+                    return;
+                }
+            }
+        }
         let mut last_error = Fail::new(ErrorCode::NoChatPage, "chưa mở trang nào");
         let mut empty = 0;
-        let same_site = t.plan.windows(2).all(|w| w[0] == w[1]);
-        for (n, host) in t.plan.iter().enumerate() {
+        let same_site = t.plan().windows(2).all(|w| w[0] == w[1]);
+        for (n, host) in t.plan().iter().enumerate() {
             if t.cancelled.get() {
                 break;
             }
@@ -119,7 +132,7 @@ impl Engine {
                     "hai trang đều không nghe ra lời nào",
                 );
                 s.failed.remove(host);
-                s.failed.remove(&t.plan[0]);
+                s.failed.remove(&t.plan()[0]);
                 break;
             }
             if give_up {
@@ -240,7 +253,7 @@ impl Engine {
                 let why = if t.cancelled.get() {
                     cancelled()
                 } else {
-                    Fail::new(ErrorCode::NoSpeech, "không có tiếng nói nào trong lượt này")
+                    nothing_said()
                 };
                 t.finish(why.to_object());
             }
@@ -359,7 +372,7 @@ impl Engine {
             r.insert("maybeIncomplete".into(), json!(true));
         }
         if !learn && looks_cut(text(&r, "text"), &rec) {
-            let elsewhere = t.plan.get(n + 1).is_some_and(|h| *h != a.host);
+            let elsewhere = t.plan().get(n + 1).is_some_and(|h| *h != a.host);
             if elsewhere && rec.seconds() < 20.0 {
                 let chars = text(&r, "text").chars().count();
                 t.best.replace(Some(r));
@@ -447,10 +460,10 @@ impl Engine {
         }
         r.insert("targetBufferMs".into(), json!(stats.want));
         r.insert("quietGaps".into(), json!(stats.quiet_gaps));
-        if a.host != t.plan[0] {
+        if a.host != t.plan()[0] {
             r.insert(
                 "failover".into(),
-                json!(format!("{} -> {}", t.plan[0], a.host)),
+                json!(format!("{} -> {}", t.plan()[0], a.host)),
             );
         }
         r.insert("segments".into(), json!(a.segments.get()));
@@ -521,10 +534,6 @@ impl Attempt {
 
 fn retry(code: ErrorCode, message: impl Into<String>) -> Object {
     Fail::retry(code, message).to_object()
-}
-
-fn cancelled() -> Fail {
-    Fail::new(ErrorCode::Cancelled, "đã hủy")
 }
 
 fn encode(frame: Option<&Frame>) -> String {

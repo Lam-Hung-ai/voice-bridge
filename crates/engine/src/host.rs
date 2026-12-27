@@ -2,7 +2,7 @@
 //!
 //! Đang có engine khác (`vbctl serve`) thì dùng cái đó, và thay chỗ khi nó tắt.
 
-use crate::chat_pages::{ChatPages, Progress};
+use crate::chat_pages::ChatPages;
 use crate::client::{Client, ClientError};
 use crate::config::Config;
 use crate::desktop;
@@ -30,11 +30,7 @@ pub struct EngineHost {
 }
 
 impl EngineHost {
-    /// `sites`: các trang mở sẵn khi engine này là cái đang chạy.
-    pub fn start(
-        config: Config,
-        sites: Vec<String>,
-    ) -> io::Result<(Self, watch::Receiver<EngineView>)> {
+    pub fn start(config: Config) -> io::Result<(Self, watch::Receiver<EngineView>)> {
         let (stop, stopped) = oneshot::channel();
         let (view, views) = watch::channel(EngineView::Starting);
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -46,7 +42,7 @@ impl EngineHost {
                 let life = async {
                     let client = Client::new(config.endpoint.clone());
                     tokio::select! {
-                        () = keep_running(&config, &client, &sites, stopped, &view) => {}
+                        () = keep_running(&config, stopped, &view) => {}
                         never = follow(&client, &view) => match never {},
                     }
                 };
@@ -74,8 +70,6 @@ impl EngineHost {
 
 async fn keep_running(
     config: &Config,
-    client: &Client,
-    sites: &[String],
     mut stopped: oneshot::Receiver<()>,
     view: &watch::Sender<EngineView>,
 ) {
@@ -83,15 +77,10 @@ async fn keep_running(
     loop {
         match Server::bind(config.up_to_date()).await {
             Ok(server) => {
-                let pages = ChatPages::new(client.clone(), desktop::detect(), config);
-                let stop = async {
-                    let _ = stopped.await; // bên gọi biến mất cũng là phải tắt
-                };
-                tokio::select! {
-                    () = server.run(stop) => {}
-                    never = open(&pages, sites) => match never {},
-                }
-                match pages.close(&[]) {
+                // Bên gọi biến mất cũng là phải tắt.
+                server.run(async { drop(stopped.await) }).await;
+                let pages = ChatPages::new(desktop::detect(), config);
+                match pages.close_all() {
                     // Hệ này chưa mở được cửa sổ chat, nên cũng không có gì để đóng.
                     Err(e) if e.code == ErrorCode::Unsupported => {}
                     Err(e) => log::warn!("chưa đóng hết cửa sổ chat: {e}"),
@@ -115,22 +104,6 @@ async fn keep_running(
             () = sleep(RETRY) => {}
         }
     }
-}
-
-/// Mở sẵn các trang, rồi đứng yên để không làm dừng engine đang chạy cùng.
-async fn open(pages: &ChatPages, sites: &[String]) -> Infallible {
-    let sites: Vec<&str> = sites.iter().map(String::as_str).collect();
-    let report = |site: &str, progress: Progress| match progress {
-        Progress::AlreadyOpen | Progress::Ready => log::info!("{site}: sẵn sàng"),
-        Progress::Failed(e) => log::warn!("{site}: không mở được: {e}"),
-        Progress::NotReady => log::warn!("{site}: mở được nhưng chưa thấy nút đọc chính tả"),
-    };
-    if !sites.is_empty()
-        && let Err(e) = pages.open(&sites, report).await
-    {
-        log::warn!("không mở được trang chat: {e}");
-    }
-    std::future::pending().await
 }
 
 /// Luôn đọc trạng thái qua socket, để engine riêng và `vbctl serve` cho kết quả như nhau.
