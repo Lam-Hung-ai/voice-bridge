@@ -82,6 +82,7 @@ Hai cờ: `stopping` (đã nhả phím và lấy hết phần kẹt trong bộ �
 
 ### `Mic`, `take_frames()`: thu
 - Linux: `pw-record` với `node.dont-fallback` và `node.dont-reconnect`, để rút micro thì báo lỗi thay vì âm thầm đổi thiết bị. Windows và macOS: `handy-recorder`, chưa chạy thử.
+- **Thu bằng micro nào** (`mic::choose`): đúng cái người dùng chọn nếu đang cắm, không thì micro mặc định của hệ thống. Không bao giờ là đường thu tiếng loa. Đổi cài đặt thì có tác dụng từ câu sau.
 - `file`: giải mã hết rồi phát ra **đúng nhịp thời gian thực**; hết file coi như nhả phím.
 - Sau khi nhả phím: bỏ qua 2 khung (còn nằm trong bộ đệm), rồi dừng khi đã im 120 ms (`HANG`) hoặc quá 300 ms (`AFTER_RELEASE`). Dứt lời từ trước khi nhả thì chỉ mất khoảng 60 ms; số thật nằm ở `thu_them`.
 - Hủy thì lấy nốt 60 ms còn trong bộ đệm rồi dừng, để hoàn tác không cụt từ cuối.
@@ -227,7 +228,7 @@ Mẫu trả lời của `status`: `tests/contract/status.json`. Khóa trong kế
 
 Giao diện nhận `EngineView`, một trong ba dạng: `starting`, `running {state}`, `stopped {code}`. Mẫu: `tests/contract/engine-view.json`. Lệnh `engine_view` cho giá trị lúc này, sự kiện `engine-view` cho mỗi lần đổi. `tests/contract/error-codes.json` là danh sách mọi mã lỗi, để giao diện không thiếu câu nào.
 
-**Cài đặt** (`src-tauri/src/preferences.rs`): lệnh `preferences` đọc, `change_preferences {kind, value}` đổi **một mục**, sự kiện `preferences` và `interface-language` báo giá trị mới. Trình tự: kiểm giá trị, ghi tệp, báo giao diện và khay, rồi `applySettings`. Giao diện luôn hiện giá trị Rust báo lại, nên ghi hỏng thì ô tự về như cũ. "Khởi động cùng máy" hỏi thẳng hệ điều hành, không chép vào tệp. Engine chưa chạy thì nó tự đọc tệp lúc bật. Màn hình đầu gửi `setUp`, vừa ghi nguồn vừa ghi là đã đồng ý. Lệnh `browser_choices` liệt kê trình duyệt và profile, `show_source` là `showSource` ở trên.
+**Cài đặt** (`src-tauri/src/preferences.rs`): lệnh `preferences` đọc, `change_preferences {kind, value}` đổi **một mục**, sự kiện `preferences` và `interface-language` báo giá trị mới. Trình tự: kiểm giá trị, ghi tệp, báo giao diện và khay, rồi `applySettings`. Giao diện luôn hiện giá trị Rust báo lại, nên ghi hỏng thì ô tự về như cũ. "Khởi động cùng máy" hỏi thẳng hệ điều hành, không chép vào tệp. Engine chưa chạy thì nó tự đọc tệp lúc bật. Màn hình đầu gửi `setUp`, vừa ghi nguồn vừa ghi là đã đồng ý. Lệnh `browser_choices` liệt kê trình duyệt và profile, `microphones` liệt kê micro đang cắm. Đổi micro thì giao diện chỉ gửi ID, và Rust chỉ nhận ID nó vừa thấy, vì ID đi vào dòng lệnh `pw-record`. `show_source` là `showSource` ở trên.
 
 ### Server ↔ extension: WebSocket
 Mỗi profile Chrome có extension là **một kết nối riêng**. `State.owner[host]` cho biết kết nối nào giữ tab đó; lệnh chỉ gửi tới kết nối ấy.
@@ -448,7 +449,7 @@ remember() ─ chữ hoặc mã lỗi ─▶    〃    ─▶        〃        
 |---|---|
 | `$XDG_RUNTIME_DIR/webstt.sock` | Socket lệnh. Thiếu biến này thì dùng `/run/user/<uid>` |
 | `….sock.lock` / `.pages` / `.nid` | Khóa một phiên bản / cửa sổ chat đang mở và mã ghép cặp, tệp 0600 (Windows: `chat-pages.json` cạnh tệp số đo) / ID thông báo |
-| `~/.config/voice-bridge/settings.json` | Cài đặt: `language` (`system`, `vi`, `en`), `talkKey` (mặc định `F9`, ví dụ `Ctrl+Alt+Space`), `keepHistory` (`nothing`, `oneDay`, `fourteenDays` là mặc định, `forever`) |
+| `~/.config/voice-bridge/settings.json` | Cài đặt: `language` (`system`, `vi`, `en`), `talkKey` (mặc định `F9`, ví dụ `Ctrl+Alt+Space`), `microphone` (`{id, name}`, `null` là theo hệ thống; `id` trên Linux là tên nguồn trong `pactl list sources`), `overlayPosition` (`bottom` là mặc định, `top`), `keepHistory` (`nothing`, `oneDay`, `fourteenDays` là mặc định, `forever`) |
 | `~/.local/state/voice-bridge/turns.jsonl` | Số đo từng lượt, **không có nội dung nói** |
 | `~/.local/state/voice-bridge/logs/` | Nhật ký của ứng dụng desktop, tối đa 4 tệp, mỗi tệp 1 MB. **Không có nội dung nói.** `vbctl serve` in ra màn hình, không ghi tệp |
 | `~/.local/state/voice-bridge/history/` | **Nơi duy nhất có nội dung nói**, xem mục 7. `history.db` là chữ, `audio/<mã>.pcm` là âm thanh. Thư mục 0700, tệp 0600; Windows dựa vào thư mục riêng của tài khoản. Không mã hóa |
@@ -496,7 +497,7 @@ Trang mô phỏng (`test/www/d.html`) nhận tham số trên URL để giả t�
 | `restarts` | Server chết, tự nạp mã mới, hai profile, `Ctrl+C` giữa lượt; engine bị giết giữa lượt thì micro tự đóng; cùng trang mở thêm ở cửa sổ khác thì lệnh vẫn tới đúng cửa sổ của ta; trang xóa `sessionStorage` thì nhận lại được |
 | `words` | Từ khóa từ ứng dụng: nút tiếng Đức chỉ bấm được khi có từ khóa; từ khóa cố tình sai không làm bấm nút gửi hay nút hủy; trang đòi đăng nhập thì báo đúng. Không có ở bộ Python |
 | `locked_audio` | Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang; đường bơm hỏng thì báo ngay |
-| `mic` | `start`/`stop` với micro giả, rút micro giữa lượt. Câu đã hủy: không để lại chữ ở đâu, lấy lại thì còn đủ từ cuối; chữ người dùng gõ dở thì vẫn được giữ |
+| `mic` | `start`/`stop` với micro giả, rút micro giữa lượt. Chọn micro khác micro mặc định, rồi rút nó ra. Câu đã hủy: không để lại chữ ở đâu, lấy lại thì còn đủ từ cuối; chữ người dùng gõ dở thì vẫn được giữ |
 | `consent` | Extension như cài từ Store: chưa bấm đồng ý thì engine từ chối và trang không bị đụng tới; đồng ý thì chạy ngay; rút lại thì dừng ngay. Không có ở bộ Python |
 | `history` | Engine bị giết, bị tắt khi đang nói rồi khôi phục; Chrome tắt giữa câu rồi thử lại từ đĩa; chọn không lưu thì không có gì trên đĩa. Không có ở bộ Python |
 | `first_turn` | Mở lại Chromium trước mỗi câu: câu đầu tiên phải đủ chữ. Không có ở bộ Python |
@@ -506,7 +507,7 @@ Trang mô phỏng (`test/www/d.html`) nhận tham số trên URL để giả t�
 | `claude` `grok` `chatgpt` `gemini` | Độ trễ, với độ trễ mô phỏng theo số đo thật. `tên@N` đặt `TAIL=N` |
 | `hyprland` | Cửa sổ ẩn trên Hyprland **thật**. Không chạy mặc định, phải gọi riêng |
 | `paste` | Dán chữ và clipboard, trong một Hyprland riêng ở workspace ẩn: ứng dụng đọc chậm tới 1,5 giây, có trình lịch sử clipboard chạy cùng, không ô nào nhận chữ. Không chạy mặc định vì cần Hyprland và cấu hình dán của Omarchy |
-| `keys` | Từ lúc nhấn phím tới lúc chữ vào terminal, cũng trong Hyprland riêng, với engine, micro giả và trang chat giả: giữ, chạm, `Esc`, hoàn tác, đổi cửa sổ, khóa màn hình, phím đã có chủ, engine bị giết rồi khôi phục câu nói dở. Thêm `--app` thì thử cả khung nổi: hiện và ẩn 50 lần, bấm nút |
+| `keys` | Từ lúc nhấn phím tới lúc chữ vào terminal, cũng trong Hyprland riêng, với engine, micro giả và trang chat giả: giữ, chạm, `Esc`, hoàn tác, đổi cửa sổ, khóa màn hình, phím đã có chủ, engine bị giết rồi khôi phục câu nói dở. Thêm `--app` thì thử cả khung nổi: hiện và ẩn 50 lần, bấm nút, đổi lên cạnh trên |
 
 Tên cũ của các nhóm, còn trong `test/run.py` và trong nhật ký: `kieu_a`, `kieu_b`, `kieu_c`, `kieu_d` là bốn nhóm đầu theo thứ tự; `loi1` `interruptions` · `loi2` `broken_pages` · `ket` `end_signal` · `loi3` `restarts` · `khoa` `locked_audio` · `dong_y` `consent` · `ben` `endurance` · `dung` `stalls` · `hypr` `hyprland` · `dan` `paste`.
 

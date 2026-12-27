@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useMessages } from "../../shared/i18n";
 import type { ErrorCode } from "../../shared/ipc/error-codes";
 import type { Change, Preferences } from "../../shared/ipc/preferences";
 import { useEngineView } from "../../shared/ipc/use-engine-view";
+import { MicrophoneSelect } from "./MicrophoneSelect";
 import { shortcutOf } from "./shortcut";
 import "./settings.css";
 
@@ -17,8 +18,18 @@ export function Settings({ preferences, problem, change }: Row & { problem: Erro
     <section aria-label={text.settings.title} className="settings">
       <h2>{text.settings.title}</h2>
       {problem && <p role="alert">{text.errors[problem]}</p>}
+      <h3>{text.settings.speaking}</h3>
       <TalkKey preferences={preferences} change={change} />
+      <MicrophoneSelect
+        value={preferences.microphone}
+        onChange={(value) => {
+          change({ kind: "microphone", value });
+        }}
+      />
+      <TryIt talkKey={preferences.talkKey} />
+      <h3>{text.settings.general}</h3>
       <Language preferences={preferences} change={change} />
+      <Position preferences={preferences} change={change} />
       <KeepHistory preferences={preferences} change={change} />
       <StartAtLogin preferences={preferences} change={change} />
     </section>
@@ -85,6 +96,35 @@ function KeyStatus() {
       ? text.talkKey.taken(key.shortcut, key.status.by)
       : text.talkKey[key.status.kind](key.shortcut);
   return <p role="alert">{why}</p>;
+}
+
+/** Chỗ nói thử ngay trong cửa sổ này. Chữ gõ vào đây không đi đâu cả. */
+function TryIt({ talkKey }: { talkKey: string }) {
+  const text = useMessages();
+  const id = useId();
+  return (
+    <div className="row">
+      <label htmlFor={id}>{text.settings.tryIt}</label>
+      <textarea id={id} rows={2} placeholder={text.settings.tryItHint(talkKey)} />
+    </div>
+  );
+}
+
+const POSITIONS = ["bottom", "top"] as const;
+
+function Position({ preferences, change }: Row) {
+  const text = useMessages();
+  return (
+    <Choice
+      label={text.settings.overlayPosition}
+      value={preferences.overlayPosition}
+      options={POSITIONS}
+      names={text.settings.positions}
+      onChange={(value) => {
+        change({ kind: "overlayPosition", value });
+      }}
+    />
+  );
 }
 
 const LANGUAGES = ["system", "vi", "en"] as const;

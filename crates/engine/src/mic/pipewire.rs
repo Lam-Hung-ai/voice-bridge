@@ -1,5 +1,6 @@
 //! Linux: `pw-record`. Có tiếng sau khoảng 60 ms; thư viện dùng cho các hệ khác mất khoảng 340 ms trên cùng máy, đủ để mất từ đầu.
 
+use super::{Microphone, choose};
 use crate::turn::Fail;
 use serde_json::Value;
 use std::process::Stdio;
@@ -16,8 +17,8 @@ pub struct Mic {
 }
 
 impl Mic {
-    pub async fn open() -> Result<Self, Fail> {
-        let source = choose_source().await?;
+    pub async fn open(chosen: Option<&str>) -> Result<Self, Fail> {
+        let source = choose_source(chosen).await?;
         let failed = || {
             Fail::new(
                 ErrorCode::MicrophoneFailed,
@@ -80,31 +81,37 @@ async fn pactl(args: &[&str]) -> Vec<u8> {
     run.await.map(|o| o.stdout).unwrap_or_default()
 }
 
-/// Micro thật đang cắm, ưu tiên cái mặc định. Không bao giờ chọn đường thu tiếng loa, hay micro ảo của bản Python.
-async fn choose_source() -> Result<String, Fail> {
-    let (default, list) = tokio::join!(
-        pactl(&["get-default-source"]),
-        pactl(&["-f", "json", "list", "sources"])
-    );
+/// Micro thật đang cắm. Không bao giờ có đường thu tiếng loa, hay micro ảo của bản Python.
+pub async fn list() -> Result<Vec<Microphone>, Fail> {
+    let sources = pactl(&["-f", "json", "list", "sources"]).await;
+    let sources: Vec<Value> = serde_json::from_slice(&sources).unwrap_or_default();
+    Ok(plugged(&sources))
+}
+
+async fn choose_source(chosen: Option<&str>) -> Result<String, Fail> {
+    let (default, list) = tokio::join!(pactl(&["get-default-source"]), list());
     let default = String::from_utf8_lossy(&default).trim().to_owned();
-    let sources: Vec<Value> = serde_json::from_slice(&list).unwrap_or_default();
-    pick(&sources, &default)
+    choose(&list?, chosen, &default)
+        .map(|m| m.id.clone())
         .ok_or_else(|| Fail::new(ErrorCode::NoMicrophone, "không có micro nào đang cắm"))
 }
 
-fn pick(sources: &[Value], default: &str) -> Option<String> {
+fn plugged(sources: &[Value]) -> Vec<Microphone> {
     let unplugged = |s: &Value| {
         let ports = s["ports"].as_array().map(Vec::as_slice).unwrap_or_default();
         !ports.is_empty() && ports.iter().all(|p| p["availability"] == "not available")
     };
-    let usable: Vec<&str> = sources
-        .iter()
-        .filter(|s| !unplugged(s))
-        .filter_map(|s| s["name"].as_str())
-        .filter(|n| *n != "webstt" && !n.ends_with(".monitor"))
-        .collect();
-    let best = usable.iter().find(|n| **n == default).or(usable.first())?;
-    Some((*best).to_owned())
+    let sources = sources.iter().filter(|s| !unplugged(s));
+    let named = sources.filter_map(|s| {
+        let id = s["name"].as_str()?;
+        let name = s["description"].as_str().filter(|name| !name.is_empty());
+        Some(Microphone {
+            id: id.to_owned(),
+            name: name.unwrap_or(id).to_owned(),
+        })
+    });
+    let ours = |m: &Microphone| m.id == "webstt" || m.id.ends_with(".monitor");
+    named.filter(|m| !ours(m)).collect()
 }
 
 #[cfg(test)]
@@ -120,12 +127,20 @@ mod tests {
             json!({"name": "loa.monitor"}),
             json!({"name": "tai nghe", "ports": port("not available")}),
             json!({"name": "gắn trong", "ports": port("availability unknown")}),
-            json!({"name": "usb"}),
+            json!({"name": "usb", "description": "Micro USB"}),
         ];
-        assert_eq!(pick(&all, "usb").as_deref(), Some("usb"));
+        let usable = plugged(&all);
+        let names: Vec<_> = usable.iter().map(|m| m.name.as_str()).collect();
+        assert_eq!(names, ["gắn trong", "Micro USB"]);
+        let used = |chosen, default| choose(&usable, chosen, default).map(|m| m.id.as_str());
+        assert_eq!(used(None, "usb"), Some("usb"));
         for useless in ["webstt", "loa.monitor", "tai nghe", ""] {
-            assert_eq!(pick(&all, useless).as_deref(), Some("gắn trong"));
+            assert_eq!(used(None, useless), Some("gắn trong"));
         }
-        assert_eq!(pick(&all[..3], "webstt"), None);
+        assert_eq!(used(Some("gắn trong"), "usb"), Some("gắn trong"));
+        for gone in ["tai nghe", "loa.monitor", "đã bán"] {
+            assert_eq!(used(Some(gone), "usb"), Some("usb"), "{gone}");
+        }
+        assert_eq!(choose(&plugged(&all[..3]), Some("usb"), "webstt"), None);
     }
 }

@@ -36,6 +36,7 @@ pub fn assemble<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::retry_entry,
         commands::browser_choices,
         commands::show_source,
+        commands::microphones,
         preferences::preferences,
         preferences::change_preferences,
         preferences::interface_language
@@ -100,7 +101,7 @@ fn start(app: &App) -> tauri::Result<()> {
         ..Config::from_env().with_settings(&settings)
     };
     let client = Client::new(config.endpoint.clone());
-    overlay::build(app.handle())?; // trước engine: phím nói dùng được thì khung nổi cũng phải sẵn sàng
+    overlay::build(app.handle(), settings.overlay_position)?; // trước engine: phím nói dùng được thì khung nổi cũng phải sẵn sàng
     let (engine, views) = EngineHost::start(config)?;
     app.manage(RunningEngine(Mutex::new(Some(engine))));
     overlay::follow(app.handle(), views.clone());

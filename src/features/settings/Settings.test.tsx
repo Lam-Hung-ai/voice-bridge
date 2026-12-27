@@ -7,7 +7,7 @@ import { messages, MessagesContext } from "../../shared/i18n";
 import type { EngineState } from "../../shared/ipc/engine-view";
 import type { ErrorCode } from "../../shared/ipc/error-codes";
 import { Settings } from "./index";
-import type { Change, Preferences } from "../../shared/ipc/preferences";
+import type { Change, Microphone, Preferences } from "../../shared/ipc/preferences";
 import { usePreferences } from "../../shared/ipc/use-preferences";
 import { shortcutOf } from "./shortcut";
 
@@ -15,6 +15,8 @@ const text = messages.vi;
 const usual: Preferences = {
   language: "system",
   talkKey: "F9",
+  microphone: null,
+  overlayPosition: "bottom",
   keepHistory: "fourteenDays",
   sources: [{ site: "claude", browser: "chrome", profile: "Default" }],
   setUp: true,
@@ -37,17 +39,31 @@ function Screen() {
 }
 
 /** Rust giả: nhận thay đổi nào thì báo lại giá trị mới, hoặc từ chối với `refuse`. */
-function show({ refuse, engine = idle }: { refuse?: ErrorCode; engine?: EngineState } = {}) {
-  let current = usual;
+function show({
+  refuse,
+  engine = idle,
+  microphone = null,
+  plugged = () => [],
+}: {
+  refuse?: ErrorCode;
+  engine?: EngineState;
+  microphone?: Microphone | null;
+  plugged?: () => Microphone[];
+} = {}) {
+  let current: Preferences = { ...usual, microphone };
   const changes: Change[] = [];
   mockIPC(
     async (command, args) => {
       if (command === "engine_view") return { kind: "running", state: engine };
       if (command === "preferences") return current;
+      if (command === "microphones") return plugged();
       const { change } = args as { change: Change };
       changes.push(change);
       if (refuse) throw Object.assign(new Error("Rust từ chối"), { code: refuse });
-      current = { ...current, [change.kind]: change.value };
+      current =
+        change.kind === "microphone"
+          ? { ...current, microphone: plugged().find(({ id }) => id === change.value) ?? null }
+          : { ...current, [change.kind]: change.value };
       await emit("preferences", current);
       return null;
     },
@@ -135,6 +151,50 @@ test("không ghi được thì báo, và ô về đúng giá trị đang có", a
   await user.selectOptions(language, text.settings.languages.en);
   expect(await screen.findByRole("alert")).toHaveTextContent(text.errors.SETTINGS_NOT_SAVED);
   expect(language).toHaveValue("system");
+});
+
+const USB = { id: "alsa_input.usb", name: "Micro USB" };
+const BUILT_IN = { id: "alsa_input.pci", name: "Micro trong máy" };
+
+test("chọn micro, và quay về micro của hệ thống", async () => {
+  const user = userEvent.setup();
+  const changes = show({ plugged: () => [BUILT_IN, USB] });
+  const microphone = await select(text.settings.microphone);
+  expect(microphone).toHaveDisplayValue(text.settings.defaultMicrophone);
+  await screen.findByRole("option", { name: USB.name });
+  await user.selectOptions(microphone, USB.name);
+  expect(microphone).toHaveDisplayValue(USB.name);
+  expect(screen.queryByRole("alert")).toBeNull();
+  await user.selectOptions(microphone, text.settings.defaultMicrophone);
+  expect(changes).toEqual([
+    { kind: "microphone", value: USB.id },
+    { kind: "microphone", value: null },
+  ]);
+});
+
+test("micro đã chọn bị rút: nói rõ, và cắm lại thì hết báo", async () => {
+  let plugged = [BUILT_IN];
+  show({ microphone: USB, plugged: () => plugged });
+  expect(await screen.findByRole("alert")).toHaveTextContent(text.settings.unpluggedHint(USB.name));
+  const microphone = await select(text.settings.microphone);
+  expect(microphone).toHaveDisplayValue(text.settings.unplugged(USB.name));
+  plugged = [BUILT_IN, USB];
+  fireEvent(window, new Event("focus"));
+  expect(await screen.findByRole("option", { name: USB.name })).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(microphone).toHaveDisplayValue(USB.name);
+});
+
+test("đổi vị trí khung nổi, và chỗ nói thử nhắc đúng phím", async () => {
+  const user = userEvent.setup();
+  const changes = show();
+  await user.selectOptions(
+    await select(text.settings.overlayPosition),
+    text.settings.positions.top,
+  );
+  expect(changes).toEqual([{ kind: "overlayPosition", value: "top" }]);
+  const box = screen.getByRole("textbox", { name: text.settings.tryIt });
+  expect(box).toHaveAttribute("placeholder", expect.stringContaining("F9"));
 });
 
 test("tên phím theo vị trí trên bàn phím, không theo bộ gõ", () => {

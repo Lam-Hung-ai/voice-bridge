@@ -1,6 +1,7 @@
 //! Cài đặt nhìn từ giao diện: đọc, đổi từng mục, ghi ra tệp, rồi báo cho engine, khay và mọi cửa sổ.
 
 use crate::commands::CommandError;
+use crate::overlay;
 use crate::tray::TrayMenu;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -10,8 +11,9 @@ use tokio::sync::Mutex;
 use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_core::shortcut::Shortcut;
 use voice_bridge_engine::client::Client;
+use voice_bridge_engine::mic::{self, Microphone};
 use voice_bridge_engine::settings::{
-    self, ChatSource, InterfaceLanguage, KeepHistory, Language, Settings, TERMS,
+    self, ChatSource, InterfaceLanguage, KeepHistory, Language, OverlayPosition, Settings, TERMS,
 };
 
 /// Sự kiện gửi cho giao diện; dữ liệu giống lệnh `preferences`.
@@ -32,6 +34,9 @@ pub struct Preferences {
 pub struct PreferencesView {
     pub language: Language,
     pub talk_key: String,
+    /// `null`: micro mặc định của hệ thống. Micro đã chọn có thể đang rút ra.
+    pub microphone: Option<Microphone>,
+    pub overlay_position: OverlayPosition,
     pub keep_history: KeepHistory,
     /// Nguồn chính đứng đầu.
     pub sources: Vec<ChatSource>,
@@ -47,6 +52,9 @@ pub struct PreferencesView {
 pub enum PreferencesChange {
     Language(Language),
     TalkKey(String),
+    /// Chỉ có ID; tên thì Rust tự tra.
+    Microphone(Option<String>),
+    OverlayPosition(OverlayPosition),
     KeepHistory(KeepHistory),
     Sources(Vec<ChatSource>),
     /// Người dùng đọc màn hình đầu, đồng ý, và chọn nguồn.
@@ -76,6 +84,8 @@ fn view<R: Runtime>(app: &AppHandle<R>, settings: &Settings) -> PreferencesView 
     PreferencesView {
         language: settings.language,
         talk_key: settings.talk_key.clone(),
+        microphone: settings.microphone.clone(),
+        overlay_position: settings.overlay_position,
         keep_history: settings.keep_history,
         sources: settings.sources.clone().unwrap_or_default(),
         set_up: settings.is_set_up(),
@@ -122,6 +132,9 @@ async fn apply<R: Runtime>(
             let key: Shortcut = key.parse().map_err(|_| ErrorCode::BadShortcut)?;
             wanted.talk_key = key.to_string();
         }
+        PreferencesChange::Microphone(None) => wanted.microphone = None,
+        PreferencesChange::Microphone(Some(id)) => wanted.microphone = Some(plugged_in(&id).await?),
+        PreferencesChange::OverlayPosition(position) => wanted.overlay_position = position,
         PreferencesChange::Sources(sources) => wanted.sources = Some(one_per_site(sources)?),
         PreferencesChange::SetUp(sources) => {
             wanted.sources = Some(one_per_site(sources)?);
@@ -136,12 +149,19 @@ async fn apply<R: Runtime>(
     let shown = view(app, &current);
     let language = preferences.resolve(current.language);
     drop(current);
+    overlay::place(app, shown.overlay_position);
     tell(app, &shown, language);
     let engine = app.state::<Client>();
     if let Err(e) = engine.apply_settings().await {
         log::info!("engine chưa nhận cài đặt mới, nó sẽ tự đọc khi bật: {e}");
     }
     Ok(())
+}
+
+/// ID đi vào dòng lệnh thu tiếng, nên chỉ nhận micro mà chính ta vừa thấy.
+async fn plugged_in(id: &str) -> Result<Microphone, CommandError> {
+    let found = mic::list().await?.into_iter().find(|m| m.id == id);
+    found.ok_or_else(|| ErrorCode::NoMicrophone.into())
 }
 
 /// Phải còn ít nhất một nguồn, và mỗi trang chỉ dùng một tài khoản.

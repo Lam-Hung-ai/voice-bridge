@@ -9,6 +9,7 @@ use voice_bridge_engine::browsers::{self, Browser};
 use voice_bridge_engine::client::Client;
 use voice_bridge_engine::dictation::Command;
 use voice_bridge_engine::history::{EntryId, HistoryPage};
+use voice_bridge_engine::mic::{self, Microphone};
 use voice_bridge_engine::state::EngineView;
 
 /// Trạng thái lúc này. Các lần đổi sau đó tới bằng sự kiện `engine-view`.
@@ -81,6 +82,12 @@ pub async fn browser_choices() -> Result<Vec<Browser>, CommandError> {
         log::error!("việc tìm trình duyệt bị ngắt: {e}");
         ErrorCode::Internal.into()
     })
+}
+
+/// Micro đang cắm. Chỉ xem danh sách, không mở cái nào.
+#[tauri::command]
+pub async fn microphones() -> Result<Vec<Microphone>, CommandError> {
+    Ok(mic::list().await?)
 }
 
 /// Đưa cửa sổ của một nguồn đã chọn ra để đăng nhập. Đăng nhập xong thì engine tự ẩn nó.

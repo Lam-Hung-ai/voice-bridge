@@ -1,7 +1,7 @@
 //! Micro giả cho bài thử đơn vị. Mỗi luồng một micro, nên các bài thử chạy song song không đụng nhau.
 
 use crate::turn::Fail;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 use tokio::time::sleep_until;
 use voice_bridge_core::audio::{FRAME_SAMPLES, Frame};
@@ -20,6 +20,7 @@ pub enum Sound {
 thread_local! {
     static SOUND: Cell<Sound> = const { Cell::new(Sound::Speech) };
     static OPEN: Cell<usize> = const { Cell::new(0) };
+    static ASKED_FOR: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
 pub fn play(sound: Sound) {
@@ -31,13 +32,19 @@ pub fn open_now() -> usize {
     OPEN.get()
 }
 
+/// Lần mở gần nhất đòi micro nào.
+pub fn asked_for() -> Option<String> {
+    ASKED_FOR.with_borrow(Clone::clone)
+}
+
 pub struct Mic {
     began: Instant,
     frames: u32,
 }
 
 impl Mic {
-    pub async fn open() -> Result<Self, Fail> {
+    pub async fn open(chosen: Option<&str>) -> Result<Self, Fail> {
+        ASKED_FOR.set(chosen.map(str::to_owned));
         if SOUND.get() == Sound::Missing {
             return Err(Fail::new(ErrorCode::NoMicrophone, "chưa cắm micro"));
         }

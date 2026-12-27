@@ -895,14 +895,15 @@ fn audio_tools(socket: &str) -> usize {
 
 /// Cắm một micro vào PipeWire riêng của nhóm thử.
 pub fn plug_microphone(e: &Env) -> Res {
-    e.cli.tool(
-        "pw-cli",
-        &[
-            "create-node",
-            "adapter",
-            "{ factory.name=support.null-audio-sink node.name=fakemic media.class=Audio/Source/Virtual object.linger=true audio.position=[MONO] priority.session=1000 }",
-        ],
-    )?;
+    plug(e, "fakemic", 1000)
+}
+
+/// `priority` cao nhất thì thành micro mặc định.
+fn plug(e: &Env, name: &str, priority: u32) -> Res {
+    let node = format!(
+        "{{ factory.name=support.null-audio-sink node.name={name} media.class=Audio/Source/Virtual object.linger=true audio.position=[MONO] priority.session={priority} }}"
+    );
+    e.cli.tool("pw-cli", &["create-node", "adapter", &node])?;
     pause(600);
     Ok(())
 }
@@ -926,6 +927,10 @@ pub fn speak(e: &Env, words: usize, seed: u64) -> Res<Speaking> {
 
 /// Nói một câu vào micro giả. Không đụng gì tới engine.
 pub fn say_aloud(e: &Env, words: usize, seed: u64) -> Res<Speaking> {
+    say_into(e, "fakemic", words, seed)
+}
+
+fn say_into(e: &Env, microphone: &str, words: usize, seed: u64) -> Res<Speaking> {
     let w = e.path("w.wav");
     let text = sentence(words, &[(3, 350)], seed).write(&w)?.text;
     let runtime = e.path("rt");
@@ -944,7 +949,9 @@ pub fn say_aloud(e: &Env, words: usize, seed: u64) -> Res<Speaking> {
         let ports = e.cli.tool("pw-link", &["-o"])?;
         if let Some(port) = ports.split_whitespace().find(|p| p.starts_with("mouth")) {
             let mut link = e.cli.command("pw-link");
-            let linked = link.args([port, "fakemic:input_MONO"]).output()?;
+            let linked = link
+                .args([port, &format!("{microphone}:input_MONO")])
+                .output()?;
             if linked.status.success() {
                 return Ok(Speaking {
                     text,
@@ -988,6 +995,45 @@ impl Speaking {
 pub fn ends_like(said: &str, heard: &str) -> bool {
     let rest = heard.split_once(' ').map_or("", |(_, rest)| rest);
     !heard.is_empty() && said.ends_with(rest)
+}
+
+/// Chọn micro khác micro mặc định trong cài đặt. Rút nó ra thì vẫn nói được, bằng micro mặc định.
+fn a_chosen_microphone_is_used(e: &Env) -> Res {
+    plug(e, "deskmic", 1)?;
+    let default = e.cli.tool("pactl", &["get-default-source"])?;
+    let choose = |microphone: Value| -> Res {
+        e.write_settings(&json!({"microphone": microphone}))?;
+        let reply = e.ask(&json!({"op": "applySettings"}))?;
+        (reply["type"] == "ok")
+            .then_some(())
+            .ok_or_else(|| reply.to_string().into())
+    };
+    let heard_from = |microphone: &str, seed: u64| -> Res<(bool, String)> {
+        e.cli.run(&["start"])?;
+        pause(150);
+        let mut s = say_into(e, microphone, 5, seed)?;
+        s.finish()?;
+        let r = e.cli.run(&["stop"])?;
+        let note = format!("{microphone}: {} | {}", r.out, s.text);
+        Ok((ends_like(&s.text, &r.out), note))
+    };
+    choose(json!({"id": "deskmic", "name": "Micro để bàn"}))?;
+    let chosen = heard_from("deskmic", 37)?;
+    let other = heard_from("fakemic", 38)?; // nói vào micro mặc định thì không được nghe thấy
+    e.check(
+        "chọn micro khác micro mặc định: chỉ nghe micro đã chọn",
+        default == "fakemic" && chosen.0 && !other.0,
+        format!("{} · {}", chosen.1, other.1),
+    );
+    e.cli.tool("pw-cli", &["destroy", "deskmic"])?;
+    pause(300);
+    let unplugged = heard_from("fakemic", 39)?;
+    e.check(
+        "micro đã chọn bị rút từ trước: vẫn nói được, bằng micro mặc định",
+        unplugged.0,
+        unplugged.1,
+    );
+    choose(Value::Null)
 }
 
 /// Đoạn có tiếng cuối cùng dài bao nhiêu ms, xét từng ô 2 ms.
@@ -1109,6 +1155,9 @@ fn microphone(e: &mut Env, _: &Group) -> Res {
             ends_like(&s.text, &r.out) && kept + 6 >= WORD_MS,
             format!("{} | {} | từ cuối còn {kept} ms", r.out, s.text),
         );
+    }
+    if !e.suite.python() {
+        a_chosen_microphone_is_used(e)?;
     }
     let mut s = speak(e, 10, 32)?;
     pause(1200);

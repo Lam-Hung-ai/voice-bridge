@@ -1,6 +1,7 @@
 //! Cài đặt của người dùng: một tệp JSON, sửa tay được. Tệp hỏng không bao giờ làm ứng dụng không chạy, và không bao giờ bị xóa.
 
 use crate::browsers::BrowserId;
+use crate::mic::Microphone;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 use std::io::{self, Write};
@@ -23,6 +24,10 @@ pub struct Settings {
     pub language: Language,
     /// Phím nói, ví dụ `F9` hoặc `Ctrl+Alt+Space`.
     pub talk_key: String,
+    /// `None`: micro mặc định của hệ thống.
+    pub microphone: Option<Microphone>,
+    /// Khung nổi nằm ở đâu. Chỉ ứng dụng desktop dùng.
+    pub overlay_position: OverlayPosition,
     pub keep_history: KeepHistory,
     /// Nguồn nhận dạng, cái đầu là nguồn chính. `None`: người dùng chưa chọn lần nào.
     #[serde(deserialize_with = "sources_we_know")]
@@ -40,6 +45,8 @@ impl Default for Settings {
             version: VERSION,
             language: Language::System,
             talk_key: DEFAULT_TALK_KEY.to_owned(),
+            microphone: None,
+            overlay_position: OverlayPosition::default(),
             keep_history: KeepHistory::default(),
             sources: None,
             agreed_to: 0,
@@ -101,6 +108,15 @@ fn sources_we_know<'de, D: Deserializer<'de>>(
         read.filter_map(Result::ok).collect()
     };
     Ok(written.map(known))
+}
+
+/// Không có lựa chọn tắt hẳn: micro đang mở thì người dùng phải thấy.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OverlayPosition {
+    #[default]
+    Bottom,
+    Top,
 }
 
 /// Giữ chữ đã nói trên máy bao lâu. Âm thanh chỉ giữ một ngày, trừ khi chọn không lưu gì.

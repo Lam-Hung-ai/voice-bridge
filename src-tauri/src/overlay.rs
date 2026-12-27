@@ -3,12 +3,14 @@
 //! Engine quyết định hiện gì (`Overlay`), giao diện vẽ, tệp này lo cửa sổ. WebView được dựng sẵn và ẩn đi: dựng lúc nhấn phím thì
 //! mất vài trăm ms, mà khung phải hiện ngay.
 
-use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder};
+use std::sync::{Mutex, PoisonError};
+use tauri::{AppHandle, Manager, Runtime, WebviewWindow, WebviewWindowBuilder};
 use tokio::sync::watch;
+use voice_bridge_engine::settings::OverlayPosition;
 use voice_bridge_engine::state::{EngineView, Overlay};
 
 const LABEL: &str = "overlay";
-/// Cách cạnh dưới màn hình.
+/// Cách cạnh màn hình.
 const MARGIN: i32 = 40;
 
 /// Cửa sổ to đúng bằng phần nhìn thấy, vì phần trong suốt vẫn chặn chuột của ứng dụng bên dưới.
@@ -25,13 +27,24 @@ fn size_of(overlay: &Overlay) -> Option<(i32, i32)> {
     })
 }
 
+/// Chỗ người dùng chọn. Đọc lại mỗi lần khung hiện ra.
+struct Placed(Mutex<OverlayPosition>);
+
 /// Gọi trên luồng chính, trước khi có lượt nói nào.
-pub fn build(app: &AppHandle) -> tauri::Result<()> {
+pub fn build(app: &AppHandle, position: OverlayPosition) -> tauri::Result<()> {
+    app.manage(Placed(Mutex::new(position)));
     let windows = &app.config().app.windows;
     let config = windows.iter().find(|w| w.label == LABEL);
     let config = config.ok_or(tauri::Error::WindowNotFound)?;
     let window = WebviewWindowBuilder::from_config(app, config)?.build()?;
     platform::prepare(&window)
+}
+
+/// Có tác dụng từ lần hiện sau.
+pub fn place<R: Runtime>(app: &AppHandle<R>, position: OverlayPosition) {
+    if let Some(placed) = app.try_state::<Placed>() {
+        *placed.0.lock().unwrap_or_else(PoisonError::into_inner) = position;
+    }
 }
 
 /// Theo trạng thái engine suốt đời ứng dụng.
@@ -67,7 +80,11 @@ fn show(app: &AppHandle, size: Option<(i32, i32)>) -> tauri::Result<()> {
     let window = app.get_webview_window(LABEL);
     let window = window.ok_or(tauri::Error::WindowNotFound)?;
     match size {
-        Some(size) => platform::show(&window, size),
+        Some(size) => {
+            let placed = app.state::<Placed>();
+            let position = *placed.0.lock().unwrap_or_else(PoisonError::into_inner);
+            platform::show(&window, size, position)
+        }
         None => window.hide(),
     }
 }
@@ -75,10 +92,10 @@ fn show(app: &AppHandle, size: Option<(i32, i32)>) -> tauri::Result<()> {
 /// Wayland: lớp nổi (layer-shell). Hyprland tự đặt nó ở màn hình đang dùng.
 #[cfg(target_os = "linux")]
 mod platform {
-    use super::{MARGIN, WebviewWindow};
+    use super::{MARGIN, OverlayPosition, WebviewWindow};
     use std::os::unix::process::CommandExt;
     use std::process::Command;
-    use voice_bridge_native::layer_shell;
+    use voice_bridge_native::layer_shell::{self, Edge};
 
     /// Người dùng card NVIDIA hay đặt biến này để WebKit khỏi hỏng. Từ WebKitGTK 2.54 nó làm cửa sổ trong suốt chỉ còn phần vừa đổi.
     const GHOSTING: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
@@ -124,14 +141,24 @@ mod platform {
     }
 
     pub fn prepare(window: &WebviewWindow) -> tauri::Result<()> {
-        if !layer_shell::float_at_the_bottom(&window.gtk_window()?, MARGIN) {
+        if !layer_shell::float(&window.gtk_window()?) {
             log::warn!("màn hình làm việc này không có layer-shell: khung nổi có thể giành focus");
         }
         Ok(())
     }
 
-    pub fn show(window: &WebviewWindow, (width, height): (i32, i32)) -> tauri::Result<()> {
-        layer_shell::resize(&window.gtk_window()?, width, height);
+    pub fn show(
+        window: &WebviewWindow,
+        (width, height): (i32, i32),
+        position: OverlayPosition,
+    ) -> tauri::Result<()> {
+        let gtk = window.gtk_window()?;
+        let edge = match position {
+            OverlayPosition::Top => Edge::Top,
+            OverlayPosition::Bottom => Edge::Bottom,
+        };
+        layer_shell::stick_to(&gtk, edge, MARGIN);
+        layer_shell::resize(&gtk, width, height);
         window.show()
     }
 }
@@ -142,7 +169,7 @@ pub use platform::avoid_ghosting;
 /// Windows, macOS: cửa sổ luôn trên cùng, tự tính chỗ. Chưa ai chạy thử.
 #[cfg(not(target_os = "linux"))]
 mod platform {
-    use super::{MARGIN, WebviewWindow};
+    use super::{MARGIN, OverlayPosition, WebviewWindow};
     use tauri::{LogicalPosition, LogicalSize, Monitor};
 
     #[cfg(not(target_os = "macos"))]
@@ -170,7 +197,11 @@ mod platform {
         Ok(())
     }
 
-    pub fn show(window: &WebviewWindow, (width, height): (i32, i32)) -> tauri::Result<()> {
+    pub fn show(
+        window: &WebviewWindow,
+        (width, height): (i32, i32),
+        position: OverlayPosition,
+    ) -> tauri::Result<()> {
         let (width, height) = (f64::from(width), f64::from(height));
         window.set_size(LogicalSize::new(width, height))?;
         if let Some(monitor) = current_monitor(window)? {
@@ -179,7 +210,10 @@ mod platform {
             let origin = area.position.to_logical::<f64>(scale);
             let size = area.size.to_logical::<f64>(scale);
             let x = origin.x + (size.width - width) / 2.0;
-            let y = origin.y + size.height - height - f64::from(MARGIN);
+            let y = match position {
+                OverlayPosition::Top => origin.y + f64::from(MARGIN),
+                OverlayPosition::Bottom => origin.y + size.height - height - f64::from(MARGIN),
+            };
             window.set_position(LogicalPosition::new(x, y))?;
         }
         #[cfg(target_os = "macos")]

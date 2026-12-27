@@ -7,7 +7,8 @@ use crate::chat_pages::{Page, host_in};
 use crate::config::Config;
 use crate::desktop::{ChatWindow, ChatWindows, DesktopError, Result as Done};
 use crate::history::{EntryContent, HistoryEntry};
-use crate::mic::fake::{Sound, open_now, play};
+use crate::mic::Microphone;
+use crate::mic::fake::{Sound, asked_for, open_now, play};
 use crate::settings::KeepHistory;
 use crate::state::{EngineState, Outcome, SourceStatus};
 use serde_json::json;
@@ -872,6 +873,31 @@ async fn a_new_talk_key_works_at_once_and_the_old_one_is_given_back() {
         b.desk.pasted.lock().unwrap().clear();
         b.speak().await;
         b.words_were(Place::Pasted).await;
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_new_microphone_is_used_from_the_next_sentence() {
+    on_bench(async |b| {
+        let chosen = |id: Option<&str>| {
+            let mut settings = with_key("F9");
+            settings.microphone = id.map(|id| Microphone {
+                id: id.into(),
+                name: "Micro USB".into(),
+            });
+            settings
+        };
+        b.speak().await;
+        b.words_were(Place::Pasted).await;
+        assert_eq!(asked_for(), None);
+        for id in [Some("usb"), None] {
+            b.desk.pasted.lock().unwrap().clear();
+            b.dictation.apply(&chosen(id));
+            b.speak().await;
+            b.words_were(Place::Pasted).await;
+            assert_eq!(asked_for().as_deref(), id);
+        }
     })
     .await;
 }

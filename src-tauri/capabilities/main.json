@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Cửa sổ chính: xem trạng thái engine và lịch sử, thử lại một câu, xem và đổi cài đặt, chọn nguồn, hiện trang chat để đăng nhập",
+  "description": "Cửa sổ chính: xem trạng thái engine và lịch sử, thử lại một câu, xem và đổi cài đặt, chọn nguồn và micro, hiện trang chat để đăng nhập",
   "windows": ["main"],
   "permissions": [
     "allow-engine-view",
@@ -10,6 +10,7 @@
     "allow-retry-entry",
     "allow-browser-choices",
     "allow-show-source",
+    "allow-microphones",
     "allow-preferences",
     "allow-change-preferences",
     "core:event:allow-listen",

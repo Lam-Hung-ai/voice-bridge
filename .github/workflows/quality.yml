@@ -78,13 +78,24 @@ jobs:
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           install_args: uv
+      # Máy tải gói của Ubuntu có lúc chỉ cho 50 KB/s, 72 MB thì tải cả buổi. Giữ các gói lại giữa những lần chạy, mỗi tuần làm mới.
+      - id: week
+        run: echo "now=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/debs
+          key: debs-26.04-${{ steps.week.outputs.now }}
+          restore-keys: debs-26.04-
       - name: Install audio stack and virtual display
         timeout-minutes: 10
         env:
-          APT: sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 # máy tải bị nghẽn thì thử lại, đừng treo
+          APT: sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Keep-Downloaded-Packages=true # máy tải bị nghẽn thì thử lại, đừng treo
         run: |
+          mkdir -p ~/debs/partial
           $APT update
-          $APT install -y --no-install-recommends pipewire pipewire-bin pipewire-pulse wireplumber pulseaudio-utils ffmpeg xvfb
+          $APT -o Dir::Cache::archives="$HOME/debs" install -y --no-install-recommends pipewire pipewire-bin pipewire-pulse wireplumber pulseaudio-utils ffmpeg xvfb
+          sudo rm -rf ~/debs/partial ~/debs/lock
+          sudo chown -R "$USER" ~/debs
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 # Chromium cần nó để tự cách ly
       # Đĩa của máy mới tạo đọc lần đầu rất chậm, có lần mở Chromium quá 30 giây. Đọc sẵn vào bộ nhớ, để không tính vào bài thử.
       - name: Warm up Chromium

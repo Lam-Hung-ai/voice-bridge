@@ -76,6 +76,8 @@ struct State {
     shown: Shown,
     /// Người dùng đã qua màn hình đầu, xem `Config::asks_first`.
     set_up: bool,
+    /// ID của micro người dùng chọn; `None` là micro mặc định.
+    microphone: Option<String>,
     /// Nguồn người dùng chọn, cái đầu là nguồn chính.
     chosen: Vec<Page>,
     /// Trang -> lúc ta mở cửa sổ của nó.
@@ -143,6 +145,7 @@ impl Engine {
                 seq: seed, // số lượt không trùng với lần chạy trước mà trang còn nhớ
                 chosen: config.pages.clone(),
                 set_up: config.set_up,
+                microphone: config.microphone.clone(),
                 ..State::default()
             }),
             config,
@@ -151,6 +154,11 @@ impl Engine {
             changed: Rc::default(),
             feed: watch::Sender::default(),
         }
+    }
+
+    /// Dùng từ lượt sau; lượt đang nói thì giữ nguyên micro.
+    pub fn use_microphone(&self, id: Option<String>) {
+        self.state.borrow_mut().microphone = id;
     }
 
     pub fn show(&self, change: impl FnOnce(&mut Shown)) {

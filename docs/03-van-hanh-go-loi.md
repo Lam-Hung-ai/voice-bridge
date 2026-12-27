@@ -43,7 +43,7 @@ Mở ứng dụng là engine chạy bên trong nó, và Claude, Grok tự mở �
 
 **Phím.** Giữ `F9` để nói, nhả là ra chữ. Chạm hai lần để nói rảnh tay, chạm nữa để dừng. `Esc` khi đang nghe là hủy.
 - `bindings.lua` còn dòng gán `F9` cho `vbctl` thì ứng dụng **không giành phím**, và nói rõ điều đó trong cửa sổ của nó. Cách đó vẫn nói được, kể cả chạm hai lần, nếu `vbctl` được dựng từ sprint 3 trở đi. Xóa dòng `o.bind_hold("F9", …)` là ứng dụng tự nhận phím ngay, không phải mở lại.
-- Đổi phím: sửa `talkKey` trong `~/.config/voice-bridge/settings.json` rồi mở lại ứng dụng. Ví dụ `"talkKey": "Ctrl+Alt+Space"`.
+- Đổi phím, chọn micro, đổi chỗ khung nổi: phần Cài đặt trong cửa sổ của ứng dụng, có tác dụng ngay. Ở đó có ô "Nói thử".
 - Phím bị ứng dụng khác chiếm: dùng "Nói rảnh tay / Dừng" ở khay, hoặc gán một phím bất kỳ cho `vbctl toggle`.
 
 **Khung nổi** ở giữa cạnh dưới: sóng âm chỉ nhảy khi micro có tiếng. Vừa hủy thì có "Hoàn tác", lỗi thì có "Thử lại", đều không phải nói lại. "Chữ đã nằm trong clipboard" nghĩa là cửa sổ đã đổi, màn hình đang khóa, hoặc không có ô nào nhận chữ.
@@ -76,6 +76,7 @@ Không ra chữ
 | `trang không trả chữ nào` | Nói quá nhỏ, máy chủ trang trả trống | Thường tự chuyển trang |
 | `nghi thiếu chữ` | Trang trả cụt, hay gặp ở Gemini | Tự chuyển trang |
 | `không có micro nào đang cắm` | Cổng báo chưa cắm | `pactl list sources` |
+| `micro đã chọn không cắm, dùng micro mặc định` | Micro chọn trong cài đặt đang rút ra | Cắm lại, hoặc chọn cái khác trong Cài đặt |
 | `không mở được micro` | PipeWire lỗi | `systemctl --user restart pipewire wireplumber` |
 | `tiện ích Chrome quá cũ so với ứng dụng` | Extension và engine lệch giao thức | Nạp lại extension ở `chrome://extensions`. Lên 0.28.0 từ bản cũ: chạy `vbctl close` bằng bản cũ **trước**, vì engine mới không nhận các cửa sổ cũ và cũng không đóng chúng |
 | `ứng dụng quá cũ so với tiện ích Chrome` | Extension đã tự cập nhật, ứng dụng thì chưa | Cập nhật ứng dụng; khi phát triển thì `Ctrl+C` rồi `./start.sh` |

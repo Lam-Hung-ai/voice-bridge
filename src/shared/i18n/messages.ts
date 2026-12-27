@@ -46,6 +46,16 @@ export interface Messages {
     cancel: string;
     talkKey: string;
     pressKeys: string;
+    speaking: string;
+    general: string;
+    microphone: string;
+    defaultMicrophone: string;
+    unplugged: (name: string) => string;
+    unpluggedHint: (name: string) => string;
+    tryIt: string;
+    tryItHint: (key: string) => string;
+    overlayPosition: string;
+    positions: Record<"bottom" | "top", string>;
     language: string;
     languages: Record<"system" | "vi" | "en", string>;
     keepHistory: string;
@@ -147,6 +157,17 @@ const en: Messages = {
     cancel: "Cancel",
     talkKey: "Talk key",
     pressKeys: "Press the new key…",
+    speaking: "Key and microphone",
+    general: "General",
+    microphone: "Microphone",
+    defaultMicrophone: "Same as the system",
+    unplugged: (name) => `${name} (not plugged in)`,
+    unpluggedHint: (name) =>
+      `${name} is not plugged in. Until it is back, the system microphone is used.`,
+    tryIt: "Try it",
+    tryItHint: (key) => `Click here, hold ${key} and speak`,
+    overlayPosition: "Where to show that you are being heard",
+    positions: { bottom: "Bottom of the screen", top: "Top of the screen" },
     language: "Language",
     languages: { system: "Same as the system", vi: "Tiếng Việt", en: "English" },
     keepHistory: "Keep history",
@@ -311,6 +332,17 @@ const vi: Messages = {
     cancel: "Thôi",
     talkKey: "Phím nói",
     pressKeys: "Hãy bấm phím mới…",
+    speaking: "Phím và micro",
+    general: "Chung",
+    microphone: "Micro",
+    defaultMicrophone: "Theo hệ thống",
+    unplugged: (name) => `${name} (chưa cắm)`,
+    unpluggedHint: (name) =>
+      `${name} chưa được cắm. Trong lúc đó, ứng dụng dùng micro của hệ thống.`,
+    tryIt: "Nói thử",
+    tryItHint: (key) => `Bấm vào đây, giữ ${key} rồi nói`,
+    overlayPosition: "Vị trí khung báo đang nghe",
+    positions: { bottom: "Cạnh dưới màn hình", top: "Cạnh trên màn hình" },
     language: "Ngôn ngữ",
     languages: { system: "Theo hệ thống", vi: "Tiếng Việt", en: "English" },
     keepHistory: "Giữ lịch sử",

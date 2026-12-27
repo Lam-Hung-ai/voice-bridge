@@ -31,6 +31,8 @@ pub struct Config {
     pub settings_file: PathBuf,
     /// Phím nói lúc mới chạy. `None`: chỉ nghe lệnh, ví dụ trong bài thử.
     pub talk_key: Option<Shortcut>,
+    /// ID của micro người dùng chọn. `None`: micro mặc định của hệ thống.
+    pub microphone: Option<String>,
     /// Các trang engine tự mở và tự mở lại, nguồn chính đứng đầu. Trống: ai mở trang nào thì dùng trang đó.
     pub pages: Vec<Page>,
     /// `None`: engine này không giữ lịch sử và không đụng tới lịch sử có sẵn, ví dụ trong bài thử.
@@ -59,6 +61,7 @@ impl Config {
             trail_ms: var("WEBSTT_TRAIL").and_then(|v| v.parse().ok()),
             settings_file: settings_file(),
             talk_key: None,
+            microphone: None,
             pages: Vec::new(),
             keep_history: None,
             asks_first: false,
@@ -71,6 +74,7 @@ impl Config {
     /// Nghe phím nói, mở trang chat và giữ lịch sử như người dùng chọn.
     pub fn with_settings(mut self, settings: &Settings) -> Self {
         self.pages = pages(settings);
+        self.microphone = settings.microphone.as_ref().map(|m| m.id.clone());
         self.set_up = settings.is_set_up();
         self.keep_history = Some(settings.keep_history);
         self.talk_key = talk_key(settings);
