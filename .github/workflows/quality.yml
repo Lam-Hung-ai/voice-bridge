@@ -66,7 +66,7 @@ jobs:
       fail-fast: false
       matrix:
         groups:
-          - dung claude kieu_a kieu_b mic
+          - dung claude kieu_a kieu_b mic dong_y
           - loi1 gemini grok loi2 kieu_c
           - ket chatgpt ben loi3 khoa kieu_d
     runs-on: ubuntu-26.04
@@ -75,10 +75,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          install_args: uv
       - name: Install audio stack and virtual display
+        timeout-minutes: 5
+        env:
+          APT: sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 # máy tải bị nghẽn thì thử lại, đừng treo
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pipewire pipewire-bin pipewire-pulse wireplumber pulseaudio-utils ffmpeg xvfb
+          $APT update
+          $APT install -y --no-install-recommends pipewire pipewire-bin pipewire-pulse wireplumber pulseaudio-utils ffmpeg xvfb
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 # Chromium cần nó để tự cách ly
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3

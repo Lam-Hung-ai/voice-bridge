@@ -90,7 +90,12 @@ Cố ý **không** dùng bản mới nhất:
 | `verify:rust` | rustfmt, Clippy, cargo test, và `rust:portable`: kiểm tra kiểu, lint cho Windows và macOS |
 | `verify:security` | cargo-deny, pnpm audit, gitleaks, actionlint, zizmor |
 
-`.github/workflows/quality.yml` chạy đúng ba lệnh này. Việc `quality-gate` chỉ đạt khi cả ba đạt; đặt nó làm điều kiện gộp trên GitHub.
+`.github/workflows/quality.yml` chạy đúng ba lệnh này, và thêm hai việc. Việc `quality-gate` chỉ đạt khi cả năm đạt; nó là điều kiện gộp trên GitHub.
+
+| Việc chỉ có ở CI | Gồm |
+|---|---|
+| `native` | `pnpm rust:native` trên máy Windows và macOS của GitHub: Clippy và bài thử đơn vị cho lõi, engine, vỏ Tauri. Chưa phải là đã chạy ứng dụng |
+| `e2e` | `cargo e2e` với Chromium và PipeWire thật trên `ubuntu-26.04`, chia ba máy. Thêm nhóm thử mới thì phải thêm vào danh sách `groups` ở đó |
 
 SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardrails/fixtures` vì đó là mã cố tình viết sai (`.sonarcloud.properties`).
 
@@ -99,7 +104,7 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 ## 6. Giới hạn
 
 - **Chỉ chạy thử trên Linux với Hyprland** (mức từng phần: [10](10-ke-hoach-sprint.md), mục 3). Mã biên dịch được cho Windows và macOS, nhưng ở đó mở cửa sổ, dán chữ và phím báo "chưa hỗ trợ".
-- CI không chạy `cargo e2e` (cần Chrome và PipeWire), chỉ kiểm tra kiểu và lint cho nó. Đổi trả lời `status` của engine thì phải tự chạy `cargo e2e loi1`: nhóm này so server thật với `tests/contract/daemon-status.json`.
+- CI không chạy hai nhóm `hypr` và `dan`, vì cần Hyprland. Đụng tới cửa sổ hay dán chữ thì phải tự chạy trên máy.
 - Chưa có thử tự động trên cửa sổ thật (WebdriverIO). Hướng dẫn xếp việc này trước lần phát hành đầu.
 - Chưa cài vì chưa cần: TanStack Router và Query, Tailwind, SQLx, tracing, Knip, plugin Tauri.
 

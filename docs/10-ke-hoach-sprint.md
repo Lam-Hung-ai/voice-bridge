@@ -63,15 +63,15 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 
 | Phần | Linux (Omarchy) | Windows | macOS |
 |---|---|---|---|
-| Thu micro | Đạt | Biên dịch được | Biên dịch được |
-| Nói chuyện giữa ứng dụng và engine | Đạt | Biên dịch được | Biên dịch được |
-| Vỏ Tauri | Bài thử với cửa sổ giả đạt | Biên dịch được | Chưa kiểm được (L-27) |
+| Thu micro | Đạt | Qua bài thử | Qua bài thử |
+| Nói chuyện giữa ứng dụng và engine | Đạt | Qua bài thử | Qua bài thử |
+| Vỏ Tauri | Qua bài thử | Qua bài thử | Qua bài thử |
 | Mở và ẩn cửa sổ chat | Đạt | Chưa viết | Chưa viết |
 | Dán chữ, thông báo | Đạt | Chưa viết | Chưa viết |
 | Phím | Qua cấu hình Hyprland | Chưa viết | Chưa viết |
 | Khung nổi, khay, lịch sử, cài đặt | Chưa viết | Chưa viết | Chưa viết |
 
-**Đạt**: đã chạy thật. **Biên dịch được**: qua kiểm tra kiểu và lint, **chưa ai chạy**. Sprint nào đổi mức của một ô thì sửa bảng này trong cùng PR.
+**Đạt**: đã chạy thật. **Qua bài thử**: biên dịch, lint và bài thử đơn vị đạt trên máy của hệ đó trong CI, nhưng **chưa ai chạy thật**. Sprint nào đổi mức của một ô thì sửa bảng này trong cùng PR.
 
 ## 4. Khi nào một task được coi là xong
 
