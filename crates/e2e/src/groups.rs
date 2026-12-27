@@ -365,13 +365,23 @@ fn faults_1(e: &mut Env, _: &Group) -> Res {
     let want_2 = sentence(5, &[], 9).write(&v)?.text;
     let second = ["file", &v, "ws.localhost"];
     let turn = e.cli.background(&ws);
-    pause((spoken.secs * 1000.0) as u64 + 500);
+    pause((spoken.secs * 1000.0) as u64);
+    // Lượt 1 thu xong nhưng trang còn đang xử lý: đúng lúc cần thử. Chờ cứng một khoảng thì máy bận là hụt.
+    let begun = Instant::now();
+    while e.status()?["dang_thu"] == true && seconds(begun) < 5.0 {
+        pause(20);
+    }
     let r2 = e.cli.run(&second)?;
     let r1 = join(turn)?;
     e.check(
         "nói lượt 2 khi lượt 1 chưa xong: cả hai đủ chữ",
         r1.out == *want && r2.out == want_2,
-        format!("{} / {} | {want} / {want_2}", r1.out, r2.out),
+        format!(
+            "{} / {} | {want} / {want_2} {}",
+            r1.out,
+            r2.out,
+            tail(&r2.err, 90)
+        ),
     );
     let refused = e.cli.run(&["serve"])?;
     let r = e.cli.run(&second)?;

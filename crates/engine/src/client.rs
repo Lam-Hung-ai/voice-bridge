@@ -1,13 +1,16 @@
 //! Hỏi engine đang chạy: gửi một dòng JSON, nhận một dòng JSON.
 
+use crate::config;
 use crate::state::EngineState;
+use crate::turn::Fail;
 use interprocess::local_socket::tokio::{Stream, prelude::*};
 use interprocess::local_socket::{GenericFilePath, Name};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use thiserror::Error;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use voice_bridge_core::error_code::ErrorCode;
 
 pub(crate) const MAX_LINE: u64 = 1 << 20;
 
@@ -44,6 +47,70 @@ impl StateStream {
             return Ok(None);
         }
         Ok(Some(serde_json::from_str(&line)?))
+    }
+}
+
+/// Bên gọi engine: dòng lệnh, giao diện.
+#[derive(Debug, Clone)]
+pub struct Client {
+    endpoint: PathBuf,
+}
+
+impl Client {
+    pub fn new(endpoint: PathBuf) -> Self {
+        Self { endpoint }
+    }
+
+    pub fn from_env() -> Self {
+        Self::new(config::endpoint())
+    }
+
+    /// Gửi một lệnh. Engine trả lỗi thì thành `Err` với đúng mã và câu đó.
+    pub async fn ask(
+        &self,
+        op: &str,
+        site: Option<&str>,
+        file: Option<&str>,
+    ) -> Result<Value, Fail> {
+        let request = json!({"op": op, "site": site, "file": file});
+        let reply = call(&self.endpoint, &request).await?;
+        if reply["type"] == "error" {
+            let message = reply["error"].as_str().unwrap_or("lỗi");
+            let code = match reply["code"].as_str() {
+                Some(code) => ErrorCode::parse(code).unwrap_or(ErrorCode::Internal),
+                None => code_from_message(message),
+            };
+            return Err(Fail::new(code, message));
+        }
+        Ok(reply)
+    }
+
+    pub async fn watch(&self) -> Result<StateStream, ClientError> {
+        watch(&self.endpoint).await
+    }
+}
+
+/// Bản Python dự phòng không gửi mã. Chỉ nhận hai câu mà `release` cần phân biệt; bỏ hàm này khi bỏ bản đó.
+fn code_from_message(message: &str) -> ErrorCode {
+    if message.contains("không có tiếng nói") {
+        ErrorCode::NoSpeech
+    } else if message.contains("chưa bắt đầu") {
+        ErrorCode::NotRecording
+    } else {
+        ErrorCode::Internal
+    }
+}
+
+impl From<ClientError> for Fail {
+    fn from(e: ClientError) -> Self {
+        match e {
+            ClientError::NotRunning(_) => {
+                Self::new(ErrorCode::EngineNotRunning, "engine chưa chạy: vbctl serve")
+            }
+            ClientError::Io(_) | ClientError::BadReply(_) => {
+                Self::new(ErrorCode::EngineUnreachable, "engine đã tắt giữa chừng")
+            }
+        }
     }
 }
 

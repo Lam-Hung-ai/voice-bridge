@@ -1,18 +1,21 @@
 //! Trạng thái của một lượt nói và của một lần thử trên một trang.
 
 use crate::Object;
+use crate::desktop::DesktopError;
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Instant;
+use thiserror::Error;
 use tokio::sync::{Notify, watch};
 use voice_bridge_core::audio::Recording;
 use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_core::pacer::Pacer;
 
 /// Lượt nói không thành. `retry`: đáng thử lại, trên trang này hoặc trang khác.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Error)]
+#[error("{message}")]
 pub struct Fail {
     pub code: ErrorCode,
     /// Chi tiết cho nhật ký và dòng lệnh. Giao diện không đọc câu này.
@@ -36,13 +39,23 @@ impl Fail {
         }
     }
 
-    pub fn to_object(&self) -> Object {
+    pub(crate) fn to_object(&self) -> Object {
         let mut o =
             object(json!({"type": "error", "code": self.code.as_str(), "error": self.message}));
         if self.retry {
             o.insert("retry".into(), json!(true));
         }
         o
+    }
+}
+
+impl From<DesktopError> for Fail {
+    fn from(e: DesktopError) -> Self {
+        let code = match e {
+            DesktopError::Unsupported => ErrorCode::Unsupported,
+            DesktopError::Command(..) | DesktopError::Refused(_) => ErrorCode::DesktopFailed,
+        };
+        Self::new(code, e.to_string())
     }
 }
 
