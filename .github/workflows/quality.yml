@@ -86,6 +86,10 @@ jobs:
           $APT update
           $APT install -y --no-install-recommends pipewire pipewire-bin pipewire-pulse wireplumber pulseaudio-utils ffmpeg xvfb
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 # Chromium cần nó để tự cách ly
+      # Đĩa của máy mới tạo đọc lần đầu rất chậm, có lần mở Chromium quá 30 giây. Đọc sẵn vào bộ nhớ, để không tính vào bài thử.
+      - name: Warm up Chromium
+        timeout-minutes: 3
+        run: time chromium --headless --dump-dom about:blank >/dev/null
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Run end-to-end groups

@@ -495,10 +495,12 @@ impl<'a> Env<'a> {
         self.spawn("chrome", &browser)?;
         // Mở trang sau khi extension đã sẵn sàng, nếu không mã của nó có thể không kịp vào trang.
         let begun = Instant::now();
-        while self.target("sw").is_err() {
+        while let Err(why) = self.target("sw") {
             self.browser_alive()?;
             if begun.elapsed() > TABS_LIMIT {
-                return Err("extension không chạy trong Chromium".into());
+                let log = self.shared.log_of("chrome");
+                let log = tail(&log, 600);
+                return Err(format!("extension không chạy trong Chromium: {why}; {log}").into());
             }
             pause(100);
         }

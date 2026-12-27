@@ -20,7 +20,7 @@ Extension không đổi, vẫn là 0.27.0.
   - Ứng dụng bị bảo tắt (`SIGTERM`) thì chết ngay, để lại phím bị nuốt.
 - **Đo được** (Hyprland lồng nhau, trang giả): khung nổi hiện chưa tới 8 ms sau khi bấm phím. Tổng trễ trung vị so với bản trước, ba vòng xen kẽ, mỗi bên 93 lượt đều đủ chữ: Claude 760–776 so với 798–816 ms, Grok 833–859 so với 859–915, ChatGPT 1671–1727 so với 1789–1831.
 - **Cái giá:** khung nổi phải dựng sẵn mới hiện kịp, nên ứng dụng chạy ngầm chiếm khoảng 244 MB, trước là 117 MB. Engine cũng nặng thêm 2 MB trên đĩa.
-- **Đã thử:** `cargo e2e paste keys`, `cargo e2e --app keys`. **Chưa thử:** bàn phím thật, trang chat thật, cho máy ngủ thật, nhiều màn hình, và chưa ai chạy trên Windows, macOS.
+- **Đã thử:** cả bộ `cargo e2e --app` (91 phép đều đạt), `cargo e2e paste keys`, `cargo e2e --app keys`. **Chưa thử:** bàn phím thật, trang chat thật, cho máy ngủ thật, nhiều màn hình, và chưa ai chạy trên Windows, macOS.
 
 ## 0.27.0 — 27/12/2026: khóa JSON bằng tiếng Anh
 

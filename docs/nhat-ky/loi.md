@@ -88,6 +88,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | L-S3-02 | Trung bình | Chữ **không vào ô nào mà vẫn coi như đã dán**, khi cửa sổ là trang web không có ô đang chọn: Chromium vẫn dò clipboard | Đọc nhật ký đọc clipboard lúc thử. Câu đó lấy lại được bằng `vbctl last`; lịch sử của S4 giải quyết hẳn | S4 | Mới |
 | L-S3-03 | Trung bình | Ứng dụng bị giết đột ngột thì `F9` **bị nuốt** tới khi mở lại ứng dụng hoặc nạp lại cấu hình Hyprland, vì lệnh gán vẫn còn | Đã thử với `SIGKILL`. Tắt thường, đăng xuất, `kill` đều trả phím | S3 | Đã sửa (S3): lệnh gán có hạn 15 giây, `Esc` 5 giây, còn chạy thì gia hạn |
 | L-S3-04 | Thấp | Nhắc "Giữ phím trong lúc nói" ba lần **mỗi lần mở ứng dụng**, thay vì ba lần rồi thôi hẳn | Số lần nhắc chỉ nằm trong RAM. Cần chỗ ghi cài đặt mà S5 giữ | S5 | Mới |
+| L-S3-05 | Trung bình | CI thỉnh thoảng đỏ vì **Chromium mở quá 30 giây**, dù mã không sai | PR #12: hai nhóm chạy đầu cùng hỏng, hai nhóm ngay sau cũng chậm hơn mọi lần 11–12 giây. Đĩa của máy CI mới tạo đọc lần đầu rất chậm | S3 | Đã sửa (S3): CI mở thử Chromium một lần trước khi thử, và lỗi này giờ kèm nhật ký của Chromium |
 
 ## S4 phát hiện
 
