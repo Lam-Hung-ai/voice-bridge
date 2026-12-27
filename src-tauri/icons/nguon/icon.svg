@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Cầu treo; sóng giọng nói đi qua mặt cầu. Dùng từ cỡ 48 trở lên. -->
+  <rect x="32" y="32" width="448" height="448" rx="104" fill="#1f2937"/>
+  <path d="M78 302 Q134 262 164 134 Q256 322 348 134 Q378 262 434 302" fill="none" stroke="#f1f5f9" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="107" y="298" width="22" height="48" rx="11" fill="#5eead4"/>
+  <rect x="199" y="276" width="22" height="92" rx="11" fill="#5eead4"/>
+  <rect x="245" y="246" width="22" height="152" rx="11" fill="#5eead4"/>
+  <rect x="291" y="276" width="22" height="92" rx="11" fill="#5eead4"/>
+  <rect x="383" y="298" width="22" height="48" rx="11" fill="#5eead4"/>
+  <path d="M74 322 H438" fill="none" stroke="#f1f5f9" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="149" y="112" width="30" height="296" rx="15" fill="#f1f5f9"/>
+  <rect x="333" y="112" width="30" height="296" rx="15" fill="#f1f5f9"/>
+</svg>
