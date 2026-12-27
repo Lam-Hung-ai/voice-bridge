@@ -92,6 +92,11 @@ impl Client {
         self.send(&json!({"op": "applySettings"})).await.map(drop)
     }
 
+    /// Đưa cửa sổ của một nguồn ra để người dùng đăng nhập.
+    pub async fn show_source(&self, host: &str) -> Result<(), Fail> {
+        self.ask("showSource", Some(host), None).await.map(drop)
+    }
+
     /// Một trang lịch sử, mới nhất trước. `before`: câu cuối của trang trước.
     pub async fn history(&self, before: Option<EntryId>) -> Result<HistoryPage, Fail> {
         let request = json!({"op": "history", "before": before});

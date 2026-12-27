@@ -1,0 +1,251 @@
+//! Trang chat đang đóng lúc người dùng nhấn phím, và danh sách nguồn đổi lúc đang chạy.
+
+use super::*;
+
+const CLAUDE: &str = "claude.ai";
+const GROK: &str = "grok.com";
+
+async fn with_sources(hosts: &[&str], test: impl AsyncFnOnce(&mut Bench)) {
+    let dir = tempfile::tempdir().unwrap();
+    let chosen = hosts.iter().map(|host| Page::at(host, "Default")).collect();
+    on_bare_bench(dir.path(), |config| config.pages = chosen, test).await;
+}
+
+impl Bench {
+    /// Đợi cửa sổ của trang này được mở, rồi cho trang đó tải xong.
+    async fn page_loads(&self, host: &str) {
+        self.windows_did(&format!("mở {host} (Default) ngầm")).await;
+        ms(200).await;
+        chat_page(&self.engine(), host);
+    }
+
+    async fn windows_did(&self, what: &str) {
+        let end = Instant::now() + Duration::from_secs(8);
+        while !self.windows.log().iter().any(|done| done == what) {
+            assert!(Instant::now() < end, "{what}: {:?}", self.windows.log());
+            ms(5).await;
+        }
+    }
+
+    fn status_of(s: &EngineState, host: &str) -> Option<SourceStatus> {
+        s.sources.iter().find(|s| s.host == host).map(|s| s.status)
+    }
+}
+
+fn opening(host: &str) -> Overlay {
+    Overlay::OpeningPage { host: host.into() }
+}
+
+/// Trình duyệt đang tắt: nhấn phím là nói được ngay, trang mở sau lưng.
+#[tokio::test]
+async fn speaking_while_every_page_is_closed_opens_them_and_loses_nothing() {
+    with_sources(&[CLAUDE, GROK], async |b| {
+        b.until(|s| Bench::status_of(s, CLAUDE) == Some(SourceStatus::Closed))
+            .await;
+        b.speak().await;
+        b.overlay(opening(CLAUDE)).await;
+        b.page_loads(CLAUDE).await;
+        b.words_were(Place::Pasted).await;
+        assert_eq!(
+            b.windows.log(),
+            ["mở claude.ai (Default) ngầm", "mở grok.com (Default) ngầm"],
+            "nguồn chính trước, mỗi trang một cửa sổ, không cái nào hiện ra"
+        );
+        let entries = b.history().await;
+        let seconds = entries[0].audio_seconds.unwrap();
+        assert!(seconds > 0.3, "thu từ lúc nhấn, không đợi trang: {seconds}");
+    })
+    .await;
+}
+
+/// Chỉ nguồn dự phòng còn mở: dùng nó ngay, xong câu mới mở lại nguồn chính.
+#[tokio::test]
+async fn an_open_backup_is_used_at_once_and_the_closed_source_comes_back_after() {
+    with_sources(&[CLAUDE, GROK], async |b| {
+        chat_page(&b.engine(), GROK);
+        b.speak().await;
+        b.words_were(Place::Pasted).await;
+        b.windows_did("mở claude.ai (Default) ngầm").await;
+        let state = b
+            .until(|s| Bench::status_of(s, CLAUDE) == Some(SourceStatus::Opening))
+            .await;
+        let hosts: Vec<&str> = state.sources.iter().map(|s| s.host.as_str()).collect();
+        assert_eq!(hosts, [CLAUDE, GROK], "đúng thứ tự người dùng xếp");
+        assert_eq!(b.windows.log().len(), 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_browser_that_does_not_open_is_reported_and_the_words_are_kept() {
+    with_sources(&[CLAUDE], async |b| {
+        *b.windows.broken.lock().unwrap() = true;
+        b.speak().await;
+        b.overlay(Overlay::Failed {
+            code: "DESKTOP_FAILED".into(),
+            can_retry: true,
+        })
+        .await;
+        *b.windows.broken.lock().unwrap() = false;
+        b.dictation.command(Command::Again);
+        b.page_loads(CLAUDE).await;
+        b.words_were(Place::Pasted).await;
+    })
+    .await;
+}
+
+/// Hết đăng nhập: nói rõ trong vài giây, và không mở thêm cửa sổ nào.
+#[tokio::test]
+async fn a_page_that_needs_the_user_is_named_and_shown_only_when_asked() {
+    with_sources(&[CLAUDE], async |b| {
+        let engine = b.engine();
+        engine.open_missing().await;
+        let (to_page, mut asked) = unbounded_channel();
+        let conn = engine.connected(to_page);
+        let answer = |m: Value| engine.on_message(conn, crate::turn::object(m));
+        answer(json!({"type": "tabs", "hosts": [CLAUDE], "version": "1", "protocol": 1}));
+        answer(page_info(CLAUDE, false));
+        engine.age_openings();
+        b.until(|s| Bench::status_of(s, CLAUDE) == Some(SourceStatus::NoDictation))
+            .await;
+        b.speak().await;
+        b.overlay(Overlay::Failed {
+            code: "PAGE_NOT_READY".into(),
+            can_retry: true,
+        })
+        .await;
+        assert_eq!(b.windows.log(), ["mở claude.ai (Default) ngầm"]);
+
+        let request = json!({"op": "showSource", "site": "claude"});
+        engine.command(crate::turn::object(request)).await.unwrap();
+        b.windows_did("hiện claude.ai").await;
+        ms(700).await;
+        assert_eq!(
+            b.windows.log().len(),
+            2,
+            "chưa đăng nhập xong thì để yên đó"
+        );
+        let mut probes = 0;
+        while let Ok(m) = asked.try_recv() {
+            probes += usize::from(m.contains("probe"));
+        }
+        assert!(
+            probes >= 2,
+            "hỏi lúc nhấn phím, và hỏi lại trong lúc đăng nhập"
+        );
+        answer(page_info(CLAUDE, true));
+        b.windows_did("ẩn claude.ai").await;
+    })
+    .await;
+}
+
+/// Quệt phím, hoặc nói rồi hủy, khi chưa trang nào mở: không báo lỗi về trang.
+#[tokio::test]
+async fn cancelling_does_not_wait_for_the_page() {
+    with_sources(&[CLAUDE], async |b| {
+        b.press();
+        b.overlay(LISTENING).await;
+        ms(450).await;
+        b.tell(UserEvent::Cancel { at: Instant::now() });
+        b.overlay(Overlay::Cancelled).await;
+        b.microphone_closes().await;
+        ms(200).await;
+        assert_eq!(b.shown(), Overlay::Cancelled);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn changing_the_sources_closes_what_was_dropped_and_opens_what_is_new() {
+    with_sources(&[CLAUDE, GROK], async |b| {
+        let engine = b.engine();
+        engine.open_missing().await;
+        engine
+            .choose_sources(vec![
+                Page::at(GROK, "Default"),
+                Page::at(CLAUDE, "Profile 2"),
+            ])
+            .await;
+        assert_eq!(
+            b.windows.log(),
+            [
+                "mở claude.ai (Default) ngầm",
+                "mở grok.com (Default) ngầm",
+                "đóng claude.ai",
+                "mở claude.ai (Profile 2) ngầm",
+            ],
+            "đổi tài khoản là một cửa sổ khác; đổi thứ tự thì không đụng tới cửa sổ nào"
+        );
+        engine.choose_sources(vec![]).await;
+        assert!(b.windows.alive.lock().unwrap().is_empty());
+        let state = b.until(|s| s.sources.is_empty()).await;
+        assert!(state.last_turn.is_none());
+    })
+    .await;
+}
+
+/// Người mới: trang mở được, nhưng trình duyệt chưa có extension. Cài xong thì trang phải tự mở lại, vì extension không vào được
+/// trang đã mở từ trước.
+#[tokio::test]
+async fn a_browser_without_the_extension_is_named_and_works_once_it_is_installed() {
+    with_sources(&[CLAUDE], async |b| {
+        let engine = b.engine();
+        engine.open_missing().await;
+        engine.age_openings();
+        b.until(|s| Bench::status_of(s, CLAUDE) == Some(SourceStatus::NoExtension))
+            .await;
+        b.speak().await;
+        b.overlay(Overlay::Failed {
+            code: "EXTENSION_NOT_CONNECTED".into(),
+            can_retry: true,
+        })
+        .await;
+        assert_eq!(b.windows.log().len(), 1, "không mở thêm cửa sổ vô ích");
+
+        let conn = engine.connected(unbounded_channel().0);
+        let installed = json!({"type": "tabs", "hosts": [], "version": "1", "protocol": 1});
+        engine.on_message(conn, crate::turn::object(installed));
+        b.until(|s| Bench::status_of(s, CLAUDE) == Some(SourceStatus::Opening))
+            .await;
+        while b.windows.log().len() < 3 {
+            ms(5).await;
+        }
+        let opened = "mở claude.ai (Default) ngầm";
+        assert_eq!(b.windows.log(), [opened, "đóng claude.ai", opened]);
+        chat_page(&engine, CLAUDE);
+        b.dictation.command(Command::Again);
+        b.words_were(Place::Pasted).await;
+    })
+    .await;
+}
+
+/// Người dùng chưa biết giọng nói đi đâu thì chưa được nghe gì cả, dù phím đã ăn và trang đã mở.
+#[tokio::test]
+async fn nothing_is_heard_before_the_first_screen_is_passed() {
+    let dir = tempfile::tempdir().unwrap();
+    let ask_first = |config: &mut Config| config.asks_first = true;
+    on_bare_bench(dir.path(), ask_first, async |b| {
+        chat_page(&b.engine(), CLAUDE);
+        b.press();
+        b.overlay(Overlay::Failed {
+            code: "NOT_SET_UP".into(),
+            can_retry: false,
+        })
+        .await;
+        ms(300).await;
+        assert_eq!(open_now(), 0);
+        b.release();
+        for op in ["start", "file", "trace"] {
+            let request = json!({"op": op, "file": "x.wav"});
+            let refused = b.engine().command(crate::turn::object(request)).await;
+            assert_eq!(refused.unwrap_err().code, ErrorCode::NotSetUp, "{op}");
+        }
+        assert!(b.history().await.is_empty());
+
+        b.engine().set_up(true);
+        ms(200).await; // nhả rồi nhấn trong 150 ms là một cú chạm
+        b.speak().await;
+        b.words_were(Place::Pasted).await;
+    })
+    .await;
+}

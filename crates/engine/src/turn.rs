@@ -4,7 +4,7 @@ use crate::Object;
 use crate::desktop::DesktopError;
 use crate::history::EntryId;
 use serde_json::{Value, json};
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Instant, SystemTime};
@@ -90,7 +90,8 @@ pub struct Turn {
     pub entry: Option<Entry>,
     /// Đánh thức nơi báo trạng thái cho giao diện.
     changed: Rc<Notify>,
-    pub plan: Vec<String>,
+    /// Các trang sẽ thử, theo thứ tự. Chưa có là còn phải đợi trang mở.
+    plan: OnceCell<Vec<String>>,
     pub file: Option<PathBuf>,
     pub mode: Mode,
     pub recording: Rc<RefCell<Recording>>,
@@ -117,7 +118,7 @@ impl Turn {
         id: u64,
         entry: Option<Entry>,
         changed: Rc<Notify>,
-        plan: Vec<String>,
+        plan: Option<Vec<String>>,
         file: Option<PathBuf>,
         mode: Mode,
         recording: Rc<RefCell<Recording>>,
@@ -126,7 +127,7 @@ impl Turn {
             id,
             entry,
             changed,
-            plan,
+            plan: plan.map_or_else(OnceCell::new, OnceCell::from),
             file,
             mode,
             recording,
@@ -143,6 +144,15 @@ impl Turn {
             result: watch::Sender::new(None),
             saved: watch::Sender::new(None),
         }
+    }
+
+    pub fn plan(&self) -> &[String] {
+        self.plan.get().map_or(&[], Vec::as_slice)
+    }
+
+    /// Trang đã mở xong. Chỉ đặt một lần.
+    pub fn set_plan(&self, plan: Vec<String>) {
+        let _ = self.plan.set(plan);
     }
 
     /// Nhả phím, hủy, hoặc hết giờ: ngừng thu.

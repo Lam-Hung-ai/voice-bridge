@@ -7,7 +7,8 @@ import { messages, MessagesContext } from "../../shared/i18n";
 import type { EngineState } from "../../shared/ipc/engine-view";
 import type { ErrorCode } from "../../shared/ipc/error-codes";
 import { Settings } from "./index";
-import type { Change, Preferences } from "./preferences";
+import type { Change, Preferences } from "../../shared/ipc/preferences";
+import { usePreferences } from "../../shared/ipc/use-preferences";
 import { shortcutOf } from "./shortcut";
 
 const text = messages.vi;
@@ -15,6 +16,8 @@ const usual: Preferences = {
   language: "system",
   talkKey: "F9",
   keepHistory: "fourteenDays",
+  sources: [{ site: "claude", browser: "chrome", profile: "Default" }],
+  setUp: true,
   startAtLogin: false,
 };
 const idle: EngineState = {
@@ -27,6 +30,11 @@ const idle: EngineState = {
   history: null,
   overlay: { kind: "hidden" },
 };
+
+function Screen() {
+  const { preferences, problem, change } = usePreferences();
+  return preferences && <Settings {...{ preferences, problem, change }} />;
+}
 
 /** Rust giả: nhận thay đổi nào thì báo lại giá trị mới, hoặc từ chối với `refuse`. */
 function show({ refuse, engine = idle }: { refuse?: ErrorCode; engine?: EngineState } = {}) {
@@ -47,7 +55,7 @@ function show({ refuse, engine = idle }: { refuse?: ErrorCode; engine?: EngineSt
   );
   render(
     <MessagesContext value={text}>
-      <Settings />
+      <Screen />
     </MessagesContext>,
   );
   return changes;

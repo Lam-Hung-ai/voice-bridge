@@ -1,20 +1,27 @@
 import * as z from "zod";
-import { call, follow } from "../../shared/ipc/client";
+import { call, follow } from "./client";
+import { sourceSchema, type Source } from "./sources";
 
 // Khớp với src-tauri/src/preferences.rs; bài thử của Rust so đúng các trường này.
 export const preferencesSchema = z.strictObject({
   language: z.enum(["system", "vi", "en"]),
   talkKey: z.string(),
   keepHistory: z.enum(["nothing", "oneDay", "fourteenDays", "forever"]),
+  /** Nguồn chính đứng đầu. */
+  sources: z.array(sourceSchema),
+  /** Đã đọc màn hình đầu, đồng ý, và chọn nguồn. */
+  setUp: z.boolean(),
   startAtLogin: z.boolean(),
 });
 
 export type Preferences = z.infer<typeof preferencesSchema>;
 
-/** Tên và giá trị của đúng một mục. */
-export type Change = {
-  [Kind in keyof Preferences]: { kind: Kind; value: Preferences[Kind] };
-}[keyof Preferences];
+type Setting = Exclude<keyof Preferences, "setUp">;
+
+/** Tên và giá trị của đúng một mục. `setUp`: đồng ý, kèm các nguồn đầu tiên. */
+export type Change =
+  | { [Kind in Setting]: { kind: Kind; value: Preferences[Kind] } }[Setting]
+  | { kind: "setUp"; value: Source[] };
 
 export const followPreferences = (
   onPreferences: (preferences: Preferences) => void,

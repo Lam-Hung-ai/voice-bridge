@@ -40,7 +40,7 @@ fn running(view: &EngineView) -> bool {
 async fn it_runs_and_frees_its_place_when_stopped() {
     let bench = Bench::new().await;
     for _ in 0..2 {
-        let (host, mut views) = EngineHost::start(bench.config.clone(), vec![]).unwrap();
+        let (host, mut views) = EngineHost::start(bench.config.clone()).unwrap();
         until(&mut views, running).await;
         tokio::task::spawn_blocking(|| host.stop()).await.unwrap();
         let after = connect(&bench.config.endpoint).await;
@@ -57,7 +57,7 @@ async fn it_uses_the_engine_already_running_and_takes_over_when_that_one_ends() 
         let other = spawn_local(other);
         drop(bench.watch().await); // engine kia đã chạy
 
-        let (host, mut views) = EngineHost::start(bench.config.clone(), vec![]).unwrap();
+        let (host, mut views) = EngineHost::start(bench.config.clone()).unwrap();
         until(&mut views, running).await;
         assert!(!other.is_finished(), "không được đẩy engine đang chạy ra");
 
@@ -74,7 +74,7 @@ async fn it_uses_the_engine_already_running_and_takes_over_when_that_one_ends() 
 async fn a_port_taken_by_another_program_is_named_until_it_is_free() {
     let bench = Bench::new().await;
     let squatter = std::net::TcpListener::bind(("127.0.0.1", bench.config.port)).unwrap();
-    let (host, mut views) = EngineHost::start(bench.config.clone(), vec![]).unwrap();
+    let (host, mut views) = EngineHost::start(bench.config.clone()).unwrap();
     let taken = |v: &EngineView| {
         *v == EngineView::Stopped {
             code: "PORT_IN_USE".into(),

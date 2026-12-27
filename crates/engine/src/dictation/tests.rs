@@ -1,12 +1,15 @@
 //! Cả đường đi của một câu, với phím, màn hình, micro và trang chat giả: nhấn phím thì chữ tới đâu, và micro có đóng không.
 
+mod opening;
+
 use super::*;
+use crate::chat_pages::{Page, host_in};
 use crate::config::Config;
-use crate::desktop::{ChatWindow, ChatWindows, Result as Done};
+use crate::desktop::{ChatWindow, ChatWindows, DesktopError, Result as Done};
 use crate::history::{EntryContent, HistoryEntry};
 use crate::mic::fake::{Sound, open_now, play};
 use crate::settings::KeepHistory;
-use crate::state::{EngineState, Outcome};
+use crate::state::{EngineState, Outcome, SourceStatus};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex as SyncMutex;
@@ -88,23 +91,60 @@ impl Drop for HeldKeys {
     }
 }
 
-struct NoWindows;
+/// Cửa sổ chat giả. Mã của mỗi cửa sổ là tên miền của trang trong đó.
+#[derive(Default)]
+struct Windows {
+    /// Mọi việc đã làm với cửa sổ, theo thứ tự.
+    log: SyncMutex<Vec<String>>,
+    alive: SyncMutex<Vec<WindowId>>,
+    /// Trình duyệt không mở được.
+    broken: SyncMutex<bool>,
+}
 
-impl ChatWindows for NoWindows {
+impl Windows {
+    fn note(&self, what: String) -> Done<()> {
+        self.log.lock().unwrap().push(what);
+        Ok(())
+    }
+
+    fn log(&self) -> Vec<String> {
+        self.log.lock().unwrap().clone()
+    }
+
+    fn vanish(&self, window: &str) {
+        self.alive.lock().unwrap().retain(|w| w != window);
+    }
+}
+
+impl ChatWindows for Windows {
     fn press_key(&self, _: &WindowId, _: &str) -> Done<()> {
         Ok(())
     }
-    fn open_chat(&self, _: &ChatWindow<'_>) -> Done<WindowId> {
-        unreachable!()
+    fn open_chat(&self, chat: &ChatWindow<'_>) -> Done<WindowId> {
+        if *self.broken.lock().unwrap() {
+            return Err(DesktopError::Refused("không mở được".into()));
+        }
+        let host = host_in(chat.url).to_owned();
+        let how = if chat.hidden { "ngầm" } else { "hiện ra" };
+        self.note(format!("mở {host} ({}) {how}", chat.profile))?;
+        self.alive.lock().unwrap().push(host.clone());
+        Ok(host)
     }
-    fn hide_chat(&self, _: &WindowId, _: bool) -> Done<()> {
-        unreachable!()
+    fn hide_chat(&self, window: &WindowId, _: bool) -> Done<()> {
+        self.note(format!("ẩn {window}"))
     }
-    fn close_chat(&self, _: &WindowId) -> Done<()> {
-        unreachable!()
+    fn show_chat(&self, window: &WindowId) -> Done<()> {
+        self.note(format!("hiện {window}"))
+    }
+    fn is_open(&self, window: &WindowId) -> bool {
+        self.alive.lock().unwrap().contains(window)
+    }
+    fn close_chat(&self, window: &WindowId) -> Done<()> {
+        self.vanish(window);
+        self.note(format!("đóng {window}"))
     }
     fn release_hidden(&self) -> Done<()> {
-        unreachable!()
+        Ok(())
     }
 }
 
@@ -119,21 +159,26 @@ struct Bench {
     states: watch::Receiver<EngineState>,
     /// Trang trả lỗi thay vì chữ.
     page_fails: Rc<Cell<bool>>,
+    windows: Arc<Windows>,
     /// Nơi để dữ liệu của engine này.
     data: PathBuf,
 }
 
+/// Extension báo tình trạng của một trang.
+fn page_info(host: &str, ready: bool) -> Value {
+    let start = ready.then_some("mic");
+    json!({"type": "info", "host": host, "ready": ready, "active": true, "start": start, "mic": false, "visible": true})
+}
+
 /// Trang chat giả: mở micro ngay, hết tiếng thì trả chữ.
-fn chat_page(engine: &Rc<Engine>) -> Rc<Cell<bool>> {
+fn chat_page(engine: &Rc<Engine>, host: &str) -> Rc<Cell<bool>> {
     let fails = Rc::new(Cell::new(false));
     let (to_page, mut inbox) = unbounded_channel::<String>();
     let conn = engine.connected(to_page);
     let (engine, failing) = (Rc::clone(engine), Rc::clone(&fails));
     let answer = move |m: Value| engine.on_message(conn, crate::turn::object(m));
-    answer(json!({"type": "tabs", "hosts": ["x"], "version": "1", "protocol": 1}));
-    answer(
-        json!({"type": "info", "host": "x", "ready": true, "active": true, "start": "mic", "mic": false, "visible": true}),
-    );
+    answer(json!({"type": "tabs", "hosts": [host], "version": "1", "protocol": 1}));
+    answer(page_info(host, true));
     spawn_local(async move {
         let mut ended = Value::Null;
         while let Some(m) = inbox.recv().await {
@@ -172,22 +217,36 @@ async fn on_bench(test: impl AsyncFnOnce(&mut Bench)) {
 }
 
 async fn on_bench_with(data: &Path, keep: KeepHistory, test: impl AsyncFnOnce(&mut Bench)) {
-    let config = Config {
+    let with_a_page = async |b: &mut Bench| {
+        b.page_fails = chat_page(&b.engine(), "x");
+        test(b).await;
+    };
+    on_bare_bench(data, |c| c.keep_history = Some(keep), with_a_page).await;
+}
+
+/// Chưa có trang chat nào mở.
+async fn on_bare_bench(
+    data: &Path,
+    change: impl FnOnce(&mut Config),
+    test: impl AsyncFnOnce(&mut Bench),
+) {
+    let mut config = Config {
         endpoint: data.join("s"),
         stats: data.join("stats"),
-        keep_history: Some(keep),
+        keep_history: Some(KeepHistory::FourteenDays),
         extension_dir: None::<PathBuf>,
         trail_ms: Some(0),
         talk_key: Some("F9".parse().unwrap()),
         ..Config::from_env()
     };
+    change(&mut config);
     play(Sound::Speech);
     let run = async {
-        let engine = Rc::new(Engine::new(config, Arc::new(NoWindows)));
+        let windows = Arc::new(Windows::default());
+        let engine = Rc::new(Engine::new(config, Arc::<Windows>::clone(&windows)));
         let states = engine.watch();
         let reporter = Rc::clone(&engine);
         spawn_local(async move { reporter.report_changes().await });
-        let page_fails = chat_page(&engine);
         let desk = Arc::new(Desk::default());
         *desk.window.lock().unwrap() = Some("soạn thảo".into());
         let user: Arc<dyn UserDesktop> = Arc::<Desk>::clone(&desk);
@@ -195,7 +254,8 @@ async fn on_bench_with(data: &Path, keep: KeepHistory, test: impl AsyncFnOnce(&m
             dictation: Dictation::start(&engine, user),
             desk,
             states,
-            page_fails,
+            page_fails: Rc::default(),
+            windows,
             data: data.to_owned(),
         };
         bench
@@ -260,6 +320,10 @@ impl Bench {
 
     async fn overlay(&mut self, wanted: Overlay) {
         self.until(|s| s.overlay == wanted).await;
+    }
+
+    fn shown(&self) -> Overlay {
+        self.states.borrow().overlay.clone()
     }
 
     async fn microphone_closes(&mut self) {

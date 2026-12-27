@@ -14,6 +14,12 @@ impl ChatWindows for Unsupported {
     fn hide_chat(&self, _: &WindowId, _: bool) -> Result<()> {
         Err(DesktopError::Unsupported)
     }
+    fn show_chat(&self, _: &WindowId) -> Result<()> {
+        Err(DesktopError::Unsupported)
+    }
+    fn is_open(&self, _: &WindowId) -> bool {
+        false
+    }
     fn close_chat(&self, _: &WindowId) -> Result<()> {
         Err(DesktopError::Unsupported)
     }

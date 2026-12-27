@@ -55,7 +55,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | L-19 | Trung bình | Engine **chỉ in nhật ký ra màn hình**, bỏ tmux là mất dấu vết lỗi | Macro `log!` trong `lib.rs` | S2 | Đã sửa (S2) |
 | L-20 | Trung bình | Lõi báo lỗi bằng **câu tiếng Việt**, có ba chỗ so chuỗi để rẽ nhánh, nên không dịch được | `contains("không trả chữ")` trong `engine.rs`, hai chỗ trong `release()` | S2 | Đã sửa (S2) |
 | L-21 | Nghiêm trọng | Khóa màn hình hoặc máy ngủ khi đang thu thì **micro có thể vẫn mở** | Suy luận, chưa thử. Nói rảnh tay làm việc này dễ gặp hơn | S3 | Đã sửa (S3) |
-| L-22 | Trung bình | Brave và Edge **không được nhận là trình duyệt** | `is_browser()` chỉ nhận tên cửa sổ có "chrom". Đọc mã, chưa chạy thử | S5 | Đã nhận |
+| L-22 | Trung bình | Brave và Edge **không được nhận là trình duyệt** | `is_browser()` chỉ nhận tên cửa sổ có "chrom". Nay nhận đủ; Chrome, Chromium, Brave đã thử thật trong `cargo e2e opening`, Edge thì chưa | S5 | Đã sửa |
 | L-23 | Trung bình | Từ khóa nhận nút chỉ có tiếng Việt, Anh, Trung | `DICT`, `STOPS`, `DONE` trong `page.js` | S5 | Đã nhận |
 | L-24 | Trung bình | CI chưa dựng gói cài, chưa thử trên cửa sổ thật | `quality.yml` | S6 | Đã nhận |
 | L-25 | Cao | Bản Linux **không có cách báo có bản mới**, nên sửa từ khóa nút xong cũng không tới được người dùng | Kế hoạch cũ chỉ có tự cập nhật cho Windows | S6 | Đã nhận |
@@ -74,7 +74,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 
 | Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
 |---|---|---|---|---|---|
-| L-S2-01 | Trung bình | Mở trang chat thì cửa sổ đó **giành focus khoảng 0,1 giây** rồi mới trả lại; đang gõ đúng lúc ấy là rơi phím vào trang chat | Ghi cửa sổ có focus mỗi 0,1 giây trong lúc chạy nhóm `hyprland`: 3/3 lần mở đều thấy. Mã cũ cũng vậy (`open_chat`, Linux) | S5 | Mới |
+| L-S2-01 | Trung bình | Mở trang chat thì cửa sổ đó **giành focus khoảng 0,1 giây** rồi mới trả lại; đang gõ đúng lúc ấy là rơi phím vào trang chat | Ghi cửa sổ có focus mỗi 0,1 giây trong lúc chạy nhóm `hyprland`: 3/3 lần mở đều thấy. Mã cũ cũng vậy (`open_chat`, Linux). Nay mở bằng quy tắc cửa sổ của Hyprland: xem 233 lần trong lúc mở trang hai lượt, focus không đổi lần nào (`cargo e2e opening`) | S5 | Đã sửa |
 | L-S2-02 | Nghiêm trọng | Trên macOS **engine tắt ngay lúc bật**: `fchmod on sockets is not supported on this platform` | Job `native (macos-26)` của PR #11, bài `crates/engine/tests/engine/` | S2 | Đã sửa (`create()` trong `server.rs`) |
 | L-S2-03 | Trung bình | Màn hình làm việc **không có khay** (GNOME mặc định) thì không có chỗ nào để thoát ứng dụng hay bật khởi động cùng máy | Đọc mã: hai việc đó chỉ có ở menu khay. Cửa sổ vẫn mở lại được bằng cách mở ứng dụng lần nữa. Cần có trong màn hình cài đặt | S5 | Mới |
 | L-S2-04 | Trung bình | Thông báo lúc nhấn, nhả F9 chỉ có tiếng Việt | `press()`, `release()` trong `dictation.rs`. Khung nổi sẽ thay các thông báo này | S3 | Đã sửa (S3): khung nổi thay thông báo, có hai ngôn ngữ |

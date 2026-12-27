@@ -2,7 +2,7 @@
 
 use super::capture::LONGEST_TURN;
 use super::pages::{PROTOCOL, usable};
-use super::{Engine, State, text};
+use super::{Engine, State, text, within};
 use crate::Object;
 use crate::history::HistoryState;
 use crate::state::{
@@ -14,6 +14,7 @@ use std::time::Duration;
 use tokio::sync::watch;
 use tokio::time::timeout;
 use voice_bridge_core::error_code::ErrorCode;
+use voice_bridge_core::sources::COOLDOWN;
 
 /// Nhịp của sóng âm và đồng hồ khi đang thu.
 const WHILE_RECORDING: Duration = Duration::from_millis(50);
@@ -93,13 +94,16 @@ impl State {
         } else if self.shown.message != Overlay::Hidden {
             self.shown.message.clone()
         } else if processing.is_some_and(|t| t.file.is_none()) {
-            Overlay::Processing
+            match &self.waiting_for {
+                Some(host) => Overlay::OpeningPage { host: host.clone() },
+                None => Overlay::Processing,
+            }
         } else {
             Overlay::Hidden
         };
         EngineState {
             extension: self.extension_status(),
-            sources: self.tabs.iter().map(source).collect(),
+            sources: self.sources(),
             recording: recording.map(|t| RecordingTurn {
                 turn: t.id,
                 elapsed_ms: t.started.elapsed().as_millis() as u64,
@@ -117,6 +121,32 @@ impl State {
         }
     }
 
+    /// Nguồn đã chọn trước, theo đúng thứ tự người dùng xếp; rồi tới các trang khác đang mở.
+    fn sources(&self) -> Vec<Source> {
+        let chosen = self.chosen_hosts();
+        let others = self.tabs.iter().map(|(host, _)| host.clone());
+        let others: Vec<String> = others.filter(|h| !chosen.contains(h)).collect();
+        let source = |host: String| Source {
+            status: self.source_status(&host),
+            host,
+        };
+        chosen.into_iter().chain(others).map(source).collect()
+    }
+
+    fn source_status(&self, host: &str) -> SourceStatus {
+        match self.tab(host) {
+            Some(tab) if usable(tab) && within(self.failed.get(host), COOLDOWN) => {
+                SourceStatus::Failing
+            }
+            Some(tab) if usable(tab) => SourceStatus::Ready,
+            _ if self.is_opening(host) => SourceStatus::Opening,
+            Some(tab) if tab.is_empty() => SourceStatus::Opening,
+            Some(_) => SourceStatus::NoDictation,
+            None if self.lacks_extension(host) => SourceStatus::NoExtension,
+            None => SourceStatus::Closed,
+        }
+    }
+
     fn extension_status(&self) -> ExtensionStatus {
         match self.protocol {
             _ if self.conns.is_empty() => ExtensionStatus::Disconnected,
@@ -125,20 +155,6 @@ impl State {
             _ if self.no_consent => ExtensionStatus::NeedsConsent,
             _ => ExtensionStatus::Connected,
         }
-    }
-}
-
-fn source((host, tab): &(String, Object)) -> Source {
-    let status = if tab.is_empty() {
-        SourceStatus::Opening
-    } else if usable(tab) {
-        SourceStatus::Ready
-    } else {
-        SourceStatus::NoDictation
-    };
-    Source {
-        host: host.clone(),
-        status,
     }
 }
 

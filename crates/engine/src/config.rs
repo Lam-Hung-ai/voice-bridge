@@ -1,5 +1,7 @@
 //! Nơi duy nhất đọc biến môi trường.
 
+use crate::browsers::{self, DEFAULT_PROFILE, Launch};
+use crate::chat_pages::{self, Page};
 use crate::history;
 use crate::settings::{self, KeepHistory, Settings};
 use std::env;
@@ -27,8 +29,14 @@ pub struct Config {
     pub settings_file: PathBuf,
     /// Phím nói lúc mới chạy. `None`: chỉ nghe lệnh, ví dụ trong bài thử.
     pub talk_key: Option<Shortcut>,
+    /// Các trang engine tự mở và tự mở lại, nguồn chính đứng đầu. Trống: ai mở trang nào thì dùng trang đó.
+    pub pages: Vec<Page>,
     /// `None`: engine này không giữ lịch sử và không đụng tới lịch sử có sẵn, ví dụ trong bài thử.
     pub keep_history: Option<KeepHistory>,
+    /// Chưa qua màn hình đầu thì không mở micro. Chỉ ứng dụng desktop có màn hình đó; `vbctl serve` thì không hỏi.
+    pub asks_first: bool,
+    /// Người dùng đã qua màn hình đầu.
+    pub set_up: bool,
     /// Báo bằng thông báo của hệ thống, khi không có khung nổi.
     pub notify: bool,
 }
@@ -47,13 +55,18 @@ impl Config {
             trail_ms: var("WEBSTT_TRAIL").and_then(|v| v.parse().ok()),
             settings_file: settings_file(),
             talk_key: None,
+            pages: Vec::new(),
             keep_history: None,
+            asks_first: false,
+            set_up: false,
             notify: false,
         }
     }
 
-    /// Nghe phím nói và giữ lịch sử như người dùng chọn.
+    /// Nghe phím nói, mở trang chat và giữ lịch sử như người dùng chọn.
     pub fn with_settings(mut self, settings: &Settings) -> Self {
+        self.pages = pages(settings);
+        self.set_up = settings.is_set_up();
         self.keep_history = Some(settings.keep_history);
         self.talk_key = talk_key(settings);
         self
@@ -102,6 +115,19 @@ pub fn talk_key(settings: &Settings) -> Option<Shortcut> {
     }
 }
 
+/// `VOICE_BRIDGE_SITES` thay cho nguồn trong cài đặt; đặt rỗng là không tự mở trang nào.
+pub fn pages(settings: &Settings) -> Vec<Page> {
+    if let Ok(chosen) = env::var("VOICE_BRIDGE_SITES") {
+        return chat_pages::pages_named(&chosen);
+    }
+    match &settings.sources {
+        Some(sources) if !sources.is_empty() => {
+            chat_pages::pages_chosen(sources, &browsers::installed())
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// `a/b.sock` + `.lock` -> `a/b.sock.lock`
 pub fn beside(path: &Path, suffix: &str) -> PathBuf {
     let mut s = path.as_os_str().to_owned();
@@ -145,13 +171,6 @@ fn private_dir() -> PathBuf {
 /// Số đo và bản sao lưu ô nhập.
 pub fn stats_file() -> PathBuf {
     var("WEBSTT_STATS").map_or_else(|| state_dir().join(STATS), PathBuf::from)
-}
-
-/// Trang ứng dụng mở sẵn khi bật: một nguồn chính, một nguồn dự phòng (docs/08, mục 4).
-pub fn sites_to_open() -> Vec<String> {
-    let chosen = env::var("VOICE_BRIDGE_SITES"); // đặt thành rỗng là không mở trang nào
-    let sites = chosen.as_deref().unwrap_or("claude grok");
-    sites.split_whitespace().map(str::to_owned).collect()
 }
 
 /// Nhật ký của ứng dụng desktop. `vbctl` thì in thẳng ra màn hình.
@@ -216,11 +235,14 @@ fn move_files(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Trình duyệt và profile để mở trang chat. `None` là để từng hệ điều hành tự chọn.
-pub fn browser() -> (Option<String>, String) {
+/// Trình duyệt và profile cho dòng lệnh: biến môi trường, không có thì trình duyệt đầu tiên tìm thấy.
+pub fn browser() -> (Launch, String) {
+    let found = || browsers::installed().first().map(Launch::from);
+    let usual = || Launch::parse("google-chrome-stable");
+    let chosen = var("WEBSTT_BROWSER").map(|command| Launch::parse(&command));
     (
-        var("WEBSTT_BROWSER"),
-        var("WEBSTT_PROFILE").unwrap_or_else(|| "Default".into()),
+        chosen.or_else(found).unwrap_or_else(usual),
+        var("WEBSTT_PROFILE").unwrap_or_else(|| DEFAULT_PROFILE.into()),
     )
 }
 

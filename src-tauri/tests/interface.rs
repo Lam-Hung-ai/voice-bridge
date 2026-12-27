@@ -114,7 +114,7 @@ fn a_change_is_written_shown_and_told_to_every_window() {
     ] {
         assert_eq!(change(&app, kind, value), Ok(Value::Null), "{kind}");
     }
-    let shown = json!({"language": "en", "talkKey": "Ctrl+Alt+Space", "keepHistory": "oneDay", "startAtLogin": false});
+    let shown = json!({"language": "en", "talkKey": "Ctrl+Alt+Space", "keepHistory": "oneDay", "sources": [], "setUp": false, "startAtLogin": false});
     assert_eq!(call(&app, "main", "preferences"), Ok(shown));
     assert_eq!(
         events.recv_timeout(Duration::from_secs(5)).unwrap(),
@@ -137,6 +137,8 @@ fn a_change_that_cannot_be_used_or_saved_changes_nothing() {
         ("talkKey", json!("a"), "BAD_SHORTCUT"),
         ("talkKey", json!("F9\" }) os.execute("), "BAD_SHORTCUT"),
         ("talkKey", json!("F10"), "SETTINGS_NOT_SAVED"),
+        ("sources", json!([]), "BAD_COMMAND"),
+        ("setUp", json!([]), "BAD_COMMAND"),
         ("startAtLogin", json!(true), "UNSUPPORTED"), // cửa sổ giả không có phần này
     ] {
         assert_eq!(change(&app, kind, value), Err(json!({"code": code})));
@@ -144,6 +146,54 @@ fn a_change_that_cannot_be_used_or_saved_changes_nothing() {
     let odd = change(&app, "keepHistory", json!("forEver")).unwrap_err();
     assert!(odd.to_string().contains("unknown variant"), "{odd}");
     assert_eq!(call(&app, "main", "preferences"), Ok(before));
+}
+
+/// Nguồn đi vào dòng lệnh của trình duyệt, nên giao diện chỉ chọn được trong những thứ Rust biết.
+#[test]
+fn sources_are_chosen_together_with_the_agreement() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("settings.json");
+    let (app, _engine) = app_with_settings(&file);
+    let source =
+        |site: &str, profile: &str| json!({"site": site, "browser": "chrome", "profile": profile});
+    let set_up = || call(&app, "main", "preferences").unwrap()["setUp"].clone();
+
+    let one = json!([source("claude", "Default")]);
+    assert_eq!(change(&app, "sources", one.clone()), Ok(Value::Null));
+    assert_eq!(set_up(), json!(false), "chọn nguồn chưa phải là đồng ý");
+    assert_eq!(change(&app, "setUp", one), Ok(Value::Null));
+    assert_eq!(set_up(), json!(true));
+
+    let two = json!([source("grok", "Profile 1"), source("claude", "Default")]);
+    assert_eq!(change(&app, "sources", two.clone()), Ok(Value::Null));
+    let shown = call(&app, "main", "preferences").unwrap();
+    assert_eq!((&shown["sources"], &shown["setUp"]), (&two, &json!(true)));
+
+    let twice = json!([source("claude", "Default"), source("claude", "Profile 1")]);
+    let refused = change(&app, "sources", twice);
+    assert_eq!(refused, Err(json!({"code": "BAD_COMMAND"})));
+    let odd = change(&app, "sources", json!([source("evil.com", "Default")])).unwrap_err();
+    assert!(odd.to_string().contains("evil.com"), "{odd}");
+    assert_eq!(call(&app, "main", "preferences").unwrap()["sources"], two);
+}
+
+#[test]
+fn only_the_main_window_can_look_for_browsers_and_show_a_page() {
+    let (app, _engine) = app();
+    let found = call(&app, "main", "browser_choices").unwrap();
+    for browser in found.as_array().unwrap() {
+        let keys: Vec<&String> = browser.as_object().unwrap().keys().collect();
+        assert_eq!(keys, ["id", "profiles"], "không lộ đường dẫn trên máy");
+    }
+    let shown = call_with(&app, "main", "show_source", json!({"host": "claude.ai"}));
+    assert_eq!(shown, Err(json!({"code": "ENGINE_NOT_RUNNING"})));
+    for (command, args) in [
+        ("browser_choices", json!({})),
+        ("show_source", json!({"host": "claude.ai"})),
+    ] {
+        let e = call_with(&app, "overlay", command, args).unwrap_err();
+        assert!(e.to_string().contains("not allowed"), "{e}");
+    }
 }
 
 #[test]

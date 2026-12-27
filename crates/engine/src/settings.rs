@@ -1,14 +1,19 @@
 //! Cài đặt của người dùng: một tệp JSON, sửa tay được. Tệp hỏng không bao giờ làm ứng dụng không chạy, và không bao giờ bị xóa.
 
-use serde::{Deserialize, Serialize};
+use crate::browsers::BrowserId;
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use voice_bridge_core::shortcut::Shortcut;
+use voice_bridge_core::sources::Site;
 
 /// Tăng khi đổi nghĩa của một khóa đã có. Thêm khóa mới thì không cần.
 const VERSION: u32 = 1;
+/// Điều người dùng phải biết trước khi dùng: giọng nói đi đâu, tài khoản có thể gặp gì. Đổi nội dung đó ở màn hình đầu thì tăng số này
+/// để hỏi lại.
+pub const TERMS: u32 = 1;
 const DEFAULT_TALK_KEY: &str = "F9";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -19,6 +24,11 @@ pub struct Settings {
     /// Phím nói, ví dụ `F9` hoặc `Ctrl+Alt+Space`.
     pub talk_key: String,
     pub keep_history: KeepHistory,
+    /// Nguồn nhận dạng, cái đầu là nguồn chính. `None`: người dùng chưa chọn lần nào.
+    #[serde(deserialize_with = "sources_we_know")]
+    pub sources: Option<Vec<ChatSource>>,
+    /// Người dùng đã đồng ý với bản nào của [`TERMS`]. 0: chưa đồng ý lần nào.
+    pub agreed_to: u32,
     /// Khóa của bản mới hơn, hoặc người dùng tự thêm. Giữ nguyên khi ghi lại, để lùi về bản cũ không mất gì.
     #[serde(flatten)]
     unknown: Map<String, Value>,
@@ -31,12 +41,19 @@ impl Default for Settings {
             language: Language::System,
             talk_key: DEFAULT_TALK_KEY.to_owned(),
             keep_history: KeepHistory::default(),
+            sources: None,
+            agreed_to: 0,
             unknown: Map::new(),
         }
     }
 }
 
 impl Settings {
+    /// Đã qua màn hình đầu: biết giọng nói đi đâu, và đã chọn nguồn.
+    pub fn is_set_up(&self) -> bool {
+        self.agreed_to >= TERMS && self.sources.is_some()
+    }
+
     /// Phím ghi sai thì dùng phím mặc định, để người dùng vẫn nói được.
     pub fn shortcut(&self) -> Option<Shortcut> {
         self.talk_key
@@ -47,6 +64,43 @@ impl Settings {
             })
             .ok()
     }
+}
+
+/// Một nguồn: trang chat nào, trong trình duyệt và tài khoản nào.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChatSource {
+    #[serde(with = "site_name")]
+    pub site: Site,
+    pub browser: BrowserId,
+    /// Tên thư mục profile, không phải tên người dùng đặt: tên thì đổi được.
+    pub profile: String,
+}
+
+mod site_name {
+    use serde::de::{Deserialize, Deserializer, Error};
+    use serde::ser::Serializer;
+    use voice_bridge_core::sources::Site;
+
+    pub fn serialize<S: Serializer>(site: &Site, to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_str(site.name())
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Site, D::Error> {
+        let name = String::deserialize(from)?;
+        Site::parse(&name).ok_or_else(|| D::Error::custom(format!("không biết trang {name}")))
+    }
+}
+
+/// Bản mới hơn có thể thêm trang hay trình duyệt. Lùi về bản này thì bỏ qua nguồn lạ, đừng coi cả tệp là hỏng.
+fn sources_we_know<'de, D: Deserializer<'de>>(
+    from: D,
+) -> Result<Option<Vec<ChatSource>>, D::Error> {
+    let written = Option::<Vec<Value>>::deserialize(from)?;
+    let known = |list: Vec<Value>| {
+        let read = list.into_iter().map(serde_json::from_value);
+        read.filter_map(Result::ok).collect()
+    };
+    Ok(written.map(known))
 }
 
 /// Giữ chữ đã nói trên máy bao lâu. Âm thanh chỉ giữ một ngày, trừ khi chọn không lưu gì.
@@ -222,6 +276,35 @@ mod tests {
             assert_eq!(std::fs::read_to_string(copy).unwrap(), text);
             assert!(!path.exists());
         }
+    }
+
+    #[test]
+    fn sources_are_written_by_name_and_unknown_ones_are_skipped() {
+        let (_dir, path) = file(
+            r#"{"sources":[
+                {"site":"grok","browser":"brave","profile":"Profile 1"},
+                {"site":"mistral","browser":"brave","profile":"Default"},
+                {"site":"claude","browser":"opera","profile":"Default"},
+                {"site":"claude","browser":"chrome","profile":"Default"}]}"#,
+        );
+        let settings = load(&path).unwrap().settings;
+        let source = |site, browser, profile: &str| ChatSource {
+            site,
+            browser,
+            profile: profile.into(),
+        };
+        let known = vec![
+            source(Site::Grok, BrowserId::Brave, "Profile 1"),
+            source(Site::Claude, BrowserId::Chrome, "Default"),
+        ];
+        assert_eq!(settings.sources, Some(known));
+        save(&path, &settings).unwrap();
+        assert_eq!(load(&path).unwrap().settings, settings);
+        assert_eq!(
+            Settings::default().sources,
+            None,
+            "chưa hỏi thì khác với chọn trống"
+        );
     }
 
     #[test]

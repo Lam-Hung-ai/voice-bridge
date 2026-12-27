@@ -123,7 +123,7 @@ fn with_vars(command: &mut Command, vars: &Vars) {
 #[derive(Clone)]
 pub struct Cli {
     exe: PathBuf,
-    vars: Vars,
+    pub vars: Vars,
 }
 
 impl Cli {
@@ -220,7 +220,8 @@ pub struct Shared {
     pub bad: AtomicUsize,
     /// Đang dọn: không cho mở thêm tiến trình nào.
     stopping: AtomicBool,
-    real_browser: bool,
+    /// Trình duyệt do engine hay `vbctl` mở, nên không có trong `procs`.
+    engine_opens_browser: bool,
     /// Nhật ký của engine, giữ lại vì thư mục tạm bị xóa khi nhóm xong.
     pub engine_log: Mutex<String>,
 }
@@ -233,17 +234,19 @@ impl Shared {
     }
 
     pub fn stop(&self) {
-        if self.real_browser {
-            // Trình duyệt này do vbctl mở; nhận ra nó bằng đúng thư mục profile tạm.
-            let profile = format!("--user-data-dir={}/p", self.dir.display());
+        if self.engine_opens_browser {
+            // Nhận ra nó bằng đúng thư mục tạm của nhóm này.
+            let profile = format!("--user-data-dir={}/", self.dir.display());
             let _ = Command::new("pkill").args(["-f", "--", &profile]).status();
         }
         self.stopping.store(true, Ordering::Relaxed);
         let mut procs = lock(&self.procs);
-        for name in STOP_ORDER {
-            for (_, child) in procs.iter_mut().filter(|(n, _)| *n == name) {
-                stop_group(child, "-TERM", Duration::from_secs(5));
-            }
+        // Tên không có trong danh sách thì tắt sau cùng, không bỏ sót cái nào.
+        let last = STOP_ORDER.len();
+        let order = |name: &str| STOP_ORDER.iter().position(|n| *n == name).unwrap_or(last);
+        procs.sort_by_key(|(name, _)| order(name));
+        for (_, child) in procs.iter_mut() {
+            stop_group(child, "-TERM", Duration::from_secs(5));
         }
         procs.clear();
         // Hyprland riêng do Hyprland thật mở hộ, nên không phải tiến trình con của ta.
@@ -348,7 +351,7 @@ impl<'a> Env<'a> {
             out: Mutex::default(),
             bad: AtomicUsize::new(0),
             stopping: AtomicBool::new(false),
-            real_browser: options.place == Place::RealDesktop,
+            engine_opens_browser: options.place != Place::Virtual,
             engine_log: Mutex::default(),
         });
         register(&shared);
@@ -429,6 +432,7 @@ impl<'a> Env<'a> {
             audio_vars,
             _dir: dir,
         };
+        env.write_settings(&json!({}))?;
         if options.place == Place::NestedDesktop {
             return Ok(env);
         }
@@ -458,15 +462,14 @@ impl<'a> Env<'a> {
         self.spawn_audio("pp", &["pipewire-pulse"])
     }
 
-    /// Mở trình duyệt có extension, rồi các trang chat giả.
-    pub fn open_browser(&mut self, place: Place, autoplay: bool) -> Res {
-        let real = place == Place::RealDesktop;
+    /// Lệnh mở trình duyệt có extension, với dữ liệu riêng của nhóm này.
+    pub fn browser_command(&self, place: Place, autoplay: bool) -> Vec<String> {
         let platform = if place == Place::Virtual {
             "x11"
         } else {
             "wayland"
         };
-        let mut browser = vec![
+        let mut command = vec![
             "chromium".to_owned(),
             format!("--ozone-platform={platform}"),
             "--password-store=basic".into(),
@@ -477,10 +480,16 @@ impl<'a> Env<'a> {
             format!("--remote-debugging-port={}", self.devtools),
             "--remote-allow-origins=*".into(),
         ];
-        if autoplay && !real {
-            browser.push("--autoplay-policy=no-user-gesture-required".into());
+        if autoplay && place != Place::RealDesktop {
+            command.push("--autoplay-policy=no-user-gesture-required".into());
         }
-        if real {
+        command
+    }
+
+    /// Mở trình duyệt có extension, rồi các trang chat giả.
+    pub fn open_browser(&mut self, place: Place, autoplay: bool) -> Res {
+        let mut browser = self.browser_command(place, autoplay);
+        if place == Place::RealDesktop {
             self.set("WEBSTT_BROWSER", &browser.join(" "));
             for (_, url) in self.pages.clone() {
                 let r = self.cli.run(&["open", &url])?;
@@ -534,16 +543,23 @@ impl<'a> Env<'a> {
             .push((name.to_owned(), Some(value.to_owned())));
     }
 
-    /// Ghi tệp cài đặt của nhóm này, như giao diện ghi.
+    /// Ghi tệp cài đặt của nhóm này, như giao diện ghi. Người dùng thử đã qua màn hình đầu; trang nào mở thì theo `VOICE_BRIDGE_SITES`.
     pub fn write_settings(&self, settings: &Value) -> Res {
-        Ok(std::fs::write(
-            self.path("settings.json"),
-            settings.to_string(),
-        )?)
+        let mut all = json!({"agreedTo": 1, "sources": []});
+        for (name, value) in settings.as_object().into_iter().flatten() {
+            all[name] = value.clone();
+        }
+        Ok(std::fs::write(self.path("settings.json"), all.to_string())?)
     }
 
     pub fn unset(&mut self, name: &str) {
         self.cli.vars.push((name.to_owned(), None));
+    }
+
+    /// Địa chỉ của trang chat giả đầu tiên.
+    pub fn first_page(&self) -> Res<String> {
+        let first = self.pages.first().map(|(_, url)| url.clone());
+        first.ok_or_else(|| "nhóm này không có trang nào".into())
     }
 
     pub fn devtools_port(&self) -> u16 {

@@ -115,7 +115,7 @@ Bộ thử và server thật dùng cổng khác nhau nên chạy cùng lúc đư
 Điều kiện: trang có nút **đọc chính tả** (chữ vào ô nhập), không phải voice mode (mô hình trả lời).
 
 1. `ext/manifest.json`: thêm tên miền vào `host_permissions` và cả hai `content_scripts.matches`, tăng `version`.
-2. `crates/core/src/sources.rs`: thêm vào `SITES`. `crates/engine/src/chat_pages.rs`: thêm vào `URLS`.
+2. `crates/core/src/sources.rs`: thêm vào `Site`. Giao diện: `SITES` trong `src/shared/ipc/sources.ts` và tên trong `src/shared/sites.ts`.
 3. Khởi động lại server. Chrome có thể hỏi lại quyền vì có tên miền mới (chưa thử trường hợp này).
 4. `open`, rồi `inspect`: `start` phải là đúng nút đọc chính tả.
 5. `trace` một đoạn mẫu, rồi `file` 5–10 lượt.

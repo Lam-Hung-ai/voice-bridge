@@ -4,6 +4,7 @@ use crate::env::{EXTENSION, Env, Place, Reply, head, join, tail, wait};
 use crate::history;
 use crate::keys;
 use crate::latency;
+use crate::opening;
 use crate::paste;
 use crate::speech::{Rng, Say, write_wav};
 use crate::{Res, pause};
@@ -44,7 +45,7 @@ const fn group(
     }
 }
 
-pub const GROUPS: [Group; 22] = [
+pub const GROUPS: [Group; 23] = [
     group(
         "media_recorder",
         "MediaRecorder",
@@ -211,6 +212,15 @@ pub const GROUPS: [Group; 22] = [
             "Phím nói từ lúc nhấn tới lúc có chữ, trong một Hyprland riêng",
             &["ok.d.html?rec=ws&conn=100&interim=1&final=300"],
             keys::talking,
+        )
+    },
+    Group {
+        place: Place::NestedDesktop,
+        ..group(
+            "opening",
+            "Engine tự mở trang chat trong trình duyệt thật, trong một Hyprland riêng",
+            &["ok.d.html?rec=mr&final=300"],
+            opening::on_demand,
         )
     },
 ];

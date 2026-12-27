@@ -19,15 +19,15 @@ Firefox, vì cách đưa âm thanh vào trang chỉ có ở Chromium. Hai tài k
 | Mã | Việc | Nghiệm thu | Trạng thái |
 |---|---|---|---|
 | S5-RUST-01 | Tự tìm **trình duyệt và profile** trên máy. Chỉ đọc tên, không đọc mật khẩu hay cookie | Bài thử với thư mục cấu hình giả của cả ba hệ | ☑ |
-| S5-RUST-02 | Nhận đúng cửa sổ của Chrome, Chromium, Brave (L-22) | Mỗi trình duyệt mở, ẩn, đóng được cửa sổ chat | ☐ |
-| S5-RUST-03 | Nhớ nguồn theo bộ ba (trình duyệt, profile, trang), nhận ra nhau bằng mã trong địa chỉ mở trang (L-07, L-08) | Cùng trang ở hai profile: lệnh tới đúng cái đã chọn; chương trình khác giả làm extension thì bị từ chối | ☐ |
-| S5-RUST-04 | Bốn trạng thái nguồn, một chính một dự phòng. Phân biệt "chưa đăng nhập" với "trang đổi giao diện" | | ☐ |
-| S5-RUST-05 | Tự mở trang khi nhấn phím mà trang đang đóng | Không mất lời nói trong lúc trang đang mở | ☐ |
+| S5-RUST-02 | Nhận đúng cửa sổ của Chrome, Chromium, Brave (L-22) | Mỗi trình duyệt mở, ẩn, đóng được cửa sổ chat | ☑ `cargo e2e opening` |
+| S5-RUST-03 | Nhớ nguồn theo bộ ba (trình duyệt, profile, trang), nhận ra nhau bằng mã trong địa chỉ mở trang (L-07, L-08) | Cùng trang ở hai profile: lệnh tới đúng cái đã chọn; chương trình khác giả làm extension thì bị từ chối | ☐ Đã nhớ theo bộ ba và mở đúng profile; còn mã trong địa chỉ, phải đổi extension |
+| S5-RUST-04 | Bốn trạng thái nguồn, một chính một dự phòng. Phân biệt "chưa đăng nhập" với "trang đổi giao diện" | | ☐ Xong các trạng thái, nút đăng nhập, thứ tự; còn phân biệt hai ca đó, phải đổi extension |
+| S5-RUST-05 | Tự mở trang khi nhấn phím mà trang đang đóng | Không mất lời nói trong lúc trang đang mở | ☑ |
 | S5-RUST-06 | Làm mới trang chat khi rảnh nếu đã mở quá lâu (L-12). Đo RAM của các cửa sổ chat ẩn | Không làm mới giữa lượt nói; số đo ghi vào [05](../05-so-do-do-tre.md) | ☐ |
 | S5-EXT-01 | Từ khóa nhận nút gửi từ ứng dụng sang extension (L-11). Trang dùng ngôn ngữ chưa hỗ trợ thì nói rõ (L-23) | Không nới lỏng `danger()`, `stopBtn()`, `find()`; từ khóa sai không làm bấm nhầm nút gửi | ☐ |
-| S5-UI-01 | Màn hình "Bạn đang dùng Claude ở đâu?", trình duyệt và profile chung một danh sách; dẫn cài extension vào đúng profile đã chọn | | ☐ |
-| S5-UI-02 | Màn hình đầu nói rõ, và người dùng phải đồng ý: giọng nói được gửi tới trang chat, nhà cung cấp có thể hạn chế tài khoản dùng kiểu này (RR-08) | Chưa đồng ý thì không mở micro | ☐ |
-| S5-UI-03 | Bốn mục cài đặt: Nguồn, Phím và micro, Chung, Lịch sử | Đủ tiếng Việt và tiếng Anh, dùng được bằng bàn phím | ☐ Đã xong phím nói, ngôn ngữ, giữ lịch sử, khởi động cùng máy, lịch sử. Còn nguồn, chọn micro, vị trí khung nổi |
+| S5-UI-01 | Màn hình "Bạn đang dùng Claude ở đâu?", trình duyệt và profile chung một danh sách; dẫn cài extension vào đúng profile đã chọn | | ☑ trừ nút cài, đợi địa chỉ trên Store (Q-02), giao S6 |
+| S5-UI-02 | Màn hình đầu nói rõ, và người dùng phải đồng ý: giọng nói được gửi tới trang chat, nhà cung cấp có thể hạn chế tài khoản dùng kiểu này (RR-08) | Chưa đồng ý thì không mở micro | ☑ |
+| S5-UI-03 | Bốn mục cài đặt: Nguồn, Phím và micro, Chung, Lịch sử | Đủ tiếng Việt và tiếng Anh, dùng được bằng bàn phím | ☐ Đã xong phím nói, ngôn ngữ, giữ lịch sử, khởi động cùng máy, lịch sử. Xong nguồn. Còn chọn micro, vị trí khung nổi |
 
 Mục "Phím" cần cách kiểm phím của S3, mục "Lịch sử" cần màn hình của S4. Hai phần đó chưa xong thì làm các mục khác trước.
 
@@ -48,14 +48,16 @@ Cột Windows và macOS là cách dự kiến, chưa thử.
 - Windows, macOS: đã viết đủ bảng trên, CI đạt.
 
 ## Giao cho sprint khác
-- **S6:** luồng cài extension, danh sách trình duyệt đã thử.
-- **S7:** cách mở và ẩn cửa sổ chat trên Windows, macOS để thử.
+- **S6:** nút cài extension trên dòng báo "chưa cài tiện ích" (`noExtension`), mở trang Store trong đúng trình duyệt và profile đó. Danh sách trình duyệt đã thử: Chrome, Chromium, Brave.
+- **S7:** cách mở và ẩn cửa sổ chat trên Windows, macOS để thử. Mở phải **không giành focus**: trang có thể mở giữa lúc người dùng đang gõ.
 
 ## Nhật ký
 
 | Ngày | Việc | Mã |
 |---|---|---|
 | 27/12/2026 | Đổi cài đặt là dùng được ngay, không chạy lại engine: giao diện ghi tệp rồi gửi `applySettings`, engine đọc lại tệp | S5-UI-03 |
+| 27/12/2026 | Mở cửa sổ chat bằng quy tắc cửa sổ có tên của Hyprland, tắt ngay sau khi cửa sổ hiện. Thử: focus không rời ô đang gõ lần nào. Có vậy mới dám mở trang giữa lúc người dùng đang nói | S5-RUST-02, S5-RUST-05, L-S2-01 |
+| 27/12/2026 | Các trang cho một lượt được chọn **muộn**: chưa trang nào dùng được thì cứ thu tiếng trước | S5-RUST-05 |
 | 27/12/2026 | Tìm trình duyệt và profile cho cả ba hệ, thử được cả ba trên một máy nhờ tách chỗ để tệp ra khỏi cách tìm | S5-RUST-01 |
 
 ## Tổng kết

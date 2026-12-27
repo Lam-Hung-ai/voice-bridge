@@ -75,27 +75,34 @@ test("trạng thái cũ tới muộn không đè lên lần đổi mới hơn", 
   expect(screen.getByText(text.ready("F9"))).toBeVisible();
 });
 
-test("liệt kê từng trang và trạng thái của nó", async () => {
-  show(() =>
-    running({
-      sources: [
-        { host: "claude.ai", status: "opening" },
-        { host: "grok.com", status: "noDictation" },
-      ],
-    }),
-  );
-  const rows = await screen.findAllByRole("listitem");
-  expect(rows.map((li) => li.textContent)).toEqual([
-    `claude.ai${text.source.opening}`,
-    `grok.com${text.source.noDictation}`,
-  ]);
+test.each<[EngineState["sources"][number]["status"], EngineState["extension"]]>([
+  ["closed", "disconnected"],
+  ["opening", "disconnected"],
+  ["failing", "connected"],
+])("trang %s, extension %s: vẫn nói được, không báo lỗi", async (status, extension) => {
+  show(() => running({ extension, sources: [{ host: "claude.ai", status }] }));
+  expect(await screen.findByText(text.ready("F9"))).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText(text.openingPages) !== null).toBe(status === "opening");
+});
+
+test("chỉ có trang cần đăng nhập thì không bảo giữ phím", async () => {
+  show(() => running({ sources: [{ host: "claude.ai", status: "noDictation" }] }));
+  await screen.findByRole("region");
+  await act(async () => Promise.resolve());
   expect(screen.queryByText(text.ready("F9"))).toBeNull();
 });
 
 test.each([
   [{ kind: "stopped", code: "PORT_IN_USE" }, text.errors.PORT_IN_USE],
   [{ kind: "stopped", code: "MÃ_CỦA_BẢN_MỚI_HƠN" }, text.errors.INTERNAL],
-  [running({ extension: "disconnected" }), text.errors.EXTENSION_NOT_CONNECTED],
+  [
+    running({
+      extension: "disconnected",
+      sources: [{ host: "claude.ai", status: "noExtension" }],
+    }),
+    text.errors.EXTENSION_NOT_CONNECTED,
+  ],
   [running({ extension: "outdated" }), text.errors.EXTENSION_OUTDATED],
   [running({ extension: "appOutdated" }), text.errors.APP_OUTDATED],
   [running({ extension: "needsConsent" }), text.errors.CONSENT_NEEDED],

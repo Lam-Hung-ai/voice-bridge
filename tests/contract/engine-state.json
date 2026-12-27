@@ -42,6 +42,18 @@
       {
         "host": "grok.com",
         "status": "noDictation"
+      },
+      {
+        "host": "chatgpt.com",
+        "status": "closed"
+      },
+      {
+        "host": "gemini.google.com",
+        "status": "failing"
+      },
+      {
+        "host": "x.localhost",
+        "status": "noExtension"
       }
     ],
     "recording": {

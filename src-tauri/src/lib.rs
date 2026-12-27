@@ -34,6 +34,8 @@ pub fn assemble<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::talk,
         commands::history_page,
         commands::retry_entry,
+        commands::browser_choices,
+        commands::show_source,
         preferences::preferences,
         preferences::change_preferences,
         preferences::interface_language
@@ -93,10 +95,13 @@ fn start(app: &App) -> tauri::Result<()> {
     let settings = settings();
     let system_language = sys_locale::get_locale();
     let language = settings.language.resolve(system_language.as_deref());
-    let config = Config::from_env().with_settings(&settings);
+    let config = Config {
+        asks_first: true,
+        ..Config::from_env().with_settings(&settings)
+    };
     let client = Client::new(config.endpoint.clone());
     overlay::build(app.handle())?; // trước engine: phím nói dùng được thì khung nổi cũng phải sẵn sàng
-    let (engine, views) = EngineHost::start(config, config::sites_to_open())?;
+    let (engine, views) = EngineHost::start(config)?;
     app.manage(RunningEngine(Mutex::new(Some(engine))));
     overlay::follow(app.handle(), views.clone());
     let preferences = Preferences::new(config::settings_file(), settings, system_language);

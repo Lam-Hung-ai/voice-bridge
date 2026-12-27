@@ -4,12 +4,10 @@ use super::{Engine, flag, number, text, within};
 use crate::Object;
 use crate::turn::Fail;
 use serde_json::{Value, json};
-use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::mpsc::UnboundedSender;
-use tokio::task::spawn_blocking;
+use tokio::task::spawn_local;
 use tokio::time::timeout;
 use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_core::sources::{COOLDOWN, Candidate, host_of, plan};
@@ -112,7 +110,7 @@ impl Engine {
         }
     }
 
-    fn on_tabs(&self, conn: u64, m: &Object) {
+    fn on_tabs(self: &Rc<Self>, conn: u64, m: &Object) {
         let mut s = self.state.borrow_mut();
         let hosts: Vec<String> = m
             .get("hosts")
@@ -157,6 +155,9 @@ impl Engine {
         }
         drop(s);
         self.tabs_changed.notify_waiters();
+        if hosts.is_empty() {
+            spawn_local(Rc::clone(self).reopen_without_extension());
+        }
     }
 
     fn extension_on_disk(&self) -> Option<String> {
@@ -185,17 +186,10 @@ impl Engine {
             }
             s.poked.insert(slot, Instant::now());
         }
-        let (chat, saved) = (Arc::clone(&self.windows), self.config.windows_file());
-        let (h, k) = (host.to_owned(), key.to_owned());
-        let done = spawn_blocking(move || {
-            let known: HashMap<String, String> =
-                serde_json::from_slice(&std::fs::read(saved).ok()?).ok()?;
-            Some(chat.press_key(known.get(&h)?, &k))
-        })
-        .await;
-        let Ok(Some(done)) = done else {
+        let done = self.pages.press_key(host, key).await;
+        if matches!(done, Ok(None)) {
             return; // không phải cửa sổ do ta mở, nên không có gì để gửi phím tới
-        };
+        }
         log::info!(
             "gửi phím {key} tới {host}: {}",
             if done.is_ok() {
@@ -219,7 +213,7 @@ impl Engine {
 
     /// Có trang nhận được lời nói ngay lúc này.
     pub fn can_dictate(&self) -> bool {
-        let some_page = self.state.borrow().tabs.iter().any(|(_, tab)| usable(tab));
+        let some_page = self.state.borrow().some_page_is_ready();
         some_page && self.plan(None).is_ok()
     }
 
@@ -278,6 +272,7 @@ impl Engine {
                     failed_recently: within(s.failed.get(host), COOLDOWN),
                 })
                 .collect(),
+            &s.chosen_hosts(),
         ))
     }
 

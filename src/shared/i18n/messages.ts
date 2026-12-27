@@ -1,4 +1,4 @@
-import type { HistoryState, KeyStatus, Notice } from "../ipc/engine-view";
+import type { HistoryState, KeyStatus, Notice, SourceStatus } from "../ipc/engine-view";
 import type { ErrorCode } from "../ipc/error-codes";
 
 /** Thêm câu mới thì phải thêm cho cả hai ngôn ngữ; thiếu là không qua được kiểm tra kiểu. */
@@ -56,12 +56,30 @@ export interface Messages {
   };
   listening: string;
   processing: string;
+  openingPages: string;
   statusLabel: string;
-  sourcesLabel: string;
+  welcome: {
+    title: string;
+    /** Điều phải biết trước khi đồng ý. Đổi ý nghĩa thì tăng `TERMS` trong settings.rs để hỏi lại. */
+    facts: readonly string[];
+    where: string;
+    which: string;
+    agree: string;
+    noBrowser: string;
+  };
+  sources: {
+    title: string;
+    order: string;
+    place: (site: string) => string;
+    status: Record<SourceStatus, string>;
+    signIn: string;
+    moveUp: (site: string) => string;
+    remove: (site: string) => string;
+    add: (site: string) => string;
+  };
   lastTurn: string;
   inserted: (characters: number, host: string) => string;
   maybeIncomplete: string;
-  source: Record<"opening" | "ready" | "noDictation", string>;
   errors: Record<ErrorCode, string>;
 }
 
@@ -144,16 +162,42 @@ const en: Messages = {
   },
   listening: "Listening",
   processing: "Turning speech into text",
+  openingPages: "Opening your chat pages. You can already speak.",
   statusLabel: "Status",
-  sourcesLabel: "Chat pages",
+  welcome: {
+    title: "Before you start",
+    facts: [
+      "While you hold the talk key, your voice is sent to the chat page you choose below. That page turns it into text, under its own privacy policy.",
+      "Nothing goes to us. What you say is kept only on this computer, for 14 days. You can change that later.",
+      "Chat providers did not design their pages for this. They could limit an account that is used this way.",
+      "The app only presses the dictation button. It never sends a message.",
+    ],
+    where: "Where do you use Claude?",
+    which: "Use these chat pages. If one fails, the next one takes over.",
+    agree: "Agree and start",
+    noBrowser:
+      "No supported browser was found. Install Chrome, Chromium or Brave, then open this app again.",
+  },
+  sources: {
+    title: "Chat pages",
+    order: "The first page is used first. The others take over when it fails.",
+    place: (site) => `Where you are signed in to ${site}`,
+    status: {
+      closed: "Closed. It opens by itself the next time you speak.",
+      opening: "Opening",
+      noExtension: "This browser does not have the Voice bridge extension yet.",
+      ready: "Ready",
+      noDictation: "No dictation button. You may need to sign in.",
+      failing: "It failed a moment ago, so another page is used first.",
+    },
+    signIn: "Sign in",
+    moveUp: (site) => `Move ${site} up`,
+    remove: (site) => `Stop using ${site}`,
+    add: (site) => `Add ${site}`,
+  },
   lastTurn: "Last sentence",
   inserted: (characters: number, host: string) => `${String(characters)} characters from ${host}`,
   maybeIncomplete: "some words may be missing",
-  source: {
-    opening: "Opening",
-    ready: "Ready",
-    noDictation: "No dictation button. You may need to sign in.",
-  },
   errors: {
     ENGINE_NOT_RUNNING: "The dictation engine is not running.",
     ENGINE_UNREACHABLE:
@@ -188,6 +232,7 @@ const en: Messages = {
     PAGE_FAILED: "The chat page failed.",
     HISTORY_UNAVAILABLE: "The history could not be opened.",
     RECORDING_GONE: "The recording of this sentence has been deleted, so it cannot be tried again.",
+    NOT_SET_UP: "Open Voice bridge and choose your chat pages first.",
     BAD_SHORTCUT:
       "That key cannot be the talk key. Use a function key such as F9, or add Ctrl, Alt or Super.",
     SETTINGS_NOT_SAVED: "The settings could not be saved. The disk may be full.",
@@ -278,16 +323,42 @@ const vi: Messages = {
   },
   listening: "Đang nghe",
   processing: "Đang chuyển thành chữ",
+  openingPages: "Đang mở trang chat. Bạn nói được rồi.",
   statusLabel: "Trạng thái",
-  sourcesLabel: "Trang chat",
+  welcome: {
+    title: "Trước khi bắt đầu",
+    facts: [
+      "Trong lúc bạn giữ phím nói, giọng của bạn được gửi tới trang chat bạn chọn dưới đây. Trang đó chuyển thành chữ, theo chính sách riêng tư của họ.",
+      "Không có gì gửi cho chúng tôi. Câu bạn nói chỉ lưu trên máy này 14 ngày, và đổi được sau.",
+      "Nhà cung cấp không làm trang chat cho cách dùng này. Họ có thể hạn chế tài khoản dùng như vậy.",
+      "Ứng dụng chỉ bấm nút đọc chính tả, không bao giờ gửi tin nhắn.",
+    ],
+    where: "Bạn đang dùng Claude ở đâu?",
+    which: "Dùng các trang chat này. Trang này hỏng thì trang sau thay.",
+    agree: "Đồng ý và bắt đầu",
+    noBrowser:
+      "Không tìm thấy trình duyệt nào dùng được. Hãy cài Chrome, Chromium hoặc Brave rồi mở lại ứng dụng.",
+  },
+  sources: {
+    title: "Trang chat",
+    order: "Trang đầu được dùng trước. Các trang sau thay khi nó hỏng.",
+    place: (site) => `Nơi bạn đã đăng nhập ${site}`,
+    status: {
+      closed: "Đang đóng. Lần tới bạn nói, trang tự mở.",
+      opening: "Đang mở",
+      noExtension: "Trình duyệt này chưa cài tiện ích Voice bridge.",
+      ready: "Sẵn sàng",
+      noDictation: "Không thấy nút đọc chính tả. Có thể bạn cần đăng nhập.",
+      failing: "Vừa bị lỗi nên tạm dùng trang khác trước.",
+    },
+    signIn: "Đăng nhập",
+    moveUp: (site) => `Đưa ${site} lên trên`,
+    remove: (site) => `Thôi dùng ${site}`,
+    add: (site) => `Thêm ${site}`,
+  },
   lastTurn: "Câu gần nhất",
   inserted: (characters: number, host: string) => `${String(characters)} ký tự từ ${host}`,
   maybeIncomplete: "có thể thiếu chữ",
-  source: {
-    opening: "Đang mở",
-    ready: "Sẵn sàng",
-    noDictation: "Không thấy nút đọc chính tả. Có thể bạn cần đăng nhập.",
-  },
   errors: {
     ENGINE_NOT_RUNNING: "Bộ phận nghe chưa chạy.",
     ENGINE_UNREACHABLE:
@@ -322,6 +393,7 @@ const vi: Messages = {
     PAGE_FAILED: "Trang chat bị lỗi.",
     HISTORY_UNAVAILABLE: "Không mở được lịch sử.",
     RECORDING_GONE: "Bản thu của câu này đã bị xóa nên không thử lại được.",
+    NOT_SET_UP: "Hãy mở Voice bridge và chọn trang chat trước.",
     BAD_SHORTCUT:
       "Không dùng phím đó làm phím nói được. Hãy chọn phím chức năng như F9, hoặc bấm kèm Ctrl, Alt hay Super.",
     SETTINGS_NOT_SAVED: "Không ghi được cài đặt. Có thể đĩa đã đầy.",

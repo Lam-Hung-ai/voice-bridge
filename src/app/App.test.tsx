@@ -1,0 +1,200 @@
+import { emit } from "@tauri-apps/api/event";
+import { mockIPC } from "@tauri-apps/api/mocks";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { messages, MessagesContext } from "../shared/i18n";
+import type { EngineState } from "../shared/ipc/engine-view";
+import type { ErrorCode } from "../shared/ipc/error-codes";
+import type { Change, Preferences } from "../shared/ipc/preferences";
+import type { Browser, Source } from "../shared/ipc/sources";
+import { App } from "./App";
+
+const text = messages.vi;
+const CHROME: Browser = {
+  id: "chrome",
+  profiles: [
+    { directory: "Default", name: "Cá nhân" },
+    { directory: "Profile 1", name: "Công ty" },
+  ],
+};
+const BRAVE: Browser = { id: "brave", profiles: [{ directory: "Default", name: "Hồ sơ 1" }] };
+const claude: Source = { site: "claude", browser: "chrome", profile: "Default" };
+const grok: Source = { site: "grok", browser: "chrome", profile: "Default" };
+
+interface Machine {
+  sources?: Source[];
+  setUp?: boolean;
+  browsers?: Browser[];
+  states?: EngineState["sources"];
+  refuse?: ErrorCode;
+}
+
+/** Rust giả. Trả về những gì giao diện đã yêu cầu. */
+function show(machine: Machine = {}) {
+  const { sources = [], setUp = false, browsers = [CHROME, BRAVE], states = [] } = machine;
+  let current: Preferences = {
+    language: "vi",
+    talkKey: "F9",
+    keepHistory: "fourteenDays",
+    sources,
+    setUp,
+    startAtLogin: false,
+  };
+  const changes: Change[] = [];
+  const shown: unknown[] = [];
+  const state: EngineState = {
+    extension: "connected",
+    sources: states,
+    recording: null,
+    processing: null,
+    lastTurn: null,
+    talkKey: null,
+    history: null,
+    overlay: { kind: "hidden" },
+  };
+  mockIPC(
+    async (command, args) => {
+      switch (command) {
+        case "engine_view":
+          return { kind: "running", state };
+        case "preferences":
+          return current;
+        case "browser_choices":
+          return browsers;
+        case "history_page":
+          return { entries: [], more: false };
+        case "show_source":
+          shown.push(args);
+          return null;
+      }
+      const { change } = args as { change: Change };
+      changes.push(change);
+      if (machine.refuse) {
+        throw Object.assign(new Error("Rust từ chối"), { code: machine.refuse });
+      }
+      current =
+        change.kind === "setUp"
+          ? { ...current, sources: change.value, setUp: true }
+          : { ...current, [change.kind]: change.value };
+      await emit("preferences", current);
+      return null;
+    },
+    { shouldMockEvents: true },
+  );
+  render(
+    <MessagesContext value={text}>
+      <App />
+    </MessagesContext>,
+  );
+  return { changes, shown };
+}
+
+const sourceList = () => screen.findByRole("region", { name: text.sources.title });
+const names = (list: HTMLElement) =>
+  within(list)
+    .getAllByRole("listitem")
+    .map((row) => row.querySelector(".name")?.textContent);
+
+test("lần đầu: nói rõ giọng nói đi đâu, rồi mới hỏi đang dùng Claude ở đâu", async () => {
+  const user = userEvent.setup();
+  const { changes } = show();
+  const where = await screen.findByRole("combobox", { name: text.welcome.where });
+  for (const fact of text.welcome.facts) expect(screen.getByText(fact)).toBeVisible();
+  expect(screen.queryByRole("region", { name: text.settings.title })).toBeNull();
+  expect(changes).toEqual([]);
+
+  const places = within(where).getAllByRole("option");
+  expect(places.map((place) => place.textContent)).toEqual([
+    "Chrome · Cá nhân",
+    "Chrome · Công ty",
+    "Brave",
+  ]);
+  await user.selectOptions(where, "Chrome · Công ty");
+  await user.click(screen.getByRole("checkbox", { name: "Gemini" }));
+  await user.click(screen.getByRole("button", { name: text.welcome.agree }));
+  const place = { browser: "chrome", profile: "Profile 1" };
+  expect(changes).toEqual([
+    {
+      kind: "setUp",
+      value: [
+        { site: "claude", ...place },
+        { site: "grok", ...place },
+        { site: "gemini", ...place },
+      ],
+    },
+  ]);
+  expect(names(await sourceList())).toEqual(["Claude", "Grok", "Gemini"]);
+});
+
+test("lần đầu: phải chọn ít nhất một trang", async () => {
+  const user = userEvent.setup();
+  show();
+  await user.click(await screen.findByRole("checkbox", { name: "Claude" }));
+  await user.click(screen.getByRole("checkbox", { name: "Grok" }));
+  expect(screen.getByRole("button", { name: text.welcome.agree })).toBeDisabled();
+});
+
+test("lần đầu: không ghi được thì ở lại màn hình đầu và nói vì sao", async () => {
+  const user = userEvent.setup();
+  show({ refuse: "SETTINGS_NOT_SAVED" });
+  await user.click(await screen.findByRole("button", { name: text.welcome.agree }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(text.errors.SETTINGS_NOT_SAVED);
+  expect(screen.getByRole("button", { name: text.welcome.agree })).toBeVisible();
+});
+
+test("máy không có trình duyệt nào dùng được thì nói rõ, không cho bắt đầu", async () => {
+  show({ browsers: [] });
+  expect(await screen.findByRole("alert")).toHaveTextContent(text.welcome.noBrowser);
+  expect(screen.queryByRole("button", { name: text.welcome.agree })).toBeNull();
+});
+
+test("đổi nguồn: thứ tự, tài khoản, thêm và bỏ", async () => {
+  const user = userEvent.setup();
+  const { changes } = show({ sources: [claude, grok], setUp: true });
+  const list = await sourceList();
+  await user.click(await within(list).findByRole("button", { name: text.sources.moveUp("Grok") }));
+  expect(names(list)).toEqual(["Grok", "Claude"]);
+  expect(within(list).getByRole("button", { name: text.sources.moveUp("Grok") })).toBeDisabled();
+
+  const place = within(list).getByRole("combobox", { name: text.sources.place("Claude") });
+  await user.selectOptions(place, "Brave");
+  await user.click(within(list).getByRole("button", { name: text.sources.add("Gemini") }));
+  await user.click(within(list).getByRole("button", { name: text.sources.remove("Grok") }));
+  const claudeInBrave: Source = { site: "claude", browser: "brave", profile: "Default" };
+  const gemini: Source = { ...grok, site: "gemini" };
+  expect(changes).toEqual([
+    { kind: "sources", value: [grok, claude] },
+    { kind: "sources", value: [grok, claudeInBrave] },
+    { kind: "sources", value: [grok, claudeInBrave, gemini] },
+    { kind: "sources", value: [claudeInBrave, gemini] },
+  ]);
+  await user.click(within(list).getByRole("button", { name: text.sources.remove("Gemini") }));
+  expect(within(list).getByRole("button", { name: text.sources.remove("Claude") })).toBeDisabled();
+});
+
+test("mỗi nguồn nói rõ tình trạng; cần đăng nhập thì có nút đưa đúng trang đó ra", async () => {
+  const user = userEvent.setup();
+  const { shown } = show({
+    sources: [claude, grok],
+    setUp: true,
+    states: [
+      { host: "claude.ai", status: "ready" },
+      { host: "grok.com", status: "noDictation" },
+      { host: "x.localhost", status: "opening" },
+    ],
+  });
+  const list = await sourceList();
+  expect(await within(list).findByText(text.sources.status.ready)).toBeVisible();
+  expect(names(list)).toEqual(["Claude", "Grok", "x.localhost"]);
+  await user.click(within(list).getByRole("button", { name: text.sources.signIn }));
+  expect(shown).toEqual([{ host: "grok.com" }]);
+});
+
+test("tài khoản đã chọn không còn trên máy thì vẫn hiện ra, không giả vờ là cái khác", async () => {
+  show({ sources: [{ ...claude, profile: "Profile 9" }], setUp: true, browsers: [CHROME] });
+  const list = await sourceList();
+  const place = await within(list).findByRole("combobox", { name: text.sources.place("Claude") });
+  expect(place).toHaveDisplayValue("Chrome · Profile 9");
+  await act(async () => Promise.resolve());
+});

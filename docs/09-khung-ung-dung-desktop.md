@@ -72,6 +72,8 @@ Hướng phụ thuộc: `app → features → shared`, không đi ngược; `dep
 | OVL-01 | Đang thu là khung nổi hiện; khung nổi không bao giờ đổi cửa sổ đang dùng | `everything_but_hidden_is_visible`, `cargo e2e --app keys` |
 | OVL-02 | Chỉ khung nổi điều khiển được lượt nói; cửa sổ chính chỉ xem | `only_the_overlay_can_control_a_turn` |
 | PASTE-01 | Chỉ trả clipboard cũ sau khi ứng dụng đích đọc xong; không ai đọc thì giữ chữ lại | `cargo e2e paste` |
+| SRC-01 | Chưa qua màn hình đầu thì không mở micro | `nothing_is_heard_before_the_first_screen_is_passed` |
+| SRC-02 | Mở trang chat không bao giờ hiện cửa sổ hay giành focus, trừ khi người dùng bấm Đăng nhập | `cargo e2e opening`, `a_page_that_needs_the_user_is_named_and_shown_only_when_asked` |
 | LOG-01 | Câu đã nói không có trong nhật ký hay số đo | `cargo e2e interruptions`, `cargo e2e --app interruptions` |
 | I18N-01 | Mọi câu, mọi mã lỗi có đủ tiếng Việt và tiếng Anh | `messages.test.ts` |
 

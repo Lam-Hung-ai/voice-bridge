@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_engine::Fail;
-use voice_bridge_engine::chat_pages::{ChatPages, Progress};
+use voice_bridge_engine::chat_pages::{self, ChatPages, Progress, open_and_wait};
 use voice_bridge_engine::client::Client;
 use voice_bridge_engine::config::{self, Config};
 use voice_bridge_engine::desktop;
@@ -220,11 +220,11 @@ async fn open(sites: &[&str]) -> Outcome {
             "{site}: CHƯA dùng được (chưa đăng nhập, có hộp thoại che, hoặc trang không có nút đọc chính tả)"
         ),
     };
-    Ok(chat_pages().open(sites, show).await?)
+    Ok(open_and_wait(&Client::from_env(), &chat_pages(), sites, show).await?)
 }
 
 fn close(sites: &[&str]) -> Outcome {
-    for host in chat_pages().close(sites)? {
+    for host in chat_pages::close(&chat_pages(), sites)? {
         println!("đã đóng {host}");
     }
     Ok(())
@@ -232,7 +232,7 @@ fn close(sites: &[&str]) -> Outcome {
 
 fn chat_pages() -> ChatPages {
     let config = Config::from_env();
-    ChatPages::new(Client::from_env(), desktop::detect(), &config)
+    ChatPages::new(desktop::detect(), &config)
 }
 
 /// Phím gọi lệnh này, không ai nhìn thấy màn hình của nó: engine chưa chạy thì phải báo ra chỗ khác.

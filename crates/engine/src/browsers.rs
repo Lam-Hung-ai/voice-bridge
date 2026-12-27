@@ -22,6 +22,7 @@ pub enum BrowserId {
 #[serde(rename_all = "camelCase")]
 pub struct Browser {
     pub id: BrowserId,
+    #[serde(skip)] // giao diện không cần biết nó nằm ở đâu
     pub program: PathBuf,
     /// Theo thứ tự trình duyệt tự xếp. Không bao giờ trống.
     pub profiles: Vec<Profile>,
@@ -36,7 +37,34 @@ pub struct Profile {
     pub name: String,
 }
 
-const DEFAULT_PROFILE: &str = "Default";
+/// Chạy trình duyệt thế nào. Tách sẵn thành từng phần, vì đường dẫn trên Windows và macOS có dấu cách.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Launch {
+    pub program: PathBuf,
+    pub args: Vec<String>,
+}
+
+impl Launch {
+    /// `chromium --user-data-dir=/x`: các phần cách nhau bằng dấu cách.
+    pub fn parse(command: &str) -> Self {
+        let mut parts = command.split_whitespace().map(str::to_owned);
+        Self {
+            program: parts.next().unwrap_or_default().into(),
+            args: parts.collect(),
+        }
+    }
+}
+
+impl From<&Browser> for Launch {
+    fn from(browser: &Browser) -> Self {
+        Self {
+            program: browser.program.clone(),
+            args: Vec::new(),
+        }
+    }
+}
+
+pub const DEFAULT_PROFILE: &str = "Default";
 /// `Local State` thật nhỏ hơn 1 MB.
 const LARGEST_STATE: u64 = 32 << 20;
 

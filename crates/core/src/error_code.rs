@@ -60,6 +60,8 @@ codes! {
     /// Câu này hoặc bản thu của nó đã quá hạn và bị xóa.
     RecordingGone = "RECORDING_GONE",
     // ---------- cài đặt ----------
+    /// Chưa qua màn hình đầu: chưa đồng ý, chưa chọn nguồn.
+    NotSetUp = "NOT_SET_UP",
     /// Tổ hợp phím không dùng làm phím nói được, ví dụ một chữ cái đứng một mình.
     BadShortcut = "BAD_SHORTCUT",
     /// Không ghi được tệp cài đặt.

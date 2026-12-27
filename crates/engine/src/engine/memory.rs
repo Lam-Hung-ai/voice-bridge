@@ -12,7 +12,7 @@ use voice_bridge_core::error_code::ErrorCode;
 impl Engine {
     /// Nhận dạng lại một câu vừa nói, bản thu còn trong bộ nhớ.
     pub fn again(self: &Rc<Self>, old: &Turn, site: Option<&str>) -> Result<Rc<Turn>, Fail> {
-        let plan = self.plan(site)?;
+        let plan = self.plan_or_open(site)?;
         let recording = Rc::clone(&old.recording);
         // Câu đã hủy thì không còn trong lịch sử, lấy lại là một câu mới. Còn lại thì vẫn là câu đó.
         let dropped = old.cancelled.get();
@@ -38,7 +38,7 @@ impl Engine {
         id: EntryId,
         site: Option<&str>,
     ) -> Result<Rc<Turn>, Fail> {
-        self.plan(site)?; // chưa có trang nào thì khỏi đọc đĩa
+        self.plan_or_open(site)?; // không trang nào mở được thì khỏi đọc đĩa
         let (spoken_at, recording) = self.history.load(id).await?;
         let same = |t: &Rc<Turn>| t.entry.is_some_and(|entry| entry.id == id);
         if self.state.borrow().unfinished.iter().any(same) {
@@ -46,7 +46,13 @@ impl Engine {
         }
         let recording: Rc<RefCell<Recording>> = Rc::new(RefCell::new(recording));
         let entry = |_| Some(Entry { id, spoken_at });
-        let t = self.new_turn(self.plan(site)?, None, Mode::Dictate, recording, entry);
+        let t = self.new_turn(
+            self.plan_or_open(site)?,
+            None,
+            Mode::Dictate,
+            recording,
+            entry,
+        );
         self.replay(&t);
         Ok(t)
     }

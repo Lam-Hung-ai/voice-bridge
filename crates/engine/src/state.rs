@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub struct EngineState {
     pub extension: ExtensionStatus,
-    /// Theo thứ tự trang nối tới.
+    /// Nguồn đã chọn, nguồn chính đứng đầu; rồi tới các trang khác đang mở.
     pub sources: Vec<Source>,
     /// Lượt đang thu. Có thể cùng lúc với `processing`: nói câu sau khi câu trước chưa xong.
     pub recording: Option<RecordingTurn>,
@@ -116,10 +116,16 @@ pub struct Source {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SourceStatus {
+    /// Đã chọn nhưng đang đóng. Lần nói sau sẽ tự mở.
+    Closed,
     Opening,
+    /// Cửa sổ đã mở mà extension không nối về: trình duyệt hoặc tài khoản đó chưa cài extension.
+    NoExtension,
     Ready,
     /// Không thấy nút đọc chính tả: chưa đăng nhập, có hộp thoại che, hoặc trang đổi giao diện.
     NoDictation,
+    /// Vừa hỏng, nên tạm dùng nguồn khác trước.
+    Failing,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

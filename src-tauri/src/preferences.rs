@@ -10,7 +10,9 @@ use tokio::sync::Mutex;
 use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_core::shortcut::Shortcut;
 use voice_bridge_engine::client::Client;
-use voice_bridge_engine::settings::{self, InterfaceLanguage, KeepHistory, Language, Settings};
+use voice_bridge_engine::settings::{
+    self, ChatSource, InterfaceLanguage, KeepHistory, Language, Settings, TERMS,
+};
 
 /// Sự kiện gửi cho giao diện; dữ liệu giống lệnh `preferences`.
 const CHANGED: &str = "preferences";
@@ -31,6 +33,10 @@ pub struct PreferencesView {
     pub language: Language,
     pub talk_key: String,
     pub keep_history: KeepHistory,
+    /// Nguồn chính đứng đầu.
+    pub sources: Vec<ChatSource>,
+    /// Đã qua màn hình đầu.
+    pub set_up: bool,
     /// Hệ điều hành giữ, không nằm trong tệp cài đặt: người dùng tắt được nó ở ngoài ứng dụng.
     pub start_at_login: bool,
 }
@@ -42,6 +48,9 @@ pub enum PreferencesChange {
     Language(Language),
     TalkKey(String),
     KeepHistory(KeepHistory),
+    Sources(Vec<ChatSource>),
+    /// Người dùng đọc màn hình đầu, đồng ý, và chọn nguồn.
+    SetUp(Vec<ChatSource>),
     StartAtLogin(bool),
 }
 
@@ -68,6 +77,8 @@ fn view<R: Runtime>(app: &AppHandle<R>, settings: &Settings) -> PreferencesView 
         language: settings.language,
         talk_key: settings.talk_key.clone(),
         keep_history: settings.keep_history,
+        sources: settings.sources.clone().unwrap_or_default(),
+        set_up: settings.is_set_up(),
         start_at_login: starts_at_login(app),
     }
 }
@@ -111,6 +122,11 @@ async fn apply<R: Runtime>(
             let key: Shortcut = key.parse().map_err(|_| ErrorCode::BadShortcut)?;
             wanted.talk_key = key.to_string();
         }
+        PreferencesChange::Sources(sources) => wanted.sources = Some(one_per_site(sources)?),
+        PreferencesChange::SetUp(sources) => {
+            wanted.sources = Some(one_per_site(sources)?);
+            wanted.agreed_to = TERMS;
+        }
         PreferencesChange::StartAtLogin(on) => set_start_at_login(app, on)?,
     }
     if wanted != *current {
@@ -126,6 +142,18 @@ async fn apply<R: Runtime>(
         log::info!("engine chưa nhận cài đặt mới, nó sẽ tự đọc khi bật: {e}");
     }
     Ok(())
+}
+
+/// Phải còn ít nhất một nguồn, và mỗi trang chỉ dùng một tài khoản.
+fn one_per_site(sources: Vec<ChatSource>) -> Result<Vec<ChatSource>, CommandError> {
+    let twice = |(n, source): (usize, &ChatSource)| {
+        let before = sources.iter().take(n);
+        before.into_iter().any(|other| other.site == source.site)
+    };
+    if sources.is_empty() || sources.iter().enumerate().any(twice) {
+        return Err(ErrorCode::BadCommand.into());
+    }
+    Ok(sources)
 }
 
 async fn save(file: &Path, settings: &Settings) -> Result<(), CommandError> {

@@ -6,6 +6,7 @@ mod history;
 mod keys;
 mod latency;
 mod nested;
+mod opening;
 mod paste;
 mod pointer;
 mod site;
