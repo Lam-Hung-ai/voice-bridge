@@ -13,7 +13,7 @@ work=$(mktemp -d "$out/build.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 git archive "$commit" packaging/arch | tar -x -C "$work" --strip-components=2
-packaged=$(source "$work/PKGBUILD" && echo "$pkgver")
+packaged=$(bash -c 'source "$1" && echo "$pkgver"' _ "$work/PKGBUILD")
 version=$(git show "$commit:Cargo.toml" | sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p')
 if [[ $packaged != "$version" ]]; then
   echo "PKGBUILD ghi bản $packaged, còn Cargo.toml ghi $version" >&2

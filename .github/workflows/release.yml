@@ -63,7 +63,7 @@ jobs:
           pacman -Syu --noconfirm
           pacman -U --noconfirm package/*.pkg.tar.zst
           for program in voice-bridge vbctl; do
-            ldd "/usr/bin/$program" | tee /dev/stderr | { ! grep 'not found'; }
+            if ldd "/usr/bin/$program" | grep 'not found'; then exit 1; fi
           done
           vbctl --help
       - name: Install what the end-to-end groups need

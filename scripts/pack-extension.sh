@@ -6,7 +6,7 @@ version=$(jq -r .version ext/manifest.json)
 out=$PWD/target/extension/voice-bridge-$version.zip
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-cp -r ext/. "$tmp"
+cp -R ext/. "$tmp"
 # Store tự gắn khóa của nó và có thể từ chối gói còn trường này.
 jq 'del(.key)' ext/manifest.json >"$tmp/manifest.json"
 mkdir -p "$(dirname "$out")"

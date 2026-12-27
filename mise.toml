@@ -5,5 +5,6 @@ pnpm = "12.30.1"
 cargo-deny = "0.22.3"
 gitleaks = "8.30.1"
 actionlint = "1.7.12"
+shellcheck = "0.12.0" # actionlint dùng nó để xem các đoạn shell trong workflow
 zizmor = "1.33.1"
 uv = "0.13.17" # chỉ cho bản Python dự phòng, mà cargo e2e có thử tới
