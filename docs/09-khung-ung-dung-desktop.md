@@ -98,7 +98,7 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 
 ## 6. Giới hạn
 
-- **Chỉ chạy thử trên Linux với Hyprland.** Mã biên dịch được cho Windows và macOS, nhưng ở đó mở cửa sổ, dán chữ và phím báo "chưa hỗ trợ".
+- **Chỉ chạy thử trên Linux với Hyprland** (mức từng phần: [10](10-ke-hoach-sprint.md), mục 3). Mã biên dịch được cho Windows và macOS, nhưng ở đó mở cửa sổ, dán chữ và phím báo "chưa hỗ trợ".
 - CI không chạy `cargo e2e` (cần Chrome và PipeWire), chỉ kiểm tra kiểu và lint cho nó. Đổi trả lời `status` của engine thì phải tự chạy `cargo e2e loi1`: nhóm này so server thật với `tests/contract/daemon-status.json`.
 - Chưa có thử tự động trên cửa sổ thật (WebdriverIO). Hướng dẫn xếp việc này trước lần phát hành đầu.
 - Chưa cài vì chưa cần: TanStack Router và Query, Tailwind, SQLx, tracing, Knip, plugin Tauri.

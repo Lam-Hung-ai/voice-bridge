@@ -1,0 +1,104 @@
+# Lỗi
+
+Mọi lỗi và vấn đề, kể cả của mã cũ. Đây cũng là nơi **sprint này báo lỗi cho sprint kia**. Mức độ và luật ghi: [README](README.md).
+
+Ví dụ cho S5, chạy lúc bắt đầu làm và trước khi mở PR:
+
+```bash
+git fetch -q && git show origin/main:docs/nhat-ky/loi.md > /tmp/loi.md
+grep -E '\| S5 \| (Mới|Đã nhận)' /tmp/loi.md      # lỗi giao cho S5
+grep -E '^\| L-S5-.*\| Đã sửa' /tmp/loi.md        # lỗi S5 đã báo, đang chờ S5 thử lại
+```
+
+## Báo lỗi cho sprint khác
+
+1. Thêm một dòng vào mục của **sprint mình**, mã `L-S<sprint của mình>-<số>`, ví dụ `L-S3-01`. Mã theo sprint nên hai sprint cùng ghi không bao giờ trùng.
+2. Cột **Giao cho**: sprint giữ vùng mã đó, tra ở [10](../10-ke-hoach-sprint.md), mục 2. Trạng thái: `Mới`.
+3. Ghi đủ để người khác lặp lại được: làm gì, thấy gì, đáng lẽ phải ra sao, hệ điều hành, commit.
+4. Lỗi chặn việc của mình thì ghi `Chờ L-S3-01` ở task đang làm, rồi làm task khác.
+5. Đưa dòng này vào `main` ngay bằng một PR chỉ sửa `docs/nhat-ky/`, đừng đợi PR mã. Chưa vào `main` thì sprint kia chưa thấy.
+
+**Không tự sửa mã trong vùng của sprint khác**, trừ hai trường hợp: lỗi Nghiêm trọng, hoặc sprint đó đã đóng. Khi đó vẫn phải ghi lỗi trước khi sửa.
+
+| Trạng thái | Nghĩa | Ai đổi |
+|---|---|---|
+| `Mới` | Vừa báo | Bên phát hiện |
+| `Đã nhận` | Có task lo việc này | Bên nhận |
+| `Đã sửa (<commit>)` | Đã sửa, có bài thử chặn tái phát | Bên nhận |
+| `Đóng` | Thử lại đúng cách đã báo, thấy hết lỗi | **Bên phát hiện** |
+| `Không phải lỗi (<lý do>)`, `Để sau` | Không sửa lúc này | Bên nhận; `Để sau` phải có người dùng đồng ý |
+
+## Trước khi chia sprint
+
+L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạch.
+
+| Mã | Mức | Lỗi | Bằng chứng | Giao cho | Trạng thái |
+|---|---|---|---|---|---|
+| L-01 | Nghiêm trọng | Nhấn và nhả F9 gần như cùng lúc thì **micro kẹt mở**, tới 10 phút | Đo: hai lệnh gửi cùng lúc 4/4 lượt kẹt; cách nhau từ 20 ms trở lên thì 0/20 | S1 | Đóng |
+| L-02 | Nghiêm trọng | Tắt server giữa chừng là **mất câu đang nói** | Bản thu chỉ nằm trong RAM | S4 | Đã nhận |
+| L-03 | Trung bình | Clipboard cũ được trả lại sau đúng 0,4 giây, và chỉ giữ một định dạng | Đọc mã `insert()`; Handy từng gặp lỗi dán ra nội dung cũ vì hẹn giờ cố định | S3 | Đã nhận |
+| L-04 | Cao | Chữ nhiều dòng dán vào terminal **có thể chạy như lệnh** | Đọc mã: ô nhập nhiều đoạn được ghép bằng dấu xuống dòng. Chưa gặp thật | S1 | Đóng |
+| L-05 | Nghiêm trọng | Câu nói được in nguyên văn ra màn hình server | `deliver()`. Hiện chỉ hiện trong tmux; đóng gói thành ứng dụng thì sẽ vào nhật ký | S1 | Đóng |
+| L-06 | Cao | Extension phải **trùng đúng phiên bản** với server | Store tự cập nhật, nên hai bên lệch nhau là bình thường | S1 | Đóng |
+| L-07 | Cao | Chương trình khác trên máy có thể giả làm extension | Server chỉ xét tiêu đề `Origin`. Sửa dùng chung mã ghép cặp với việc phân biệt profile | S5 | Đã nhận |
+| L-08 | Cao | Cùng một trang mở ở hai profile thì lệnh tới cái mở sau cùng | `Daemon.owner` theo tên trang | S5 | Đã nhận |
+| L-09 | Trung bình | Khung nổi trong suốt bị **mờ như bóng ma** trên WebKitGTK 2.54, đúng bản trên máy bạn | Handy đã gặp và có cách sửa (`webkit_renderer.rs`) | S3 | Đã nhận |
+| L-10 | Trung bình | Bản nháp sao lưu ở `o-nhap-cu.txt` không bao giờ được xóa | Đọc mã | S4 | Đã nhận |
+| L-11 | Cao | Trang chat đổi giao diện thì **mọi người hỏng cùng lúc**, sửa phải chờ Store duyệt | Từ khóa nhận nút nằm trong extension | S5 | Đã nhận |
+| L-12 | Trung bình | Cửa sổ chat mở nhiều ngày liền có thể cũ hoặc hết đăng nhập | Chưa thử | S5 | Đã nhận |
+| L-13 | Trung bình | CI không chạy `cargo e2e` | Cần Chrome và PipeWire | S1 | Đã nhận |
+| L-14 | Trung bình | Bơm trong trang **chậm hơn micro ảo** khi nhả phím đúng lúc dứt lời: Claude khoảng 50–115 ms, ChatGPT 120 ms, Gemini 260–530 ms | Đo trên trang thật ([07](../07-nhat-ky-cai-tien.md)) | S1 | Đóng (còn ngang nhau) |
+| L-15 | Cao | Cổng `GlobalShortcuts` trên Hyprland **không tự gán phím** cho ứng dụng | [Tài liệu Hyprland](https://github.com/hyprwm/hyprland-wiki/blob/main/content/configuring/core/binds/globals.md): cần một dòng `hl.dsp.global` trong cấu hình. Chưa chạy thử | S3 | Đã nhận |
+| L-16 | Cao | Extension trên Store nhiều khả năng **có ID khác**, còn engine chỉ nhận một ID cố định | `EXTENSION_ID` trong `config.rs`; [Store cấp khóa riêng](https://developer.chrome.com/docs/extensions/reference/manifest/key) | S1 | Đã nhận |
+| L-17 | Trung bình | Extension mới hơn ứng dụng thì **không ai báo**, chỉ báo chiều ngược lại | `outdated` trong `on_tabs()` chỉ xét `protocol < PROTOCOL` | S1 | Đã nhận |
+| L-18 | Cao | Nhấn, nhả, dán chữ, mở và đóng trang nằm trong lệnh `vbctl`, ứng dụng **không gọi lại được** | `press`, `release`, `insert`, `open`, `close` trong `crates/engine/src/main.rs` | S2 | Đã nhận |
+| L-19 | Trung bình | Engine **chỉ in nhật ký ra màn hình**, bỏ tmux là mất dấu vết lỗi | Macro `log!` trong `lib.rs` | S2 | Đã nhận |
+| L-20 | Trung bình | Lõi báo lỗi bằng **câu tiếng Việt**, có ba chỗ so chuỗi để rẽ nhánh, nên không dịch được | `contains("không trả chữ")` trong `engine.rs`, hai chỗ trong `release()` | S2 | Đã nhận |
+| L-21 | Nghiêm trọng | Khóa màn hình hoặc máy ngủ khi đang thu thì **micro có thể vẫn mở** | Suy luận, chưa thử. Nói rảnh tay làm việc này dễ gặp hơn | S3 | Đã nhận |
+| L-22 | Trung bình | Brave và Edge **không được nhận là trình duyệt** | `is_browser()` chỉ nhận tên cửa sổ có "chrom". Đọc mã, chưa chạy thử | S5 | Đã nhận |
+| L-23 | Trung bình | Từ khóa nhận nút chỉ có tiếng Việt, Anh, Trung | `DICT`, `STOPS`, `DONE` trong `page.js` | S5 | Đã nhận |
+| L-24 | Trung bình | CI chưa dựng gói cài, chưa thử trên cửa sổ thật | `quality.yml` | S6 | Đã nhận |
+| L-25 | Cao | Bản Linux **không có cách báo có bản mới**, nên sửa từ khóa nút xong cũng không tới được người dùng | Kế hoạch cũ chỉ có tự cập nhật cho Windows | S6 | Đã nhận |
+| L-26 | Trung bình | Hyprland ngoài Omarchy: dán vào terminal nhiều khả năng hỏng, vì dùng `Ctrl+V` | `paste()` trong `hyprland.rs`. Chưa thử | — | Để sau |
+| L-27 | Trung bình | `rust:portable` **không kiểm vỏ Tauri**, nên mã ứng dụng có thể hỏng trên Windows, macOS mà không ai biết | Chạy thử 27/12/2026: Windows kiểm được từ Linux và đạt; macOS thì không, vì cần trình biên dịch của Apple | S1 | Đã nhận |
+| L-28 | Thấp | Ghi chú đầu `src-tauri/src/lib.rs` còn nói phần nghe do `daemon.py` làm | Đọc mã | S2 | Đã nhận |
+
+## S1 phát hiện
+
+| Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
+|---|---|---|---|---|---|
+
+## S2 phát hiện
+
+| Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
+|---|---|---|---|---|---|
+
+## S3 phát hiện
+
+| Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
+|---|---|---|---|---|---|
+
+## S4 phát hiện
+
+| Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
+|---|---|---|---|---|---|
+
+## S5 phát hiện
+
+| Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
+|---|---|---|---|---|---|
+
+## S6 phát hiện
+
+| Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
+|---|---|---|---|---|---|
+
+## S7 phát hiện
+
+| Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
+|---|---|---|---|---|---|
+
+## S8 phát hiện
+
+| Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
+|---|---|---|---|---|---|

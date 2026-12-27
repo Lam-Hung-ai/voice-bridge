@@ -1,0 +1,28 @@
+# Quyết định và câu hỏi
+
+Quyết định trước ngày 27/12/2026 nằm ở [08](../08-muc-tieu-ung-dung-desktop.md). Muốn đổi một quyết định đã chốt thì thêm mục mới ghi "thay cho QD-xx", rồi đổi trạng thái mục cũ. Luật chung: [README](README.md).
+
+## Quyết định
+
+| Mã | Ngày | Quyết định | Vì sao | Trạng thái |
+|---|---|---|---|---|
+| QD-01 | 27/12/2026 | Kế hoạch 9 sprint: thêm "Ứng dụng tự chạy" và "Phát hành bản Linux" | Kế hoạch cũ công khai ở sprint 4 nhưng đồ phát hành lại ở sprint 6 | Chốt |
+| QD-02 | 27/12/2026 | Giao diện có tiếng Việt và tiếng Anh | Công khai cho người lạ | Chốt |
+| QD-03 | 27/12/2026 | Bản Linux đầu tiên chỉ hỗ trợ Omarchy | Mới chạy thử ở đó | Chốt |
+| QD-04 | 27/12/2026 | Chọn được trình duyệt nhân Chromium, không chỉ Chrome | Người dùng yêu cầu | Chốt |
+| QD-05 | 27/12/2026 | Agent không dựng máy ảo Windows; người dùng tự thử trên máy của mình | Người dùng yêu cầu | Chốt |
+| QD-06 | 27/12/2026 | **Làm cho cả Linux, Windows và macOS.** Hiện chưa có máy Windows, macOS để thử, nhưng mã vẫn phải viết cho cả ba ngay trong từng sprint | Người dùng yêu cầu. Để dồn tới cuối thì phải viết lại phần chung | Chốt |
+| QD-07 | 27/12/2026 | Mỗi sprint một tệp, một vùng mã, một nhánh; báo lỗi cho nhau qua `docs/nhat-ky/` | Người dùng yêu cầu | Chốt |
+| QD-08 | 27/12/2026 | S3, S4, S5 chạy song song sau khi S2 chốt hợp đồng chung | Ba phần này chỉ dựa vào S2, không dựa vào nhau | Đề xuất |
+| QD-09 | 27/12/2026 | CI kiểm mã trên máy Windows và macOS của GitHub: biên dịch, lint, bài thử đơn vị | Không có cách nào khác kiểm vỏ Tauri cho macOS khi không có máy (L-27). [Miễn phí cho kho công khai](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Không thay được việc thử thật | Chốt |
+| QD-10 | 27/12/2026 | Trình duyệt ở bản đầu: Chrome, Chromium, Brave. Gói cài chỉ cho Arch, `.deb` để sau. Máy không dùng tiếng Việt thì hiện tiếng Anh | Máy của người dùng có sẵn ba trình duyệt; Omarchy dựa trên Arch | Đề xuất |
+
+## Câu hỏi chờ người dùng
+
+| Mã | Chặn | Câu hỏi | Đề xuất | Trả lời |
+|---|---|---|---|---|
+| Q-01 | Đóng S0 | Các câu nói bằng F9 từ tối 26/12 có ra đúng chữ không? | | |
+| Q-02 | S1, phần Store | Đã mở tài khoản nhà phát triển Chrome Web Store chưa? | | |
+| Q-03 | S7 | Khi nào có máy Windows, máy Mac để thử? | Chưa có thì S0 tới S6 vẫn chạy bình thường | |
+| Q-04 | S8 | Có công khai bản Windows, macOS khi chưa ai chạy thử trên máy thật không? | Không. Biên dịch được chưa có nghĩa là chạy được | |
+| Q-05 | S8, macOS | Có mở tài khoản Apple Developer (trả phí hằng năm) không? | Quyết khi S7 đạt trên máy Mac. Không có thì macOS cảnh báo khi mở ứng dụng | |

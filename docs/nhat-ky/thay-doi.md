@@ -1,0 +1,9 @@
+# Thay đổi
+
+Ghi khi đổi phạm vi, thứ tự, hoặc **thứ sprint khác đang dựa vào**: hợp đồng dữ liệu trong `tests/contract`, mã lỗi, cách lưu cài đặt, giao thức với extension, tệp dùng chung ở [10](../10-ke-hoach-sprint.md), mục 2. Luật chung: [README](README.md).
+
+| Mã | Ngày | Thay đổi | Vì sao | Sprint phải biết |
+|---|---|---|---|---|
+| TD-01 | 27/12/2026 | Từ 7 lên 9 sprint. Số cũ sang số mới: 2→3 (phím), 3→4 (lịch sử), 4→5 và 6 (nguồn; phát hành Linux), 5→7 (Windows), 6→8 (phát hành rộng). S2 mới hoàn toàn, nhận phần khay hệ thống từ sprint 3 cũ | QD-01 | Tất cả |
+| TD-02 | 27/12/2026 | S2 tới S5 phải viết cho cả ba hệ điều hành. S7 đổi từ "viết bản Windows" thành "thử và sửa trên máy Windows, macOS thật" | QD-05, QD-06 | S2, S3, S4, S5, S7, S8 |
+| TD-03 | 27/12/2026 | Bảng vấn đề của kế hoạch chuyển sang [loi.md](loi.md), "vấn đề 15" nay là L-15. Chi tiết từng sprint chuyển sang `docs/sprints/` | QD-07 | Tất cả |
