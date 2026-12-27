@@ -51,9 +51,9 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | L-15 | Cao | Cổng `GlobalShortcuts` trên Hyprland **không tự gán phím** cho ứng dụng | [Tài liệu Hyprland](https://github.com/hyprwm/hyprland-wiki/blob/main/content/configuring/core/binds/globals.md): cần một dòng `hl.dsp.global` trong cấu hình. Chưa chạy thử | S3 | Đã nhận |
 | L-16 | Cao | Extension trên Store nhiều khả năng **có ID khác**, còn engine chỉ nhận một ID cố định | `EXTENSION_ID` trong `config.rs`; [Store cấp khóa riêng](https://developer.chrome.com/docs/extensions/reference/manifest/key) | S1 | Đã nhận |
 | L-17 | Trung bình | Extension mới hơn ứng dụng thì **không ai báo**, chỉ báo chiều ngược lại | `outdated` trong `on_tabs()` chỉ xét `protocol < PROTOCOL` | S1 | Đã sửa (0.25.0) |
-| L-18 | Cao | Nhấn, nhả, dán chữ, mở và đóng trang nằm trong lệnh `vbctl`, ứng dụng **không gọi lại được** | `press`, `release`, `insert`, `open`, `close` trong `crates/engine/src/main.rs` | S2 | Đã nhận |
+| L-18 | Cao | Nhấn, nhả, dán chữ, mở và đóng trang nằm trong lệnh `vbctl`, ứng dụng **không gọi lại được** | `press`, `release`, `insert`, `open`, `close` trong `crates/engine/src/main.rs` | S2 | Đã sửa (S2) |
 | L-19 | Trung bình | Engine **chỉ in nhật ký ra màn hình**, bỏ tmux là mất dấu vết lỗi | Macro `log!` trong `lib.rs` | S2 | Đã nhận |
-| L-20 | Trung bình | Lõi báo lỗi bằng **câu tiếng Việt**, có ba chỗ so chuỗi để rẽ nhánh, nên không dịch được | `contains("không trả chữ")` trong `engine.rs`, hai chỗ trong `release()` | S2 | Đã nhận |
+| L-20 | Trung bình | Lõi báo lỗi bằng **câu tiếng Việt**, có ba chỗ so chuỗi để rẽ nhánh, nên không dịch được | `contains("không trả chữ")` trong `engine.rs`, hai chỗ trong `release()` | S2 | Đã sửa (S2) |
 | L-21 | Nghiêm trọng | Khóa màn hình hoặc máy ngủ khi đang thu thì **micro có thể vẫn mở** | Suy luận, chưa thử. Nói rảnh tay làm việc này dễ gặp hơn | S3 | Đã nhận |
 | L-22 | Trung bình | Brave và Edge **không được nhận là trình duyệt** | `is_browser()` chỉ nhận tên cửa sổ có "chrom". Đọc mã, chưa chạy thử | S5 | Đã nhận |
 | L-23 | Trung bình | Từ khóa nhận nút chỉ có tiếng Việt, Anh, Trung | `DICT`, `STOPS`, `DONE` trong `page.js` | S5 | Đã nhận |
@@ -74,6 +74,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 
 | Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
 |---|---|---|---|---|---|
+| L-S2-01 | Trung bình | Mở trang chat thì cửa sổ đó **giành focus khoảng 0,1 giây** rồi mới trả lại; đang gõ đúng lúc ấy là rơi phím vào trang chat | Ghi cửa sổ có focus mỗi 0,1 giây trong lúc chạy nhóm `hypr`: 3/3 lần mở đều thấy. Mã cũ cũng vậy (`open_chat`, Linux) | S5 | Mới |
 
 ## S3 phát hiện
 

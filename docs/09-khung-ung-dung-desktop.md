@@ -44,7 +44,7 @@ tests/guardrails/   bài thử cho chính các luật lint và kiến trúc
 
 Hướng phụ thuộc: `app → features → shared`, không đi ngược; `dependency-cruiser` chặn khi vi phạm. Phía Rust: `src-tauri → engine → core`; `core` không có thư viện ngoài nào.
 
-**Thêm một hệ điều hành** là viết một `impl Desktop` trong `crates/engine/src/desktop/` và, nếu cần, một `Mic`. Không thêm `cfg(target_os)` ở chỗ khác, trừ `config.rs`.
+**Thêm một hệ điều hành** là viết một kiểu có đủ `ChatWindows` và `UserDesktop` trong `crates/engine/src/desktop/` và, nếu cần, một `Mic`. Không thêm `cfg(target_os)` ở chỗ khác, trừ `config.rs`.
 
 **Thêm một lệnh Rust** phải sửa đủ bốn chỗ, thiếu là lệnh bị từ chối lúc chạy:
 1. Hàm `#[tauri::command]` trong `commands.rs`, và tên trong `generate_handler!` ở `lib.rs`.

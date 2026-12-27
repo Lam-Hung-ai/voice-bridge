@@ -43,11 +43,11 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 | `ext/` | S1 tới khi nộp Store, sau đó S5 |
 | `crates/e2e/`, `.github/workflows/` | S1, sau đó S6 |
 | `src-tauri/`, `src/app/`, `src/shared/`, `main.rs`, `server.rs`, `config.rs` | S2 |
-| Trạng thái phím; bàn phím, clipboard, thông báo trong `desktop/`; `src/features/overlay/` | S3 |
-| Phần thu, `crates/engine/src/mic/`, kho lịch sử; `src/features/history/` | S4 |
-| `sources.rs`, phần nguồn của engine, cửa sổ chat trong `desktop/`; `src/features/sources/`, `src/features/settings/` | S5 |
+| Trạng thái phím; `dictation.rs`, `UserDesktop` (`desktop/hyprland/user_desktop.rs`); `src/features/overlay/` | S3 |
+| `engine/capture.rs`, `crates/engine/src/mic/`, kho lịch sử; `src/features/history/` | S4 |
+| `sources.rs`, `engine/pages.rs`, `chat_pages.rs`, `ChatWindows` (`desktop/hyprland/chat_windows.rs`); `src/features/sources/`, `src/features/settings/` | S5 |
 
-**Tệp dùng chung**, sprint nào cũng có lúc phải đụng: `tests/contract/`, `engine.rs`, bảng chữ hai ngôn ngữ, và bốn chỗ khai báo lệnh ở [09](09-khung-ung-dung-desktop.md), mục 2. Sửa những tệp này thì tách thành PR nhỏ, đưa vào `main` trước, và ghi `TD` nếu làm đổi thứ sprint khác đang dựa vào.
+**Tệp dùng chung**, sprint nào cũng có lúc phải đụng: `tests/contract/`, `engine/mod.rs`, `engine/drive.rs`, `state.rs`, `error_code.rs`, bảng chữ hai ngôn ngữ, và bốn chỗ khai báo lệnh ở [09](09-khung-ung-dung-desktop.md), mục 2. Sửa những tệp này thì tách thành PR nhỏ, đưa vào `main` trước, và ghi `TD` nếu làm đổi thứ sprint khác đang dựa vào.
 
 **Dùng chung một máy thì phải lần lượt:**
 - `cargo e2e` dùng cổng cố định, hai lần chạy cùng lúc sẽ hỏng lẫn nhau. Khi có nhiều sprint chạy song song thì gọi `flock "$XDG_RUNTIME_DIR/voice-bridge-e2e.lock" cargo e2e`.

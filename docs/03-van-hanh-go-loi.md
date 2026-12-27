@@ -93,11 +93,11 @@ Bộ thử và server thật dùng cổng khác nhau nên chạy cùng lúc đư
 Điều kiện: trang có nút **đọc chính tả** (chữ vào ô nhập), không phải voice mode (mô hình trả lời).
 
 1. `ext/manifest.json`: thêm tên miền vào `host_permissions` và cả hai `content_scripts.matches`, tăng `version`.
-2. `crates/core/src/sources.rs`: thêm vào `SITES`. `crates/engine/src/main.rs`: thêm vào `URLS`.
+2. `crates/core/src/sources.rs`: thêm vào `SITES`. `crates/engine/src/chat_pages.rs`: thêm vào `URLS`.
 3. Khởi động lại server. Chrome có thể hỏi lại quyền vì có tên miền mới (chưa thử trường hợp này).
 4. `open`, rồi `inspect`: `start` phải là đúng nút đọc chính tả.
 5. `trace` một đoạn mẫu, rồi `file` 5–10 lượt.
-6. Nếu cần: `NEEDS_FRAMES` trong `main.rs` (cửa sổ phải được vẽ), `trail_ms()` trong `sources.rs` (máy chủ cắt câu cuối).
+6. Nếu cần: `NEEDS_FRAMES` trong `chat_pages.rs` (cửa sổ phải được vẽ), `trail_ms()` trong `sources.rs` (máy chủ cắt câu cuối).
 
 Phải sửa `page.js` riêng cho một trang là dấu hiệu quy tắc chung còn thiếu. Hãy sửa quy tắc, đừng thêm `if (host === …)`.
 

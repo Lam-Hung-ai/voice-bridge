@@ -1,6 +1,6 @@
 # Thiết kế chi tiết (low level)
 
-Mô tả **lõi Rust** (bản chính) và extension **0.23.4**. Bản Python là dự phòng, để đối chiếu; phần nào chỉ của nó đều ghi rõ. Tham chiếu theo **tên hàm** thay vì số dòng để không lỗi thời. Đọc [01-thiet-ke-tong-the.md](01-thiet-ke-tong-the.md) trước.
+Mô tả **lõi Rust** (bản chính) và extension **0.26.0**. Bản Python là dự phòng, để đối chiếu; phần nào chỉ của nó đều ghi rõ. Tham chiếu theo **tên hàm** thay vì số dòng để không lỗi thời. Đọc [01-thiet-ke-tong-the.md](01-thiet-ke-tong-the.md) trước.
 
 Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đời lượt nói](#3-vòng-đời-lượt-nói) · [4 Giao thức](#4-giao-thức) · [5 Trong trang](#5-trong-trang-extpagejs) · [6 Extension](#6-extension-backgroundjs-bridgejs) · [7 Máy khách và Hyprland](#7-máy-khách-và-hyprland) · [8 Thời hạn](#8-bảng-thời-hạn) · [9 Dữ liệu](#9-dữ-liệu-trên-đĩa-và-biến-môi-trường) · [10 Kiểm thử](#10-kiểm-thử)
 
@@ -8,11 +8,14 @@ Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đ�
 
 | Tệp | Vai trò | Chạy ở đâu |
 |---|---|---|
-| `crates/core/src/` | Logic thuần: `audio.rs` nghe ra tiếng nói, `pacer.rs` nhịp phát, `sources.rs` chọn trang, `text.rs` xử lý chữ | Trong engine |
-| `crates/engine/src/engine.rs`, `turn.rs` | Vòng đời lượt nói | `vbctl serve` |
+| `crates/core/src/` | Logic thuần: `audio.rs` nghe ra tiếng nói, `pacer.rs` nhịp phát, `sources.rs` chọn trang, `text.rs` xử lý chữ, `error_code.rs` mã lỗi | Trong engine |
+| `crates/engine/src/engine/` | `mod.rs` trạng thái chung và lệnh, `pages.rs` trang chat và extension, `capture.rs` thu tiếng, `drive.rs` điều khiển một lượt trên trang, `report.rs` báo trạng thái | `vbctl serve` |
+| `crates/engine/src/turn.rs`, `state.rs` | Một lượt nói và một lần thử; trạng thái gửi cho giao diện | `vbctl serve` |
 | `crates/engine/src/server.rs` | Socket lệnh và WebSocket | `vbctl serve` |
-| `crates/engine/src/main.rs` | Lệnh `vbctl`: cửa sổ, phím tắt, chèn chữ, số đo | Mỗi lần nhấn phím |
-| `crates/engine/src/desktop/`, `mic/` | Phần riêng từng hệ điều hành | |
+| `crates/engine/src/client.rs` | Gọi engine: `Client::ask`, `Client::watch` | Bên gọi |
+| `crates/engine/src/dictation.rs`, `chat_pages.rs` | Nhấn, nhả, dán chữ; mở và đóng cửa sổ chat | Bên gọi |
+| `crates/engine/src/main.rs` | Lệnh `vbctl`: đọc tham số, in kết quả | Mỗi lần nhấn phím |
+| `crates/engine/src/desktop/`, `mic/` | Phần riêng từng hệ điều hành. `desktop` gồm `ChatWindows` (cửa sổ chat) và `UserDesktop` (clipboard, dán, thông báo) | |
 | `start.sh` | Dựng `vbctl`, mở tmux hai tab `server`, `test` | |
 | `ext/manifest.json` | MV3. `key` cố định nên ID luôn là `amhcioodpgpempepjkchdoaodfhaedjg` | Chrome |
 | `ext/background.js` | Service worker: định tuyến, kho công thức | Chrome |
@@ -38,7 +41,7 @@ Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đ�
 | Bỏ dấu chấm cuối | `drop_final_stop()` | `no_dot()` |
 | Đưa chữ về một dòng | `single_line()` | Không có |
 | Phím thật | `press_key()` | `key()` |
-| Dán chữ | `insert()`, `Desktop::paste` | `insert()` |
+| Dán chữ | `insert()`, `UserDesktop::paste` | `insert()` |
 
 ## 2. Âm thanh
 
@@ -157,6 +160,14 @@ Gửi phím tới **đúng cửa sổ** qua `hyprctl dispatch hl.dsp.send_shortc
 ### Máy khách ↔ server: Unix socket, một dòng JSON mỗi chiều
 Gửi `{"op", "site"?, "file"?}`. `op`: `status start stop cancel retry last file trace learn inspect forget key`. Trả `{"type": "ok|result|learned|status|error", ...}`. `stop` chỉ trả lời khi đã có chữ.
 
+**Lỗi** có dạng `{"type": "error", "code", "error"}`. `code` là một mã trong `crates/core/src/error_code.rs`, giao diện chọn câu theo mã; `error` là chi tiết bằng tiếng Việt cho nhật ký và dòng lệnh. Không rẽ nhánh theo `error`. Mã do extension gửi chỉ được nhận nếu nói về trang, còn lại thành `PAGE_FAILED`.
+
+**`watch`** giữ kết nối và gửi trạng thái cho giao diện, mỗi lần đổi một dòng JSON. Mẫu đủ các trường: `tests/contract/engine-state.json`.
+- Mỗi dòng là **cả trạng thái**, không phải phần thay đổi. Bên nhận chậm thì bỏ qua các bản cũ, không làm chậm lượt nói.
+- Đang thu thì gửi mỗi 50 ms, kèm thời gian và độ to giọng (0 tới 1, tiếng ồn nền là 0).
+- Không có nội dung nói, chỉ có số ký tự.
+- `recording` và `processing` có thể cùng lúc: nói câu sau khi câu trước chưa xong.
+
 ### Server ↔ extension: WebSocket
 Mỗi profile Chrome có extension là **một kết nối riêng**. `State.owner[host]` cho biết kết nối nào giữ tab đó; lệnh chỉ gửi tới kết nối ấy.
 
@@ -263,7 +274,7 @@ Thang có kiểm tra: chọn hết + `execCommand('delete')` → `beforeinput de
 
 ## 7. Máy khách và Hyprland
 
-Lệnh ở `crates/engine/src/main.rs`, phần Hyprland ở `desktop/hyprland.rs`.
+Lệnh ở `dictation.rs` và `chat_pages.rs` trong `crates/engine/src/`, phần Hyprland ở `desktop/hyprland/`.
 
 - `open`: chỉ nhận bốn trang đã biết, và trang thử `http://<tên>.localhost:<cổng>/`. Mở cửa sổ kiểu ứng dụng `--app=URL#webstt` (không dùng cửa sổ thường, xem [04](04-kinh-nghiem.md), mục Chrome), dò cửa sổ vừa xuất hiện, chuyển vào `special:webstt`, trả focus. Lưu địa chỉ cửa sổ để `press_key()` dùng.
 - Gemini (`NEEDS_FRAMES`): tạo output headless `WEBSTT` 1280x800@15 ở tọa độ −20000, chuyển cửa sổ sang đó.
@@ -340,7 +351,7 @@ Trang mô phỏng (`test/www/d.html`) nhận tham số trên URL để giả t�
 
 | Phép kiểm trong `test/run.py` | Ở bản Rust |
 |---|---|
-| Việc chạy ngầm không bị dọn mất khi đang chờ | `engine.rs`: `background_work_finishes_and_is_let_go`. Rust không có việc bộ dọn rác lấy mất tác vụ, nên bài này kiểm phần còn ý nghĩa: cả ba việc chạy tới cùng, xong thì không giữ gì lại |
+| Việc chạy ngầm không bị dọn mất khi đang chờ | `engine/mod.rs`: `background_work_finishes_and_is_let_go`. Rust không có việc bộ dọn rác lấy mất tác vụ, nên bài này kiểm phần còn ý nghĩa: cả ba việc chạy tới cùng, xong thì không giữ gì lại |
 | Thiếu `XDG_RUNTIME_DIR` thì không dùng `/tmp` | `config.rs`: `socket_never_falls_back_to_a_shared_directory` |
 
 Bốn phép của bộ Python không thử gì khi chạy với `vbctl`, vì bản Rust không có micro ảo và `pw-cat`. Bộ Rust đổi chúng thành phép có nghĩa tương ứng:

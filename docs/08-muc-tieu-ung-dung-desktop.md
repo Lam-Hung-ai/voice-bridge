@@ -144,7 +144,7 @@ Hai quy tắc cũ vẫn giữ: không bao giờ gửi tin nhắn, và không t�
 | Nhận cạnh phím kèm thời điểm | Thay cho `start`/`stop` ở đường phím tắt | 3 |
 | Hoàn tác sau khi hủy | Bản thu đã có trong RAM; `retry` hiện dùng được một phần | 3 |
 | Phân biệt "chưa đăng nhập" với "trang đổi giao diện" | Hiện cả hai đều là không thấy nút đọc chính tả | 5 |
-| Nhớ theo bộ ba (trình duyệt, profile, trang) | `State.owner` và `State.tabs` trong `engine.rs` đang theo tên trang | 5 |
+| Nhớ theo bộ ba (trình duyệt, profile, trang) | `State.owner` và `State.tabs` trong `engine/` đang theo tên trang | 5 |
 | Tự mở trang khi có lượt nói | Hiện phải gõ `open` | 5 |
 
 ## 9. Thứ tự làm

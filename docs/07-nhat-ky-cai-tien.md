@@ -2,6 +2,12 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 0.26.0 — 27/12/2026: lỗi có mã, engine tự báo trạng thái
+
+- **Trước:** giao diện phải hỏi engine từng lần, và muốn biết lỗi gì thì phải đọc câu tiếng Việt.
+- **Đã đổi:** lệnh `watch` gửi trạng thái mỗi khi có thay đổi; mọi lỗi kèm một mã cố định, extension cũng gửi mã. Cách dùng `vbctl` không đổi, và vẫn nói chuyện được với bản Python.
+- **Đã thử:** 4 bài với engine thật và extension giả; `cargo e2e` cả bộ, thêm `dan` và `hypr`. Lần chạy cả bộ có một phép hỏng vì máy đang biên dịch cùng lúc; chạy lại nhóm đó 5 lần lúc máy rảnh đều đạt. **Chưa thử** trên trang thật.
+
 ## 0.25.0 — 27/12/2026: chuẩn bị đưa extension lên Chrome Web Store
 
 - **Tên và biểu tượng:** extension hiện là "Voice bridge", mô tả theo ngôn ngữ của Chrome (Việt hoặc Anh), có biểu tượng cây cầu. Trước đó tên `webstt`, không biểu tượng.
