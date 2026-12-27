@@ -10,6 +10,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "show_source",
         "microphones",
         "quit",
+        "new_version",
+        "open_page",
+        "problem_report",
         "preferences",
         "change_preferences",
     ]);

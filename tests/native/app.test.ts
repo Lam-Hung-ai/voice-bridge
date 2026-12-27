@@ -1,0 +1,112 @@
+import { afterEach, expect, test } from "vitest";
+import { messages } from "../../src/shared/i18n/messages";
+import { Machine } from "./driver";
+
+const { vi, en } = messages;
+const SET_UP = {
+  language: "vi",
+  agreedTo: 1,
+  sources: [{ site: "claude", browser: "chromium", profile: "Default" }],
+};
+
+let machine: Machine | undefined;
+afterEach(() => {
+  machine?.stop();
+  machine = undefined;
+});
+
+const title = (name: string) => `//h2[normalize-space()="${name}"]`;
+const button = (name: string) => `//button[normalize-space()="${name}"]`;
+
+test("lần đầu: phải đồng ý mới vào được, và lần sau không hỏi lại", async () => {
+  machine = await Machine.start({ language: "vi" });
+  let app = await machine.open();
+  await app.see(title(vi.welcome.title));
+  expect(await app.has(title(vi.settings.title))).toBe(false);
+  expect(machine.settings()).not.toHaveProperty("agreedTo", 1);
+
+  if (await app.has(button(vi.welcome.agree))) {
+    await app.click(button(vi.welcome.agree));
+    await app.see(title(vi.settings.title));
+    expect(machine.settings()).toHaveProperty("agreedTo", 1);
+    await app.close();
+    app = await machine.open();
+    await app.see(title(vi.settings.title));
+  } else {
+    // Máy không có trình duyệt nào ta dùng được: nói rõ, thay vì cho bấm một nút vô ích.
+    await app.see(`//p[normalize-space()="${vi.welcome.noBrowser}"]`);
+  }
+  await app.close();
+});
+
+test("đổi cài đặt trong cửa sổ thật thì còn nguyên sau khi mở lại", async () => {
+  machine = await Machine.start(SET_UP);
+  let app = await machine.open();
+  const row = `//label[normalize-space(span)="${vi.settings.language}"]`;
+  await app.click(`${row}/select/option[@value="en"]`);
+  await app.see(title(en.settings.title));
+  expect(machine.settings()).toMatchObject({ language: "en", sources: SET_UP.sources });
+  await app.close();
+
+  app = await machine.open();
+  await app.see(title(en.settings.title));
+  await app.close();
+});
+
+test("quyền và CSP có hiệu lực trong bản đã dựng", async () => {
+  machine = await Machine.start(SET_UP);
+  const app = await machine.open();
+  expect(await app.invoke("preferences")).toHaveProperty("ok.setUp", true);
+  expect(await app.invoke("open_page", { page: "https://example.com" })).toHaveProperty("refused");
+  const reached = await app.run(`
+    const tries = [() => fetch("https://example.com"), () => eval("1")];
+    return Promise.allSettled(tries.map((attempt) => Promise.resolve().then(attempt)))
+      .then((done) => done.map((result) => result.status));
+  `);
+  expect(reached).toEqual(["rejected", "rejected"]);
+
+  await app.show("overlay");
+  expect(await app.invoke("engine_view")).toHaveProperty("ok.kind");
+  for (const command of ["preferences", "change_preferences", "history_page", "quit"]) {
+    expect(await app.invoke(command), command).toHaveProperty(
+      "refused",
+      expect.stringContaining("not allowed"),
+    );
+  }
+  await app.close();
+});
+
+test("báo cáo lỗi có đủ thông tin mà không lộ người dùng là ai", async () => {
+  machine = await Machine.start({
+    ...SET_UP,
+    microphone: { id: "tai-nghe", name: "Tai nghe Hùng" },
+  });
+  const app = await machine.open();
+  await app.click(button(vi.support.prepare));
+  const text = await app.value(`//textarea[@aria-label="${vi.support.contents}"]`);
+  expect(text).toMatch(/^Voice bridge \d+\.\d+\.\d+\n/);
+  expect(text).toContain("claude.ai in Chromium");
+  expect(text).toContain("engine sẵn sàng");
+  for (const secret of ["nguoi-dung-thu", "voice-bridge-native-", "Hùng", "tai-nghe"]) {
+    expect(text).not.toContain(secret);
+  }
+  await app.close();
+});
+
+test("nút thoát tắt hẳn ứng dụng", async () => {
+  machine = await Machine.start(SET_UP);
+  const app = await machine.open();
+  await app.see(button(vi.settings.quit));
+  expect(isRunning(app.pid)).toBe(true);
+  await app.click(button(vi.settings.quit)).catch(() => undefined); // ứng dụng tắt trước khi kịp trả lời
+  await expect.poll(() => isRunning(app.pid), { timeout: 5000 }).toBe(false);
+});
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}

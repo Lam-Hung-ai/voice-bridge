@@ -3,6 +3,7 @@
 use crate::commands::CommandError;
 use crate::overlay;
 use crate::tray::TrayMenu;
+use crate::updates;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -38,6 +39,7 @@ pub struct PreferencesView {
     pub microphone: Option<Microphone>,
     pub overlay_position: OverlayPosition,
     pub keep_history: KeepHistory,
+    pub check_for_updates: bool,
     /// Nguồn chính đứng đầu.
     pub sources: Vec<ChatSource>,
     /// Đã qua màn hình đầu.
@@ -56,6 +58,7 @@ pub enum PreferencesChange {
     Microphone(Option<String>),
     OverlayPosition(OverlayPosition),
     KeepHistory(KeepHistory),
+    CheckForUpdates(bool),
     Sources(Vec<ChatSource>),
     /// Người dùng đọc màn hình đầu, đồng ý, và chọn nguồn.
     SetUp(Vec<ChatSource>),
@@ -75,6 +78,10 @@ impl Preferences {
         self.resolve(self.current.lock().await.language)
     }
 
+    pub(crate) async fn current(&self) -> Settings {
+        self.current.lock().await.clone()
+    }
+
     fn resolve(&self, language: Language) -> InterfaceLanguage {
         language.resolve(self.system_language.as_deref())
     }
@@ -87,6 +94,7 @@ fn view<R: Runtime>(app: &AppHandle<R>, settings: &Settings) -> PreferencesView 
         microphone: settings.microphone.clone(),
         overlay_position: settings.overlay_position,
         keep_history: settings.keep_history,
+        check_for_updates: settings.check_for_updates,
         sources: settings.sources.clone().unwrap_or_default(),
         set_up: settings.is_set_up(),
         start_at_login: starts_at_login(app),
@@ -128,6 +136,7 @@ async fn apply<R: Runtime>(
     match change {
         PreferencesChange::Language(language) => wanted.language = language,
         PreferencesChange::KeepHistory(keep) => wanted.keep_history = keep,
+        PreferencesChange::CheckForUpdates(on) => wanted.check_for_updates = on,
         PreferencesChange::TalkKey(key) => {
             let key: Shortcut = key.parse().map_err(|_| ErrorCode::BadShortcut)?;
             wanted.talk_key = key.to_string();
@@ -151,6 +160,7 @@ async fn apply<R: Runtime>(
     drop(current);
     overlay::place(app, shown.overlay_position);
     tell(app, &shown, language);
+    updates::look_now(app);
     let engine = app.state::<Client>();
     if let Err(e) = engine.apply_settings().await {
         log::info!("engine chưa nhận cài đặt mới, nó sẽ tự đọc khi bật: {e}");

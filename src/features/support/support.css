@@ -1,0 +1,35 @@
+.new-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid light-dark(#d1d5db, #4b5563);
+  border-radius: 6px;
+}
+
+.new-version p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.report h2 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+.report textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  font-family: monospace;
+  font-size: 0.75rem;
+}
+
+.report .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}

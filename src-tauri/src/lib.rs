@@ -5,15 +5,20 @@
 mod commands;
 mod overlay;
 mod preferences;
+mod report;
 mod tray;
+mod updates;
 mod window;
 
 pub use preferences::Preferences;
+use report::LogFolder;
+use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use tauri::plugin::TauriPlugin;
 use tauri::{App, AppHandle, Builder, Emitter, Manager, RunEvent, Runtime};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 use tokio::sync::watch;
+use updates::NewVersion;
 use voice_bridge_engine::client::Client;
 use voice_bridge_engine::config::{self, Config};
 use voice_bridge_engine::host::EngineHost;
@@ -38,6 +43,9 @@ pub fn assemble<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::show_source,
         commands::microphones,
         commands::quit,
+        commands::open_page,
+        updates::new_version,
+        report::problem_report,
         preferences::preferences,
         preferences::change_preferences,
         preferences::interface_language
@@ -50,10 +58,13 @@ pub fn connect_interface<R: Runtime>(
     mut views: watch::Receiver<EngineView>,
     client: Client,
     preferences: Preferences,
+    logs: PathBuf,
 ) {
     app.manage(views.clone());
     app.manage(client);
     app.manage(preferences);
+    app.manage(NewVersion::default());
+    app.manage(LogFolder(logs));
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         while views.changed().await.is_ok() {
@@ -107,7 +118,8 @@ fn start(app: &App) -> tauri::Result<()> {
     app.manage(RunningEngine(Mutex::new(Some(engine))));
     overlay::follow(app.handle(), views.clone());
     let preferences = Preferences::new(config::settings_file(), settings, system_language);
-    connect_interface(app.handle(), views, client, preferences);
+    connect_interface(app.handle(), views, client, preferences, config::log_dir());
+    updates::follow(app.handle());
     let start_at_login = preferences::refresh_start_at_login(app.handle());
     tray::build(app, language, start_at_login)?;
     #[cfg(unix)]

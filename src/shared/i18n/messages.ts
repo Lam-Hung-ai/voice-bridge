@@ -61,6 +61,7 @@ export interface Messages {
     keep: Record<HistoryState["keep"], string>;
     eraseWarning: string;
     erase: string;
+    checkForUpdates: string;
     startAtLogin: string;
     runsInBackground: string;
     quit: string;
@@ -88,6 +89,17 @@ export interface Messages {
     moveUp: (site: string) => string;
     remove: (site: string) => string;
     add: (site: string) => string;
+  };
+  support: {
+    newVersion: (version: string) => string;
+    getIt: string;
+    report: string;
+    prepare: string;
+    readFirst: string;
+    contents: string;
+    copyAndOpen: string;
+    pasteThere: string;
+    close: string;
   };
   lastTurn: string;
   inserted: (characters: number, host: string) => string;
@@ -254,6 +266,10 @@ const write = (say: Say): Messages => ({
       "Mọi câu trong lịch sử sẽ bị xóa ngay. Từ đó không có gì bạn nói được lưu, nên không khôi phục được câu đang nói dở.",
     ),
     erase: say("Delete and turn off", "Xóa và tắt lịch sử"),
+    checkForUpdates: say(
+      "Tell me about new versions (asks GitHub once a day)",
+      "Báo khi có bản mới (mỗi ngày hỏi GitHub một lần)",
+    ),
     startAtLogin: say("Start when I sign in", "Khởi động cùng máy"),
     runsInBackground: say(
       "Closing this window keeps Voice bridge running",
@@ -344,6 +360,26 @@ const write = (say: Say): Messages => ({
       (site) => `Add ${site}`,
       (site) => `Thêm ${site}`,
     ),
+  },
+  support: {
+    newVersion: say(
+      (version) => `Version ${version} is out.`,
+      (version) => `Đã có bản ${version}.`,
+    ),
+    getIt: say("See how to update", "Xem cách cập nhật"),
+    report: say("Report a problem", "Báo lỗi"),
+    prepare: say("Write a report…", "Soạn báo cáo…"),
+    readFirst: say(
+      "Read this before you send it: anyone can see the reports on GitHub. It does not contain what you said, and your name, email and folders are hidden.",
+      "Đọc lại trước khi gửi: báo cáo trên GitHub ai cũng xem được. Ở đây không có câu bạn nói; tên, email và đường dẫn thư mục của bạn đã được che.",
+    ),
+    contents: say("What will be copied", "Nội dung sẽ được chép"),
+    copyAndOpen: say("Copy and open GitHub", "Sao chép và mở GitHub"),
+    pasteThere: say(
+      "Copied. Paste it on the page that opened, and describe what happened.",
+      "Đã chép. Dán vào trang vừa mở, rồi kể chuyện gì đã xảy ra.",
+    ),
+    close: say("Close", "Đóng"),
   },
   lastTurn: say("Last sentence", "Câu gần nhất"),
   inserted: say(

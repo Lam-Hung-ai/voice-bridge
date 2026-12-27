@@ -203,6 +203,11 @@ pub fn log_dir() -> PathBuf {
     var("VOICE_BRIDGE_LOGS").map_or_else(|| state_dir().join("logs"), PathBuf::from)
 }
 
+/// Bản mới nhất đã thấy. Giờ sửa tệp là lần hỏi gần nhất.
+pub fn newest_version_file() -> PathBuf {
+    Config::from_env().stats.with_file_name("newest-version")
+}
+
 pub fn settings_file() -> PathBuf {
     if let Some(p) = var("VOICE_BRIDGE_SETTINGS") {
         return p.into();

@@ -5,5 +5,10 @@
     "lib": ["ES2023"],
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "tests/guardrails/*.ts"]
+  "include": [
+    "vite.config.ts",
+    "vitest.native.config.ts",
+    "tests/guardrails/*.ts",
+    "tests/native/*.ts"
+  ]
 }

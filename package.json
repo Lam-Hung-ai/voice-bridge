@@ -1,7 +1,6 @@
 {
   "name": "voice-bridge",
   "private": true,
-  "version": "0.1.0",
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@12.30.1",
@@ -24,6 +23,7 @@
     "format:check": "prettier --check .",
     "arch:check": "depcruise --config .dependency-cruiser.cjs src",
     "test": "vitest run",
+    "test:native": "vitest run --config vitest.native.config.ts",
     "rust:format:check": "cargo fmt --all --check",
     "rust:lint": "cargo clippy --workspace --all-targets --locked -- -D warnings",
     "rust:test": "cargo test --workspace --locked",
