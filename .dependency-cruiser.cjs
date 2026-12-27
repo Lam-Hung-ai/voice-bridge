@@ -26,7 +26,7 @@ module.exports = {
     {
       name: "app-via-public-api",
       severity: "error",
-      from: { path: "^src/(app/|main\\.tsx$)" },
+      from: { path: "^src/(app/|(main|overlay)\\.tsx$)" },
       to: { path: "^src/features/", pathNot: "^src/features/[^/]+/index\\.ts$" },
     },
     {

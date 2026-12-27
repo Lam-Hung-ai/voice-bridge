@@ -3,6 +3,7 @@
 //! Mọi việc nghe, nhận chữ và nói chuyện với trang chat nằm ở `voice-bridge-engine`.
 
 mod commands;
+mod overlay;
 mod tray;
 mod window;
 
@@ -11,6 +12,7 @@ use tauri::plugin::TauriPlugin;
 use tauri::{App, AppHandle, Builder, Emitter, Manager, RunEvent, Runtime};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 use tokio::sync::watch;
+use voice_bridge_engine::client::Client;
 use voice_bridge_engine::config::{self, Config};
 use voice_bridge_engine::host::EngineHost;
 use voice_bridge_engine::settings::{self, InterfaceLanguage, Settings};
@@ -27,17 +29,20 @@ struct RunningEngine(Mutex<Option<EngineHost>>);
 pub fn assemble<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         commands::engine_view,
-        commands::interface_language
+        commands::interface_language,
+        commands::talk
     ])
 }
 
-/// Đưa trạng thái engine và ngôn ngữ tới giao diện.
+/// Đưa trạng thái engine và ngôn ngữ tới giao diện, và lệnh của giao diện tới engine.
 pub fn connect_interface<R: Runtime>(
     app: &AppHandle<R>,
     mut views: watch::Receiver<EngineView>,
+    client: Client,
     language: InterfaceLanguage,
 ) {
     app.manage(views.clone());
+    app.manage(client);
     app.manage(language);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -51,7 +56,12 @@ pub fn connect_interface<R: Runtime>(
 }
 
 pub fn run() -> tauri::Result<()> {
-    let app = assemble(Builder::default())
+    #[cfg(target_os = "linux")]
+    overlay::avoid_ghosting();
+    let builder = assemble(Builder::default());
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_nspanel::init());
+    let app = builder
         // Phải đứng đầu: bản mở sau dừng ngay tại đây, chưa kịp đụng tới gì khác.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             window::open(app);
@@ -74,17 +84,49 @@ pub fn run() -> tauri::Result<()> {
 }
 
 fn start(app: &App) -> tauri::Result<()> {
-    let language = settings()
+    let settings = settings();
+    let language = settings
         .language
         .resolve(sys_locale::get_locale().as_deref());
-    let (engine, views) = EngineHost::start(Config::from_env(), config::sites_to_open())?;
+    let config = Config::from_env().with_talk_key(&settings);
+    let client = Client::new(config.endpoint.clone());
+    overlay::build(app.handle())?; // trước engine: phím nói dùng được thì khung nổi cũng phải sẵn sàng
+    let (engine, views) = EngineHost::start(config, config::sites_to_open())?;
     app.manage(RunningEngine(Mutex::new(Some(engine))));
-    connect_interface(app.handle(), views, language);
+    overlay::follow(app.handle(), views.clone());
+    connect_interface(app.handle(), views, client, language);
     tray::build(app, language)?;
+    #[cfg(unix)]
+    quit_when_told(app.handle());
     if !std::env::args().any(|a| a == HIDDEN) {
         window::show(app.handle())?;
     }
     Ok(())
+}
+
+/// Đăng xuất, tắt máy hay `kill`: thoát như khi chọn "Thoát", để đóng micro, trả phím và clipboard lại cho hệ thống.
+#[cfg(unix)]
+fn quit_when_told(app: &AppHandle) {
+    use tokio::signal::unix::{SignalKind, signal};
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let listen =
+            |kind| signal(kind).inspect_err(|e| log::warn!("không nghe được lệnh tắt: {e}"));
+        let kinds = [
+            SignalKind::terminate(),
+            SignalKind::interrupt(),
+            SignalKind::hangup(),
+        ];
+        let [Ok(mut stop), Ok(mut interrupt), Ok(mut hang_up)] = kinds.map(listen) else {
+            return;
+        };
+        tokio::select! {
+            _ = stop.recv() => {}
+            _ = interrupt.recv() => {}
+            _ = hang_up.recv() => {}
+        }
+        app.exit(0);
+    });
 }
 
 /// Không đọc được cài đặt thì vẫn phải chạy.

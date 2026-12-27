@@ -10,8 +10,9 @@ Last updated: 27 December 2026. This policy covers the Voice bridge desktop app 
 
 | Data | Used for | Goes to | Kept |
 |---|---|---|---|
-| Your voice, only while you hold the dictation key | Turning speech into text | The chat page the app opened: Claude (Anthropic), Grok (xAI), ChatGPT (OpenAI) or Gemini (Google). If one page fails, the same recording may be sent to another of these pages you have open | In the app's memory until the next recording or until the app closes. What the provider keeps is set by their policy |
+| Your voice, only while you hold the dictation key, or until you stop hands-free dictation | Turning speech into text | The chat page the app opened: Claude (Anthropic), Grok (xAI), ChatGPT (OpenAI) or Gemini (Google). If one page fails, the same recording may be sent to another of these pages you have open | In the app's memory until the next recording or until the app closes. What the provider keeps is set by their policy |
 | The text the page returns | Typing it where your cursor is | The app and the clipboard on your computer | Not saved to disk |
+| What was on your clipboard | Putting it back after the text is inserted | Stays in the app on your computer | In memory, until something else is copied or the app closes |
 | A draft already in the message box of that chat window | So clearing the box does not lose it | A file on your computer | Until you delete it |
 | Which buttons the page uses, and how long it takes | Finding the dictation button faster next time | The extension's own storage in your browser | Until you remove the extension |
 | Timings, for example how long a page took to answer. Never what you said | Measuring speed | A file on your computer | Until you delete it |
@@ -51,8 +52,9 @@ Cập nhật: 27/12/2026. Áp dụng cho ứng dụng Voice bridge và tiện í
 
 | Dữ liệu | Để làm gì | Gửi tới | Giữ bao lâu |
 |---|---|---|---|
-| Giọng nói, chỉ khi bạn đang giữ phím nói | Chuyển thành chữ | Trang chat do ứng dụng mở: Claude (Anthropic), Grok (xAI), ChatGPT (OpenAI) hoặc Gemini (Google). Một trang lỗi thì cùng bản thu đó có thể được gửi tới trang khác trong số này mà bạn đang mở | Trong bộ nhớ của ứng dụng tới lượt nói sau hoặc tới khi tắt ứng dụng. Nhà cung cấp giữ bao lâu là theo chính sách của họ |
+| Giọng nói, chỉ khi bạn đang giữ phím nói, hoặc tới khi bạn dừng nói rảnh tay | Chuyển thành chữ | Trang chat do ứng dụng mở: Claude (Anthropic), Grok (xAI), ChatGPT (OpenAI) hoặc Gemini (Google). Một trang lỗi thì cùng bản thu đó có thể được gửi tới trang khác trong số này mà bạn đang mở | Trong bộ nhớ của ứng dụng tới lượt nói sau hoặc tới khi tắt ứng dụng. Nhà cung cấp giữ bao lâu là theo chính sách của họ |
 | Chữ mà trang trả về | Chèn vào chỗ con trỏ | Ứng dụng và clipboard trên máy bạn | Không ghi ra đĩa |
+| Nội dung đang có trên clipboard | Trả lại sau khi chèn chữ | Chỉ ở trong ứng dụng trên máy bạn | Trong bộ nhớ, tới khi bạn sao chép thứ khác hoặc tắt ứng dụng |
 | Bản nháp có sẵn trong ô nhập của cửa sổ chat đó | Để khi dọn ô nhập không làm mất | Một tệp trên máy bạn | Tới khi bạn xóa |
 | Trang dùng nút nào, mất bao lâu | Lần sau tìm nút đọc chính tả nhanh hơn | Kho riêng của tiện ích trong trình duyệt | Tới khi bạn gỡ tiện ích |
 | Số đo thời gian, ví dụ trang trả lời sau bao lâu. Không bao giờ có nội dung nói | Đo tốc độ | Một tệp trên máy bạn | Tới khi bạn xóa |

@@ -36,25 +36,25 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 |---|---|---|---|---|---|
 | L-01 | Nghiêm trọng | Nhấn và nhả F9 gần như cùng lúc thì **micro kẹt mở**, tới 10 phút | Đo: hai lệnh gửi cùng lúc 4/4 lượt kẹt; cách nhau từ 20 ms trở lên thì 0/20 | S1 | Đóng |
 | L-02 | Nghiêm trọng | Tắt server giữa chừng là **mất câu đang nói** | Bản thu chỉ nằm trong RAM | S4 | Đã nhận |
-| L-03 | Trung bình | Clipboard cũ được trả lại sau đúng 0,4 giây, và chỉ giữ một định dạng | Đọc mã `insert()`; Handy từng gặp lỗi dán ra nội dung cũ vì hẹn giờ cố định | S3 | Đã nhận |
+| L-03 | Trung bình | Clipboard cũ được trả lại sau đúng 0,4 giây, và chỉ giữ một định dạng | Đọc mã `insert()`; Handy từng gặp lỗi dán ra nội dung cũ vì hẹn giờ cố định | S3 | Đã sửa (S3) |
 | L-04 | Cao | Chữ nhiều dòng dán vào terminal **có thể chạy như lệnh** | Đọc mã: ô nhập nhiều đoạn được ghép bằng dấu xuống dòng. Chưa gặp thật | S1 | Đóng |
 | L-05 | Nghiêm trọng | Câu nói được in nguyên văn ra màn hình server | `deliver()`. Hiện chỉ hiện trong tmux; đóng gói thành ứng dụng thì sẽ vào nhật ký | S1 | Đóng |
 | L-06 | Cao | Extension phải **trùng đúng phiên bản** với server | Store tự cập nhật, nên hai bên lệch nhau là bình thường | S1 | Đóng |
 | L-07 | Cao | Chương trình khác trên máy có thể giả làm extension | Server chỉ xét tiêu đề `Origin`. Sửa dùng chung mã ghép cặp với việc phân biệt profile | S5 | Đã nhận |
 | L-08 | Cao | Cùng một trang mở ở hai profile thì lệnh tới cái mở sau cùng | `Daemon.owner` theo tên trang | S5 | Đã nhận |
-| L-09 | Trung bình | Khung nổi trong suốt bị **mờ như bóng ma** trên WebKitGTK 2.54, đúng bản trên máy bạn | Handy đã gặp và có cách sửa (`webkit_renderer.rs`) | S3 | Đã nhận |
+| L-09 | Trung bình | Khung nổi trong suốt bị **mờ như bóng ma** trên WebKitGTK 2.54, đúng bản trên máy bạn | Handy đã gặp và có cách sửa (`webkit_renderer.rs`) | S3 | Đã sửa (S3) |
 | L-10 | Trung bình | Bản nháp sao lưu ở `drafts.txt` không bao giờ được xóa | Đọc mã | S4 | Đã nhận |
 | L-11 | Cao | Trang chat đổi giao diện thì **mọi người hỏng cùng lúc**, sửa phải chờ Store duyệt | Từ khóa nhận nút nằm trong extension | S5 | Đã nhận |
 | L-12 | Trung bình | Cửa sổ chat mở nhiều ngày liền có thể cũ hoặc hết đăng nhập | Chưa thử | S5 | Đã nhận |
 | L-13 | Trung bình | CI không chạy `cargo e2e` | Cần Chrome và PipeWire | S1 | Đã sửa (S1-OPS-02) |
 | L-14 | Trung bình | Bơm trong trang **chậm hơn micro ảo** khi nhả phím đúng lúc dứt lời: Claude khoảng 50–115 ms, ChatGPT 120 ms, Gemini 260–530 ms | Đo trên trang thật ([07](../07-nhat-ky-cai-tien.md)) | S1 | Đóng (còn ngang nhau) |
-| L-15 | Cao | Cổng `GlobalShortcuts` trên Hyprland **không tự gán phím** cho ứng dụng | [Tài liệu Hyprland](https://github.com/hyprwm/hyprland-wiki/blob/main/content/configuring/core/binds/globals.md): cần một dòng `hl.dsp.global` trong cấu hình. Chưa chạy thử | S3 | Đã nhận |
+| L-15 | Cao | Cổng `GlobalShortcuts` trên Hyprland **không tự gán phím** cho ứng dụng | [Tài liệu Hyprland](https://github.com/hyprwm/hyprland-wiki/blob/main/content/configuring/core/binds/globals.md): cần một dòng `hl.dsp.global` trong cấu hình. Chưa chạy thử | S3 | Đã sửa (S3) |
 | L-16 | Cao | Extension trên Store nhiều khả năng **có ID khác**, còn engine chỉ nhận một ID cố định | `EXTENSION_ID` trong `config.rs`; [Store cấp khóa riêng](https://developer.chrome.com/docs/extensions/reference/manifest/key) | S1 | Đã nhận |
 | L-17 | Trung bình | Extension mới hơn ứng dụng thì **không ai báo**, chỉ báo chiều ngược lại | `outdated` trong `on_tabs()` chỉ xét `protocol < PROTOCOL` | S1 | Đã sửa (0.25.0) |
 | L-18 | Cao | Nhấn, nhả, dán chữ, mở và đóng trang nằm trong lệnh `vbctl`, ứng dụng **không gọi lại được** | `press`, `release`, `insert`, `open`, `close` trong `crates/engine/src/main.rs` | S2 | Đã sửa (S2) |
 | L-19 | Trung bình | Engine **chỉ in nhật ký ra màn hình**, bỏ tmux là mất dấu vết lỗi | Macro `log!` trong `lib.rs` | S2 | Đã sửa (S2) |
 | L-20 | Trung bình | Lõi báo lỗi bằng **câu tiếng Việt**, có ba chỗ so chuỗi để rẽ nhánh, nên không dịch được | `contains("không trả chữ")` trong `engine.rs`, hai chỗ trong `release()` | S2 | Đã sửa (S2) |
-| L-21 | Nghiêm trọng | Khóa màn hình hoặc máy ngủ khi đang thu thì **micro có thể vẫn mở** | Suy luận, chưa thử. Nói rảnh tay làm việc này dễ gặp hơn | S3 | Đã nhận |
+| L-21 | Nghiêm trọng | Khóa màn hình hoặc máy ngủ khi đang thu thì **micro có thể vẫn mở** | Suy luận, chưa thử. Nói rảnh tay làm việc này dễ gặp hơn | S3 | Đã sửa (S3) |
 | L-22 | Trung bình | Brave và Edge **không được nhận là trình duyệt** | `is_browser()` chỉ nhận tên cửa sổ có "chrom". Đọc mã, chưa chạy thử | S5 | Đã nhận |
 | L-23 | Trung bình | Từ khóa nhận nút chỉ có tiếng Việt, Anh, Trung | `DICT`, `STOPS`, `DONE` trong `page.js` | S5 | Đã nhận |
 | L-24 | Trung bình | CI chưa dựng gói cài, chưa thử trên cửa sổ thật | `quality.yml` | S6 | Đã nhận |
@@ -68,7 +68,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
 |---|---|---|---|---|---|
 | L-S1-01 | Cao | Extension **chưa hỏi người dùng đồng ý** trước khi dùng dữ liệu, Store có thể từ chối | [Google yêu cầu](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq/) nói rõ và xin đồng ý ngay trong giao diện của sản phẩm, trước khi thu hay xử lý dữ liệu; ghi trong trang giới thiệu là chưa đủ. Extension hiện không có giao diện nào | S1 | Đã sửa (0.25.0) |
-| L-S1-02 | Trung bình | Kế hoạch S3 ghi dán an toàn theo `paste_tx` của Handy, nhưng họ **không có phần này cho Linux** | `paste_tx/` chỉ có `windows.rs`, `macos.rs` (commit `cbde284e`) | S3 | Đã nhận |
+| L-S1-02 | Trung bình | Kế hoạch S3 ghi dán an toàn theo `paste_tx` của Handy, nhưng họ **không có phần này cho Linux** | `paste_tx/` chỉ có `windows.rs`, `macos.rs` (commit `cbde284e`) | S3 | Đã sửa (S3) |
 
 ## S2 phát hiện
 
@@ -77,13 +77,18 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | L-S2-01 | Trung bình | Mở trang chat thì cửa sổ đó **giành focus khoảng 0,1 giây** rồi mới trả lại; đang gõ đúng lúc ấy là rơi phím vào trang chat | Ghi cửa sổ có focus mỗi 0,1 giây trong lúc chạy nhóm `hyprland`: 3/3 lần mở đều thấy. Mã cũ cũng vậy (`open_chat`, Linux) | S5 | Mới |
 | L-S2-02 | Nghiêm trọng | Trên macOS **engine tắt ngay lúc bật**: `fchmod on sockets is not supported on this platform` | Job `native (macos-26)` của PR #11, bài `crates/engine/tests/engine/` | S2 | Đã sửa (`create()` trong `server.rs`) |
 | L-S2-03 | Trung bình | Màn hình làm việc **không có khay** (GNOME mặc định) thì không có chỗ nào để thoát ứng dụng hay bật khởi động cùng máy | Đọc mã: hai việc đó chỉ có ở menu khay. Cửa sổ vẫn mở lại được bằng cách mở ứng dụng lần nữa. Cần có trong màn hình cài đặt | S5 | Mới |
-| L-S2-04 | Trung bình | Thông báo lúc nhấn, nhả F9 chỉ có tiếng Việt | `press()`, `release()` trong `dictation.rs`. Khung nổi sẽ thay các thông báo này | S3 | Mới |
-| L-S2-05 | Cao | **Chữ sai mà không báo.** Trang bị đứng lâu thì hụt tiếng giữa câu, một từ bị đứt thành hai ("bon ba…" thành "bon bon ba…"). Engine biết (`gaps` lớn hơn 0) nhưng vẫn trả chữ như thể đúng cả câu | CI của PR #11, nhóm `claude`, commit `dda2bb7` và `048da9c`: hỏng ở **lượt đầu sau khi mở trang**, mỗi lần 1 lần hụt. Chạy lại đúng `048da9c` thì đạt, nên là lỗi chập chờn: 2 trong 8 lần chạy CI. Trên máy CI thường có lượt mở micro chậm, 352–653 ms thay vì 315, nhưng chậm không phải lần nào cũng hỏng. Chưa lặp lại được trên máy phát triển: 187 lượt (12, 4 và 2 nhân CPU) không hụt lần nào. Đừng báo mọi lần hụt: trên trang thật từng có 3 lần hụt trong 20 lượt mà không sai chữ ([11](../11-dut-tu-va-bo-dem-chromium.md)). Hai hướng: tự phát lại từ bản thu; hoặc nạp trước nhiều hơn cho lượt đầu, khi trang chưa học được độ trễ (`want` mặc định 140 ms) | S4 | Mới |
+| L-S2-04 | Trung bình | Thông báo lúc nhấn, nhả F9 chỉ có tiếng Việt | `press()`, `release()` trong `dictation.rs`. Khung nổi sẽ thay các thông báo này | S3 | Đã sửa (S3): khung nổi thay thông báo, có hai ngôn ngữ |
+| L-S2-05 | Cao | **Chữ sai mà không báo.** Trang bị đứng lâu thì hụt tiếng giữa câu, một từ bị đứt thành hai ("bon ba…" thành "bon bon ba…"). Engine biết (`gaps` lớn hơn 0) nhưng vẫn trả chữ như thể đúng cả câu | CI của PR #11, nhóm `claude`, commit `dda2bb7` và `048da9c`: hỏng ở **lượt đầu sau khi mở trang**, mỗi lần 1 lần hụt. Chạy lại đúng `048da9c` thì đạt, nên là lỗi chập chờn: 2 trong 8 lần chạy CI. Trên máy CI thường có lượt mở micro chậm, 352–653 ms thay vì 315, nhưng chậm không phải lần nào cũng hỏng. Chưa lặp lại được trên máy phát triển: 187 lượt (12, 4 và 2 nhân CPU) không hụt lần nào. **Bổ sung ở S3:** đã gặp một lần trên máy phát triển, nhóm `grok`, cũng lượt đầu và cũng 1 lần hụt ("bon ba bon" thành "bon ba ba bon"); chạy so ngay sau đó, bản sprint 2 và bản sprint 3 mỗi bên 93 lượt đều đủ chữ. Đừng báo mọi lần hụt: trên trang thật từng có 3 lần hụt trong 20 lượt mà không sai chữ ([11](../11-dut-tu-va-bo-dem-chromium.md)). Hai hướng: tự phát lại từ bản thu; hoặc nạp trước nhiều hơn cho lượt đầu, khi trang chưa học được độ trễ (`want` mặc định 140 ms) | S4 | Mới |
 
 ## S3 phát hiện
 
 | Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
 |---|---|---|---|---|---|
+| L-S3-01 | Cao | Trả clipboard cũ 200 ms sau lần đọc cuối (cách của Handy) thì trang Chromium đang bận **vẫn dán ra nội dung cũ** | `cargo e2e paste`, trang bận 600 và 1500 ms: Chromium dò ngay sau 4 ms, đọc thật khi rảnh ([04](../04-kinh-nghiem.md)) | S3 | Đã sửa (S3) |
+| L-S3-02 | Trung bình | Chữ **không vào ô nào mà vẫn coi như đã dán**, khi cửa sổ là trang web không có ô đang chọn: Chromium vẫn dò clipboard | Đọc nhật ký đọc clipboard lúc thử. Câu đó lấy lại được bằng `vbctl last`; lịch sử của S4 giải quyết hẳn | S4 | Mới |
+| L-S3-03 | Trung bình | Ứng dụng bị giết đột ngột thì `F9` **bị nuốt** tới khi mở lại ứng dụng hoặc nạp lại cấu hình Hyprland, vì lệnh gán vẫn còn | Đã thử với `SIGKILL`. Tắt thường, đăng xuất, `kill` đều trả phím | S3 | Đã sửa (S3): lệnh gán có hạn 15 giây, `Esc` 5 giây, còn chạy thì gia hạn |
+| L-S3-04 | Thấp | Nhắc "Giữ phím trong lúc nói" ba lần **mỗi lần mở ứng dụng**, thay vì ba lần rồi thôi hẳn | Số lần nhắc chỉ nằm trong RAM. Cần chỗ ghi cài đặt mà S5 giữ | S5 | Mới |
+| L-S3-05 | Trung bình | CI thỉnh thoảng đỏ vì **Chromium mở quá 30 giây**, dù mã không sai | PR #12: hai nhóm chạy đầu cùng hỏng, hai nhóm ngay sau cũng chậm hơn mọi lần 11–12 giây. Đĩa của máy CI mới tạo đọc lần đầu rất chậm | S3 | Đã sửa (S3): CI mở thử Chromium một lần trước khi thử, và lỗi này giờ kèm nhật ký của Chromium |
 
 ## S4 phát hiện
 

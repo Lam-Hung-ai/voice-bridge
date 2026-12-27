@@ -10,7 +10,8 @@ use voice_bridge_engine::chat_pages::{ChatPages, Progress};
 use voice_bridge_engine::client::Client;
 use voice_bridge_engine::config::{self, Config};
 use voice_bridge_engine::desktop;
-use voice_bridge_engine::dictation::{self, Delivery};
+use voice_bridge_engine::dictation::{self, Command, Delivery};
+use voice_bridge_engine::settings;
 
 const HELP: &str = "\
 vbctl: nói -> web chat -> chữ.
@@ -18,8 +19,9 @@ vbctl: nói -> web chat -> chữ.
   vbctl serve                   chạy engine (Ctrl+C để tắt)
   vbctl open <site>...          mở trang trong Chrome (cửa sổ riêng, ẩn đi); trang đã mở thì bỏ qua
   vbctl close [site...]         đóng các cửa sổ đó
-  vbctl press | release         giữ phím để nói, nhả phím thì chèn chữ vào con trỏ (dành cho phím tắt)
-  vbctl toggle                  như trên, nhấn một lần để bắt đầu, lần nữa để chèn
+  vbctl press | release         nhấn, nhả phím nói (khi phím được gán ngoài ứng dụng): giữ để nói, chạm hai lần để nói rảnh tay
+  vbctl toggle                  nói rảnh tay, gọi lần nữa để dừng và chèn chữ
+  vbctl finish | again          dừng và chèn chữ; lấy chữ từ câu vừa hủy hoặc vừa hỏng
   vbctl status
   vbctl start [site]            bắt đầu nghe micro
   vbctl stop                    dừng, in chữ ra stdout, số đo ra stderr
@@ -81,7 +83,7 @@ impl log::Log for Screen {
 async fn run(args: &[&str]) -> Outcome {
     let ask = async |op, site, file| Client::from_env().ask(op, site, file).await;
     match args {
-        ["serve"] => Ok(voice_bridge_engine::serve(Config::from_env(), interrupted()).await?),
+        ["serve"] => Ok(voice_bridge_engine::serve(serve_config()?, interrupted()).await?),
         ["open", sites @ ..] if !sites.is_empty() => open(sites).await,
         ["close", sites @ ..] => close(sites),
         ["stats"] => stats(),
@@ -92,18 +94,11 @@ async fn run(args: &[&str]) -> Outcome {
                 Delivery::Pasted => "đã dán",
                 Delivery::CopiedOnly => "nằm ở clipboard",
             };
+            desktop.leave_clipboard();
             println!("{done}");
             Ok(())
         }
-        ["press", site @ ..] => press(site.first().copied()).await,
-        ["release"] => release().await,
-        ["toggle", site @ ..] => {
-            if ask("status", None, None).await?["recording"] == true {
-                release().await
-            } else {
-                press(site.first().copied()).await
-            }
-        }
+        [action @ ("press" | "release" | "toggle" | "finish" | "again")] => talk(action).await,
         ["file", file, site @ ..] => show("file", site.first().copied(), Some(file)).await,
         ["trace", file, site] => show("trace", Some(site), Some(file)).await,
         ["learn", site, file @ ..] => show("learn", Some(site), file.first().copied()).await,
@@ -197,14 +192,25 @@ fn chat_pages() -> ChatPages {
     ChatPages::new(Client::from_env(), desktop::detect(), &config)
 }
 
-async fn release() -> Outcome {
-    let text = dictation::release(&Client::from_env(), &*desktop::detect()).await?;
-    println!("{text}");
-    Ok(())
+/// Phím gọi lệnh này, không ai nhìn thấy màn hình của nó: engine chưa chạy thì phải báo ra chỗ khác.
+async fn talk(action: &str) -> Outcome {
+    let command = Command::parse(action).ok_or("không có việc này")?;
+    let done = Client::from_env().talk(command).await;
+    if let Err(e) = &done
+        && let Err(quiet) = desktop::detect().notify("Voice bridge", &e.message, 4000)
+    {
+        log::warn!("không hiện được thông báo: {quiet}");
+    }
+    Ok(done?)
 }
 
-async fn press(site: Option<&str>) -> Outcome {
-    Ok(dictation::press(&Client::from_env(), &*desktop::detect(), site).await?)
+/// Chạy một mình thì không có khung nổi, nên báo bằng thông báo của hệ thống.
+fn serve_config() -> std::io::Result<Config> {
+    let settings = settings::load(&config::settings_file())?.settings;
+    Ok(Config {
+        notify: true,
+        ..Config::from_env().with_talk_key(&settings)
+    })
 }
 
 fn stats() -> Outcome {

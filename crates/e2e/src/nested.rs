@@ -15,8 +15,20 @@ dofile("/usr/share/omarchy/default/hypr/bootstrap.lua")
 require("default.hypr.helpers")
 require("default.hypr.bindings.clipboard")
 require("default.hypr.apps.terminals")
-hl.config({ misc = { disable_hyprland_logo = true }, animations = { enabled = false } })
+hl.config({
+  misc = { disable_hyprland_logo = true },
+  animations = { enabled = false },
+  -- Phím giả của `wtype` có bảng mã riêng, chỉ khớp được theo ký hiệu.
+  input = { resolve_binds_by_sym = true },
+})
 "#;
+/// Thêm vào cấu hình đang chạy, ví dụ một phím người dùng tự gán.
+pub fn configure(e: &Env, more: &str) -> Res {
+    std::fs::write(e.path("hyprland.lua"), format!("{CONFIG}{more}\n"))?;
+    e.cli.tool("hyprctl", &["reload"])?;
+    pause(400);
+    Ok(())
+}
 
 pub fn until<T>(what: &str, mut find: impl FnMut() -> Option<T>) -> Res<T> {
     let end = Instant::now() + Duration::from_secs(15);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMessages } from "../../shared/i18n";
+import { followEngine, type EngineState, type EngineView } from "../../shared/ipc/engine-view";
 import type { ErrorCode } from "../../shared/ipc/error-codes";
-import { followEngine, type EngineState, type EngineView } from "./engine-view";
 
 const EXTENSION_PROBLEM: Record<Exclude<EngineState["extension"], "connected">, ErrorCode> = {
   disconnected: "EXTENSION_NOT_CONNECTED",
@@ -69,7 +69,27 @@ function Activity({ state }: { state: EngineState }) {
   if (state.recording) return <p role="status">{text.listening}</p>;
   if (state.processing) return <p role="status">{text.processing}</p>;
   const usable = state.sources.some((source) => source.status === "ready");
-  return usable && <p role="status">{text.ready}</p>;
+  return usable && <Ready talkKey={state.talkKey} />;
+}
+
+/** `null`: engine đang chạy không tự nghe phím nào, nên không có gì để hướng dẫn. */
+function Ready({ talkKey }: { talkKey: EngineState["talkKey"] }) {
+  const text = useMessages();
+  if (!talkKey) return null;
+  const { shortcut, status } = talkKey;
+  switch (status.kind) {
+    case "ready":
+      return <p role="status">{text.ready(shortcut)}</p>;
+    case "starting":
+      return <p role="status">{text.talkKey.starting(shortcut)}</p>;
+    case "taken":
+      return <p role="alert">{text.talkKey.taken(shortcut, status.by)}</p>;
+    case "needsPermission":
+    case "blocked":
+    case "lost":
+    case "unsupported":
+      return <p role="alert">{text.talkKey[status.kind](shortcut)}</p>;
+  }
 }
 
 function LastTurn({ turn }: { turn: EngineState["lastTurn"] }) {

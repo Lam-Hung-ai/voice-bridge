@@ -1,9 +1,24 @@
+import type { KeyStatus, Notice } from "../ipc/engine-view";
 import type { ErrorCode } from "../ipc/error-codes";
 
 /** Thêm câu mới thì phải thêm cho cả hai ngôn ngữ; thiếu là không qua được kiểm tra kiểu. */
 export interface Messages {
   starting: string;
-  ready: string;
+  ready: (shortcut: string) => string;
+  /** Vì sao phím nói chưa dùng được. */
+  talkKey: Record<Exclude<KeyStatus["kind"], "ready" | "taken">, (shortcut: string) => string> & {
+    taken: (shortcut: string, by: string) => string;
+  };
+  overlay: {
+    opening: (site: string) => string;
+    endsIn: (seconds: number) => string;
+    cancelled: string;
+    undo: string;
+    retry: string;
+    cancel: string;
+    finish: string;
+    notice: Record<Notice, string>;
+  };
   listening: string;
   processing: string;
   statusLabel: string;
@@ -17,7 +32,33 @@ export interface Messages {
 
 const en: Messages = {
   starting: "Starting…",
-  ready: "Ready. Hold the talk key and speak.",
+  ready: (shortcut) => `Ready. Hold ${shortcut} and speak.`,
+  talkKey: {
+    starting: (shortcut) => `Setting up ${shortcut}…`,
+    taken: (shortcut, by) =>
+      `${shortcut} is already used for “${by}”. Remove that shortcut and this will start by itself.`,
+    needsPermission: (shortcut) =>
+      `The system has not allowed this app to use ${shortcut}. Allow it in System Settings → Privacy & Security → Accessibility.`,
+    blocked: (shortcut) =>
+      `${shortcut} is paused because a password field is open. It works again when that field closes.`,
+    lost: (shortcut) => `The connection that listens for ${shortcut} was lost. Restart the app.`,
+    unsupported: (shortcut) =>
+      `${shortcut} cannot be used on this desktop yet. Assign a system shortcut to “vbctl toggle” instead.`,
+  },
+  overlay: {
+    opening: (site) => `Opening ${site}…`,
+    endsIn: (seconds) => `${String(seconds)} s left`,
+    cancelled: "Cancelled",
+    undo: "Undo",
+    retry: "Try again",
+    cancel: "Cancel",
+    finish: "Finish",
+    notice: {
+      holdToTalk: "Hold the key while you speak",
+      copied: "The text is in your clipboard",
+      maybeIncomplete: "Some words may be missing",
+    },
+  },
   listening: "Listening",
   processing: "Turning speech into text",
   statusLabel: "Status",
@@ -72,7 +113,33 @@ const en: Messages = {
 
 const vi: Messages = {
   starting: "Đang khởi động…",
-  ready: "Sẵn sàng. Giữ phím nói rồi nói.",
+  ready: (shortcut) => `Sẵn sàng. Giữ ${shortcut} rồi nói.`,
+  talkKey: {
+    starting: (shortcut) => `Đang chuẩn bị phím ${shortcut}…`,
+    taken: (shortcut, by) =>
+      `Phím ${shortcut} đang được dùng cho “${by}”. Bỏ lệnh gán đó thì ứng dụng tự nhận phím.`,
+    needsPermission: (shortcut) =>
+      `Hệ thống chưa cho ứng dụng dùng phím ${shortcut}. Hãy cho phép trong Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Trợ năng.`,
+    blocked: (shortcut) =>
+      `Phím ${shortcut} tạm ngừng vì đang mở ô nhập mật khẩu. Đóng ô đó thì dùng lại được.`,
+    lost: (shortcut) => `Mất kết nối nghe phím ${shortcut}. Hãy mở lại ứng dụng.`,
+    unsupported: (shortcut) =>
+      `Chưa dùng được phím ${shortcut} trên màn hình làm việc này. Hãy gán một phím của hệ thống cho lệnh “vbctl toggle”.`,
+  },
+  overlay: {
+    opening: (site) => `Đang mở ${site}…`,
+    endsIn: (seconds) => `Còn ${String(seconds)} giây`,
+    cancelled: "Đã hủy",
+    undo: "Hoàn tác",
+    retry: "Thử lại",
+    cancel: "Hủy",
+    finish: "Xong",
+    notice: {
+      holdToTalk: "Giữ phím trong lúc nói",
+      copied: "Chữ đã nằm trong clipboard",
+      maybeIncomplete: "Có thể thiếu chữ",
+    },
+  },
   listening: "Đang nghe",
   processing: "Đang chuyển thành chữ",
   statusLabel: "Trạng thái",

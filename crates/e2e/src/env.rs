@@ -1,6 +1,7 @@
 //! Môi trường tách riêng cho một nhóm thử: PipeWire, màn hình ảo, trình duyệt, engine, cổng và thư mục đều của riêng nó.
 //! Nhờ vậy các nhóm chạy song song được và không đụng máy thật.
 
+use crate::pointer::Pointer;
 use crate::site::{self, Log};
 use crate::{Res, Suite, lock, pause};
 use serde_json::{Value, json};
@@ -27,7 +28,9 @@ pub const NESTED_PID: &str = "hypr.pid";
 const TABS_LIMIT: Duration = Duration::from_secs(30);
 const CLI_LIMIT: Duration = Duration::from_secs(60);
 /// Dọn theo thứ tự này: trình duyệt trước, âm thanh sau cùng.
-const STOP_ORDER: [&str; 7] = ["foot", "chrome", "daemon", "x", "pp", "wp", "pw"];
+const STOP_ORDER: [&str; 9] = [
+    "history", "lock", "foot", "chrome", "daemon", "x", "pp", "wp", "pw",
+];
 
 pub fn tail(s: &str, chars: usize) -> &str {
     let skip = s.chars().count().saturating_sub(chars);
@@ -364,6 +367,7 @@ impl<'a> Env<'a> {
             set("VOICE_BRIDGE_SETTINGS", at("settings.json")),
             set("VOICE_BRIDGE_LOGS", at("logs")),
             set("VOICE_BRIDGE_SITES", String::new()), // không mở trang thật
+            set("VOICE_BRIDGE_TALK_KEY", String::new()), // không giành phím của máy thật
             set("PIPEWIRE_RUNTIME_DIR", at("rt")),
             set("PULSE_RUNTIME_PATH", at("rt/pulse")),
             set("PULSE_SERVER", format!("unix:{}/pulse/native", at("rt"))),
@@ -428,10 +432,7 @@ impl<'a> Env<'a> {
         if options.place == Place::NestedDesktop {
             return Ok(env);
         }
-        env.spawn_audio("pw", &["pipewire"])?;
-        pause(400);
-        env.spawn_audio("wp", &["wireplumber", "--profile=policy"])?;
-        env.spawn_audio("pp", &["pipewire-pulse"])?;
+        env.start_audio()?;
         env.spawn(
             "x",
             &[
@@ -446,13 +447,25 @@ impl<'a> Env<'a> {
         )?;
         pause(600);
         env.start_daemon()?;
-        env.open_browser(options)?;
+        env.open_browser(options.place, options.autoplay)?;
         Ok(env)
     }
 
-    fn open_browser(&mut self, options: &Options<'_>) -> Res {
-        let real = options.place == Place::RealDesktop;
-        let platform = if real { "wayland" } else { "x11" };
+    pub fn start_audio(&self) -> Res {
+        self.spawn_audio("pw", &["pipewire"])?;
+        pause(400);
+        self.spawn_audio("wp", &["wireplumber", "--profile=policy"])?;
+        self.spawn_audio("pp", &["pipewire-pulse"])
+    }
+
+    /// Mở trình duyệt có extension, rồi các trang chat giả.
+    pub fn open_browser(&mut self, place: Place, autoplay: bool) -> Res {
+        let real = place == Place::RealDesktop;
+        let platform = if place == Place::Virtual {
+            "x11"
+        } else {
+            "wayland"
+        };
         let mut browser = vec![
             "chromium".to_owned(),
             format!("--ozone-platform={platform}"),
@@ -464,7 +477,7 @@ impl<'a> Env<'a> {
             format!("--remote-debugging-port={}", self.devtools),
             "--remote-allow-origins=*".into(),
         ];
-        if options.autoplay && !real {
+        if autoplay && !real {
             browser.push("--autoplay-policy=no-user-gesture-required".into());
         }
         if real {
@@ -482,10 +495,12 @@ impl<'a> Env<'a> {
         self.spawn("chrome", &browser)?;
         // Mở trang sau khi extension đã sẵn sàng, nếu không mã của nó có thể không kịp vào trang.
         let begun = Instant::now();
-        while self.target("sw").is_err() {
+        while let Err(why) = self.target("sw") {
             self.browser_alive()?;
             if begun.elapsed() > TABS_LIMIT {
-                return Err("extension không chạy trong Chromium".into());
+                let log = self.shared.log_of("chrome");
+                let log = tail(&log, 600);
+                return Err(format!("extension không chạy trong Chromium: {why}; {log}").into());
             }
             pause(100);
         }
@@ -525,6 +540,24 @@ impl<'a> Env<'a> {
 
     pub fn path(&self, name: &str) -> String {
         self.shared.dir.join(name).display().to_string()
+    }
+
+    /// Chuột ảo trong Hyprland riêng.
+    pub fn pointer(&self) -> Res<Pointer> {
+        let screen = self
+            .cli
+            .vars
+            .iter()
+            .rev()
+            .find(|(name, _)| name == "WAYLAND_DISPLAY");
+        let screen = screen.and_then(|(_, value)| value.as_deref());
+        Pointer::connect(
+            &self
+                .shared
+                .dir
+                .join("rt")
+                .join(screen.ok_or("không có Wayland")?),
+        )
     }
 
     pub fn socket(&self) -> String {

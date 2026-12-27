@@ -8,14 +8,18 @@ Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đ�
 
 | Tệp | Vai trò | Chạy ở đâu |
 |---|---|---|
-| `crates/core/src/` | Logic thuần: `audio.rs` nghe ra tiếng nói, `pacer.rs` nhịp phát, `sources.rs` chọn trang, `text.rs` xử lý chữ, `error_code.rs` mã lỗi | Trong engine |
+| `crates/core/src/` | Logic thuần: `audio.rs` nghe ra tiếng nói, `pacer.rs` nhịp phát, `sources.rs` chọn trang, `text.rs` xử lý chữ, `error_code.rs` mã lỗi, `talk_key.rs` giữ hay chạm phím, `shortcut.rs` tổ hợp phím, `paste.rs` lúc nào trả clipboard | Trong engine |
 | `crates/engine/src/engine/` | `mod.rs` trạng thái chung và lệnh, `pages.rs` trang chat và extension, `capture.rs` thu tiếng, `drive.rs` điều khiển một lượt trên trang, `report.rs` báo trạng thái | `vbctl serve` |
 | `crates/engine/src/turn.rs`, `state.rs` | Một lượt nói và một lần thử; trạng thái gửi cho giao diện | `vbctl serve` |
 | `crates/engine/src/server.rs` | Socket lệnh và WebSocket | `vbctl serve` |
 | `crates/engine/src/client.rs` | Gọi engine: `Client::ask`, `Client::watch` | Bên gọi |
-| `crates/engine/src/dictation.rs`, `chat_pages.rs` | Nhấn, nhả, dán chữ; mở và đóng cửa sổ chat | Bên gọi |
-| `crates/engine/src/main.rs` | Lệnh `vbctl`: đọc tham số, in kết quả | Mỗi lần nhấn phím |
-| `crates/engine/src/desktop/`, `mic/` | Phần riêng từng hệ điều hành. `desktop` gồm `ChatWindows` (cửa sổ chat) và `UserDesktop` (clipboard, dán, thông báo) | |
+| `crates/engine/src/dictation.rs` | Một hàng đợi cho phím, nút, khóa màn hình, máy ngủ; chữ đi đâu | Trong engine |
+| `crates/engine/src/notifier.rs` | Thông báo của hệ thống khi không có khung nổi | `vbctl serve` |
+| `crates/engine/src/chat_pages.rs` | Mở và đóng cửa sổ chat | Bên gọi |
+| `crates/engine/src/main.rs` | Lệnh `vbctl`: đọc tham số, in kết quả | Bên gọi |
+| `crates/engine/src/desktop/`, `mic/` | Phần riêng từng hệ điều hành. `desktop` gồm `ChatWindows` (cửa sổ chat) và `UserDesktop` (phím, clipboard, dán, khóa màn hình, thông báo): `hyprland/`, `logind.rs`, `portable.rs` cho Windows và macOS | |
+| `crates/native/` | Vài lời gọi hệ điều hành không thư viện an toàn nào có. **Crate duy nhất được dùng `unsafe`** | |
+| `src-tauri/src/overlay.rs`, `src/features/overlay/` | Khung nổi: cửa sổ, và phần vẽ | Ứng dụng desktop |
 | `start.sh` | Dựng `vbctl`, mở tmux hai tab `server`, `test` | |
 | `ext/manifest.json` | MV3. `key` cố định nên ID luôn là `amhcioodpgpempepjkchdoaodfhaedjg` | Chrome |
 | `ext/background.js` | Service worker: định tuyến, kho công thức | Chrome |
@@ -41,6 +45,7 @@ Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đ�
 | Bỏ dấu chấm cuối | `drop_final_stop()` | `no_dot()` |
 | Đưa chữ về một dòng | `single_line()` | Không có |
 | Phím thật | `press_key()` | `key()` |
+| Nhấn, nhả phím | `Dictation`, `TalkKey` | `press()`, `release()` |
 | Dán chữ | `insert()`, `UserDesktop::paste` | `insert()` |
 
 ## 2. Âm thanh
@@ -158,17 +163,21 @@ Gửi phím tới **đúng cửa sổ** qua `hyprctl dispatch hl.dsp.send_shortc
 ## 4. Giao thức
 
 ### Máy khách ↔ server: Unix socket, một dòng JSON mỗi chiều
-Gửi `{"op", "site"?, "file"?}`. `op`: `status start stop cancel retry last file trace learn inspect forget key`. Trả `{"type": "ok|result|learned|status|error", ...}`. `stop` chỉ trả lời khi đã có chữ.
+Gửi `{"op", "site"?, "file"?}`. `op`: `status start stop cancel retry last file trace learn inspect forget key`, và `talk` (dưới đây). Trả `{"type": "ok|result|learned|status|error", ...}`. `stop` chỉ trả lời khi đã có chữ.
 
 Mẫu trả lời của `status`: `tests/contract/status.json`. Khóa trong kết quả một lượt và số đo: [05](05-so-do-do-tre.md), mục 1. Mọi khóa là tiếng Anh, camelCase; bản Python dự phòng còn dùng tên cũ nên **không gọi chéo được nữa** (mẫu của nó: `daemon-status.json`, chỉ `test/run.py` dùng).
 
 **Lỗi** có dạng `{"type": "error", "code", "error"}`. `code` là một mã trong `crates/core/src/error_code.rs`, giao diện chọn câu theo mã; `error` là chi tiết bằng tiếng Việt cho nhật ký và dòng lệnh. Không rẽ nhánh theo `error`. Mã do extension gửi chỉ được nhận nếu nói về trang, còn lại thành `PAGE_FAILED`.
+
+**`talk`** là phím và nút: `{"op": "talk", "action": "press|release|cancel|finish|toggle|again"}`. Engine nhận rồi trả lời ngay; việc xảy ra sau đó xem ở `watch`. Khung nổi, khay, `vbctl press` và phím thật đều đi đường này. `start` và `stop` là đường thấp hơn, để đo và chẩn đoán: chúng không dán chữ.
 
 **`watch`** giữ kết nối và gửi trạng thái cho giao diện, mỗi lần đổi một dòng JSON. Mẫu đủ các trường: `tests/contract/engine-state.json`.
 - Mỗi dòng là **cả trạng thái**, không phải phần thay đổi. Bên nhận chậm thì bỏ qua các bản cũ, không làm chậm lượt nói.
 - Đang thu thì gửi mỗi 50 ms, kèm thời gian và độ to giọng (0 tới 1, tiếng ồn nền là 0).
 - Không có nội dung nói, chỉ có số ký tự.
 - `recording` và `processing` có thể cùng lúc: nói câu sau khi câu trước chưa xong.
+- `overlay` là thứ khung nổi phải hiện: `hidden`, `listening`, `processing`, `openingPage`, `cancelled`, `failed`, `notice`. Engine quyết cả việc bao giờ hết hiện; giao diện chỉ vẽ.
+- `talkKey` cho biết phím nói dùng được chưa, và ai đang giữ nó (`taken`). `null`: engine này không nghe phím.
 
 ### Ứng dụng desktop: engine nằm bên trong
 `EngineHost` (`crates/engine/src/host.rs`) chạy engine trên một thread riêng của ứng dụng.
@@ -288,8 +297,29 @@ Lệnh ở `dictation.rs` và `chat_pages.rs` trong `crates/engine/src/`, phần
 
 - `open`: chỉ nhận bốn trang đã biết, và trang thử `http://<tên>.localhost:<cổng>/`. Mở cửa sổ kiểu ứng dụng `--app=URL#webstt` (không dùng cửa sổ thường, xem [04](04-kinh-nghiem.md), mục Chrome), dò cửa sổ vừa xuất hiện, chuyển vào `special:webstt`, trả focus. Lưu địa chỉ cửa sổ để `press_key()` dùng.
 - Gemini (`NEEDS_FRAMES`): tạo output headless `WEBSTT` 1280x800@15 ở tọa độ −20000, chuyển cửa sổ sang đó.
-- `press` / `release` / `toggle`: gọi `start` / `stop`, một thông báo cập nhật tại chỗ.
-- `insert()`: nhớ cửa sổ lúc **nhả phím**. Cửa sổ đã đổi thì chỉ để chữ ở clipboard. Còn đúng cửa sổ: lưu clipboard cũ (tệp, ảnh, chữ) → `wl-copy --sensitive` → `o.universal_paste` của Omarchy (tự chọn phím dán cho terminal), không có thì `Ctrl+V` → đợi 400 ms → trả clipboard cũ.
+### Phím nói (`talk_key.rs`, `dictation.rs`, `desktop/hyprland/keys.rs`)
+Mọi thứ vào **một hàng đợi**, mỗi thứ mang giờ nó thật sự xảy ra: phím, nút trên khung nổi, `vbctl`, khóa màn hình, máy ngủ. `TalkKey` là máy trạng thái thuần, không có đồng hồ:
+
+| Trạng thái | Ra khỏi khi |
+|---|---|
+| `Idle` | Nhấn: bắt đầu thu ngay |
+| `Down` | Nhả |
+| `LettingGo` | Sau 50 ms: giữ từ 300 ms thì dừng, tính từ lúc nhả; ngắn hơn thì là một lần chạm. Nhấn lại trong 50 ms là phím rung |
+| `BetweenTaps` | Chạm nữa trong 500 ms: nói rảnh tay (hoặc giữ thì vẫn là giữ để nói). Hết giờ: bỏ |
+| `HandsFree` | Nhấn: dừng |
+
+- Hủy, xong, mất nguồn phím, khóa màn hình, máy ngủ: ra khỏi mọi trạng thái. Riêng hai cái cuối vẫn lấy chữ, nhưng để ở clipboard.
+- Nhả tới trước nhấn trong 150 ms (hai tiến trình `vbctl`) là một lần chạm. Hệ điều hành báo nhấn lặp lại khi giữ thì bỏ qua.
+- Trên Hyprland: gán lúc chạy, gán lại khi cấu hình nạp lại, không giành phím đã có chủ. `Esc` chỉ bị giữ khi đang nghe. Đo và thử: [04](04-kinh-nghiem.md), mục "Phím trên Hyprland".
+- Đang nghe thì mỗi 0,5 giây xem màn hình có khóa, và đồng hồ có nhảy (máy vừa ngủ dậy) không. Trên Linux còn xin logind hoãn ngủ tối đa 4 giây khi có câu chưa xong.
+
+### Dán chữ (`insert()`, `desktop/hyprland/clipboard.rs`)
+1. Lúc ngừng nghe: nhớ cửa sổ đang dùng, và chép trước **mọi** định dạng đang có trên clipboard, tối đa 64 MB mỗi định dạng.
+2. Có chữ: màn hình khóa hoặc cửa sổ đã đổi thì chỉ để chữ ở clipboard, và báo.
+3. Còn đúng cửa sổ: engine tự làm chủ clipboard, đợi 20 ms cho trình lịch sử đọc xong, gửi `o.universal_paste` của Omarchy (tự chọn phím dán cho terminal), không có thì `Ctrl+V`.
+4. Đã có hai lần đọc: đợi thêm 200 ms rồi trả nội dung cũ. Mới một lần: đợi 2 giây, vì có thể chỉ là dò. Không ai đọc trong 2 giây: chữ ở lại clipboard, và báo.
+5. Người dùng chép thứ khác trong lúc đó thì thôi, không ghi đè. Ứng dụng tắt thì nhờ `wl-copy` giữ tiếp nội dung cũ, một định dạng.
+
 - Thêm một dấu cách sau mỗi lượt (`WEBSTT_SUFFIX`). Dấu chấm cuối lượt đã được server bỏ từ trước (`drop_final_stop()`, giữ `?`, `!`, `...`, `v.v.`).
 
 ## 8. Bảng thời hạn
@@ -302,7 +332,10 @@ Lệnh ở `dictation.rs` và `chat_pages.rs` trong `crates/engine/src/`, phần
 | | Từ `end` tới có kết quả | 35 giây |
 | | Đã có kết quả, chờ trang dọn | 12 giây |
 | | Lỗi, chờ trang dọn trước khi thử tiếp | 6 giây |
-| | Một lượt dài nhất | 10 phút |
+| | Một lượt dài nhất | 10 phút, đếm ngược trong phút cuối |
+| Phím | Chạm: giữ dưới / lần hai trong | 300 / 500 ms |
+| | Đợi sau khi nhả; nhấn lại sát hơn là rung | 50; 30 ms |
+| | Lời nhắn trên khung nổi: nhắc giữ phím / đã hủy, đã chép / lỗi | 3 / 5 / 8 giây |
 | Trang | Tìm ô nhập / nút bắt đầu / nút dừng | 5 / 3 / 1,5 giây |
 | | Trang phải xin micro sau khi bấm; micro phải mở | 1,5; 6 giây |
 | | Đợi trang thật sự nghe: thường / WebRTC / đã biết là không có dấu hiệu | 700 / 3000 / 120 ms |
@@ -315,11 +348,11 @@ Lệnh ở `dictation.rs` và `chat_pages.rs` trong `crates/engine/src/`, phần
 |---|---|
 | `$XDG_RUNTIME_DIR/webstt.sock` | Socket lệnh. Thiếu biến này thì dùng `/run/user/<uid>` |
 | `….sock.lock` / `.windows` / `.nid` | Khóa một phiên bản / địa chỉ cửa sổ / ID thông báo |
-| `~/.config/voice-bridge/settings.json` | Cài đặt. Hiện chỉ có `language`: `system`, `vi`, `en` |
+| `~/.config/voice-bridge/settings.json` | Cài đặt: `language` (`system`, `vi`, `en`), `talkKey` (mặc định `F9`, ví dụ `Ctrl+Alt+Space`) |
 | `~/.local/state/voice-bridge/turns.jsonl` | Số đo từng lượt, **không có nội dung nói** |
 | `~/.local/state/voice-bridge/logs/` | Nhật ký của ứng dụng desktop, tối đa 4 tệp, mỗi tệp 1 MB. **Không có nội dung nói.** `vbctl serve` in ra màn hình, không ghi tệp |
 | `~/.local/state/voice-bridge/drafts.txt` | Chữ lạ tìm thấy trong ô nhập, quyền 0600 |
-| `~/.config/hypr/bindings.lua` | Phím `F9` và quy tắc màn hình ảo. **Nằm ngoài dự án**, cài theo tài liệu 03 |
+| `~/.config/hypr/bindings.lua` | Quy tắc màn hình ảo; phím `F9` nếu không để ứng dụng tự gán. **Nằm ngoài dự án**, cài theo tài liệu 03 |
 
 Đường dẫn trên là của Linux, theo `XDG_CONFIG_HOME` và `XDG_STATE_HOME`. Windows: `%APPDATA%\voice-bridge` và `%LOCALAPPDATA%\voice-bridge`; macOS: `~/Library/Application Support/voice-bridge`.
 
@@ -336,6 +369,7 @@ Lệnh ở `dictation.rs` và `chat_pages.rs` trong `crates/engine/src/`, phần
 | `WEBSTT_INPUT` | Chỉ bản Python: `pipewire` (mặc định) hoặc `page` (mục 2) |
 | `WEBSTT_TAIL`, `WEBSTT_TRAIL` | Dò thông số im lặng cuối |
 | `VOICE_BRIDGE_SITES` | Trang ứng dụng desktop mở sẵn, cách nhau bằng dấu cách, mặc định `claude grok`. Để rỗng là không mở |
+| `VOICE_BRIDGE_TALK_KEY` | Thay cho `talkKey` trong cài đặt. Để rỗng là không nghe phím nào; bài thử luôn đặt, để không giành phím của máy thật |
 | `VOICE_BRIDGE_SETTINGS`, `VOICE_BRIDGE_LOGS` | Đổi chỗ tệp cài đặt, thư mục nhật ký. Dùng cho kiểm thử |
 
 ## 10. Kiểm thử
@@ -366,7 +400,8 @@ Trang mô phỏng (`test/www/d.html`) nhận tham số trên URL để giả t�
 | `stalls` | Trang bị đứng 130 ms mỗi 0,7 giây: đệm tự dày lên, không mất từ. Mới, không có ở bộ Python. Bắt được ngay cả khi thiếu bước mở khóa hay khối quá nhỏ |
 | `claude` `grok` `chatgpt` `gemini` | Độ trễ, với độ trễ mô phỏng theo số đo thật. `tên@N` đặt `TAIL=N` |
 | `hyprland` | Cửa sổ ẩn trên Hyprland **thật**. Không chạy mặc định, phải gọi riêng |
-| `paste` | Dán chữ, `press` và `release`, trong một Hyprland riêng ở workspace ẩn. Không chạy mặc định vì cần Hyprland và cấu hình dán của Omarchy |
+| `paste` | Dán chữ và clipboard, trong một Hyprland riêng ở workspace ẩn: ứng dụng đọc chậm tới 1,5 giây, có trình lịch sử clipboard chạy cùng, không ô nào nhận chữ. Không chạy mặc định vì cần Hyprland và cấu hình dán của Omarchy |
+| `keys` | Từ lúc nhấn phím tới lúc chữ vào terminal, cũng trong Hyprland riêng, với engine, micro giả và trang chat giả: giữ, chạm, `Esc`, hoàn tác, đổi cửa sổ, khóa màn hình, phím đã có chủ, engine bị giết. Thêm `--app` thì thử cả khung nổi: hiện và ẩn 50 lần, bấm nút |
 
 Tên cũ của các nhóm, còn trong `test/run.py` và trong nhật ký: `kieu_a`, `kieu_b`, `kieu_c`, `kieu_d` là bốn nhóm đầu theo thứ tự; `loi1` `interruptions` · `loi2` `broken_pages` · `ket` `end_signal` · `loi3` `restarts` · `khoa` `locked_audio` · `dong_y` `consent` · `ben` `endurance` · `dung` `stalls` · `hypr` `hyprland` · `dan` `paste`.
 

@@ -1,13 +1,17 @@
 //! Hai cửa vào của engine: WebSocket cho extension, và socket nội bộ cho dòng lệnh và giao diện.
 
+use crate::Object;
 use crate::client::{MAX_LINE, name};
 use crate::config::{Config, beside};
-use crate::desktop::{self, ChatWindows};
+use crate::desktop::{self, Desktop, UserDesktop};
+use crate::dictation::{Command, Dictation};
 use crate::engine::Engine;
+use crate::notifier;
 use crate::turn::{Fail, object};
 use futures_util::{SinkExt, StreamExt};
 use interprocess::local_socket::ListenerOptions;
 use interprocess::local_socket::tokio::{Listener, Stream, prelude::*};
+use serde_json::json;
 use std::io;
 use std::net::Ipv4Addr;
 use std::path::Path;
@@ -18,7 +22,7 @@ use thiserror::Error;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::unbounded_channel;
-use tokio::task::{LocalSet, spawn_local};
+use tokio::task::{LocalSet, spawn_blocking, spawn_local};
 use tokio::time::sleep;
 use tokio_tungstenite::accept_hdr_async;
 use tokio_tungstenite::tungstenite::Message;
@@ -86,7 +90,7 @@ pub async fn serve(config: Config, stop: impl Future<Output = ()>) -> Result<(),
     Ok(())
 }
 
-async fn run(server: Server, windows: Arc<dyn ChatWindows>, stop: impl Future<Output = ()>) {
+async fn run(server: Server, desktop: Arc<dyn Desktop>, stop: impl Future<Output = ()>) {
     let Server {
         config,
         web,
@@ -96,7 +100,14 @@ async fn run(server: Server, windows: Arc<dyn ChatWindows>, stop: impl Future<Ou
     if let Err(e) = config.move_old_data() {
         log::warn!("chưa chuyển được dữ liệu cũ, để nguyên chỗ cũ: {e}");
     }
+    let notify = config.notify;
+    let windows = Arc::clone(&desktop);
+    let user: Arc<dyn UserDesktop> = desktop;
     let engine = Rc::new(Engine::new(config, windows));
+    let dictation = Dictation::start(&engine, Arc::clone(&user));
+    if notify {
+        spawn_local(notifier::announce(engine.watch(), Arc::clone(&user)));
+    }
 
     let e = Rc::clone(&engine);
     spawn_local(async move {
@@ -111,7 +122,11 @@ async fn run(server: Server, windows: Arc<dyn ChatWindows>, stop: impl Future<Ou
     spawn_local(async move {
         loop {
             match local.accept().await {
-                Ok(s) => drop(spawn_local(command(Rc::clone(&e), s))),
+                Ok(s) => drop(spawn_local(command(
+                    Rc::clone(&e),
+                    Rc::clone(&dictation),
+                    s,
+                ))),
                 Err(_) => sleep(Duration::from_millis(100)).await,
             }
         }
@@ -127,6 +142,7 @@ async fn run(server: Server, windows: Arc<dyn ChatWindows>, stop: impl Future<Ou
     spawn_local(async move { e.report_changes().await });
     log::info!("engine sẵn sàng");
     stop.await;
+    let _ = spawn_blocking(move || user.leave_clipboard()).await; // không trả lại được thì đã ghi nhật ký
     log::info!("engine đã tắt");
 }
 
@@ -176,7 +192,7 @@ fn create(endpoint: &Path) -> io::Result<Listener> {
     }
 }
 
-async fn command(engine: Rc<Engine>, stream: Stream) {
+async fn command(engine: Rc<Engine>, dictation: Rc<Dictation>, stream: Stream) {
     let mut line = String::new();
     let read = BufReader::new((&stream).take(MAX_LINE))
         .read_line(&mut line)
@@ -188,6 +204,9 @@ async fn command(engine: Rc<Engine>, stream: Stream) {
         return stream_state(&engine, &stream).await;
     }
     let reply = match (read, request) {
+        (Ok(_), Ok(request)) if request.get("op").is_some_and(|op| op == "talk") => {
+            talk(&dictation, &request)
+        }
         (Ok(_), Ok(request)) => engine
             .command(request)
             .await
@@ -197,6 +216,18 @@ async fn command(engine: Rc<Engine>, stream: Stream) {
     let text = format!("{}\n", serde_json::Value::Object(reply));
     // Bên hỏi có thể đã bỏ đi; kết quả vẫn lấy lại được bằng lệnh `last`.
     let _ = (&stream).write_all(text.as_bytes()).await;
+}
+
+/// Lệnh `talk`: phím và nút. Trả lời ngay, việc xảy ra sau đó xem ở trạng thái.
+fn talk(dictation: &Dictation, request: &Object) -> Object {
+    let action = request.get("action").and_then(serde_json::Value::as_str);
+    match action.and_then(Command::parse) {
+        Some(command) => {
+            dictation.command(command);
+            object(json!({"type": "ok"}))
+        }
+        None => Fail::new(ErrorCode::BadCommand, "không có việc này").to_object(),
+    }
 }
 
 /// Lệnh `watch`: giữ kết nối, mỗi lần trạng thái đổi là một dòng JSON. Chạy tới khi bên kia đóng.

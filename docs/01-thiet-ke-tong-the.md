@@ -25,7 +25,7 @@ Giữ một phím ở **bất kỳ ứng dụng nào**, nói, nhả phím, chữ
 
 ```
 ┌ Desktop (Hyprland) ──────────────────────────────────────────────────────┐
-│  F9 nhấn / nhả ──▶ vbctl press / release ──────┐      ▲ dán vào con trỏ  │
+│  F9 nhấn / nhả, nút trên khung nổi ────────────┐      ▲ dán vào con trỏ  │
 └────────────────────────────────────────────────┼──────┼──────────────────┘
                                     Unix socket  ▼      │ chữ
 ┌ vbctl serve (engine Rust) ───────────────────────────────────────────────┐
@@ -57,17 +57,17 @@ Giữ ranh giới này: đổi hệ điều hành thì chỉ thay `Desktop` và 
 ## 4. Một lượt nói
 
 ```
-Người dùng      vbctl          engine                      page.js (trong trang)
-nhấn F9 ──────▶ press ───────▶ thu micro thật NGAY
+Người dùng      dictation.rs   engine                      page.js (trong trang)
+nhấn F9 ──────▶ hàng đợi ────▶ thu micro thật NGAY
                                begin ─────────────────────▶ dọn ô nhập, bấm nút mic
 đang nói ─────────────────────▶ giữ trong bộ đệm            trang gọi getUserMedia → nhận track của ta
                                ◀──────────── mic open ───── chờ tới khi trang THẬT SỰ nghe
                                gửi từng khung (pcm) ──────▶ phát vào track, trang nhận dạng
-nhả F9 ───────▶ release ─────▶ thu nốt tới khi dứt lời
+nhả F9 ───────▶ hàng đợi ────▶ thu nốt tới khi dứt lời
                                phát hết + im lặng đệm
                                tick want=end ─────────────▶ bấm nút dừng
                                ◀────────────── result ───── chờ chữ đứng yên, trả chữ
-chữ hiện ◀──── dán ◀────────── trả lời lệnh stop
+chữ hiện ◀──── dán ◀────────── kết quả của lượt
                                ◀──── late / recipe / clean  theo dõi thêm 0,9 giây, học, dọn ô nhập
 ```
 

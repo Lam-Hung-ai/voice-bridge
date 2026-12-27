@@ -4,23 +4,49 @@
     "sources": [],
     "recording": null,
     "processing": null,
-    "lastTurn": null
+    "lastTurn": null,
+    "talkKey": null,
+    "overlay": {
+      "kind": "hidden"
+    }
   },
   {
     "extension": "needsConsent",
-    "sources": [{ "host": "claude.ai", "status": "opening" }],
+    "sources": [
+      {
+        "host": "claude.ai",
+        "status": "opening"
+      }
+    ],
     "recording": null,
     "processing": null,
-    "lastTurn": null
+    "lastTurn": null,
+    "talkKey": null,
+    "overlay": {
+      "kind": "hidden"
+    }
   },
   {
     "extension": "connected",
     "sources": [
-      { "host": "claude.ai", "status": "ready" },
-      { "host": "grok.com", "status": "noDictation" }
+      {
+        "host": "claude.ai",
+        "status": "ready"
+      },
+      {
+        "host": "grok.com",
+        "status": "noDictation"
+      }
     ],
-    "recording": { "turn": 1798336870001, "elapsedMs": 1240, "level": 0.5 },
-    "processing": { "turn": 1798336870000 },
+    "recording": {
+      "turn": 1798336870001,
+      "elapsedMs": 1240,
+      "level": 0.5,
+      "endsInMs": null
+    },
+    "processing": {
+      "turn": 1798336870000
+    },
     "lastTurn": {
       "turn": 1798336869999,
       "outcome": {
@@ -29,6 +55,16 @@
         "characters": 91,
         "maybeIncomplete": false
       }
+    },
+    "talkKey": {
+      "shortcut": "F9",
+      "status": {
+        "kind": "ready"
+      }
+    },
+    "overlay": {
+      "kind": "listening",
+      "handsFree": false
     }
   },
   {
@@ -38,7 +74,20 @@
     "processing": null,
     "lastTurn": {
       "turn": 1798336870001,
-      "outcome": { "kind": "failed", "code": "NO_SPEECH" }
+      "outcome": {
+        "kind": "failed",
+        "code": "NO_SPEECH"
+      }
+    },
+    "talkKey": {
+      "shortcut": "F9",
+      "status": {
+        "kind": "taken",
+        "by": "Dictate with web chat (hold)"
+      }
+    },
+    "overlay": {
+      "kind": "hidden"
     }
   },
   {
@@ -46,6 +95,197 @@
     "sources": [],
     "recording": null,
     "processing": null,
-    "lastTurn": null
+    "lastTurn": null,
+    "talkKey": {
+      "shortcut": "F9",
+      "status": {
+        "kind": "starting"
+      }
+    },
+    "overlay": {
+      "kind": "hidden"
+    }
+  },
+  {
+    "extension": "connected",
+    "sources": [
+      {
+        "host": "claude.ai",
+        "status": "ready"
+      }
+    ],
+    "recording": {
+      "turn": 1798336870002,
+      "elapsedMs": 555000,
+      "level": 0.25,
+      "endsInMs": 45000
+    },
+    "processing": null,
+    "lastTurn": null,
+    "talkKey": {
+      "shortcut": "F9",
+      "status": {
+        "kind": "ready"
+      }
+    },
+    "overlay": {
+      "kind": "listening",
+      "handsFree": true
+    }
+  },
+  {
+    "extension": "connected",
+    "sources": [
+      {
+        "host": "claude.ai",
+        "status": "ready"
+      }
+    ],
+    "recording": null,
+    "processing": {
+      "turn": 1798336870002
+    },
+    "lastTurn": null,
+    "talkKey": {
+      "shortcut": "F9",
+      "status": {
+        "kind": "needsPermission"
+      }
+    },
+    "overlay": {
+      "kind": "processing"
+    }
+  },
+  {
+    "extension": "connected",
+    "sources": [
+      {
+        "host": "claude.ai",
+        "status": "ready"
+      }
+    ],
+    "recording": null,
+    "processing": null,
+    "lastTurn": null,
+    "talkKey": {
+      "shortcut": "F9",
+      "status": {
+        "kind": "blocked"
+      }
+    },
+    "overlay": {
+      "kind": "openingPage",
+      "host": "claude.ai"
+    }
+  },
+  {
+    "extension": "connected",
+    "sources": [
+      {
+        "host": "claude.ai",
+        "status": "ready"
+      }
+    ],
+    "recording": null,
+    "processing": null,
+    "lastTurn": null,
+    "talkKey": {
+      "shortcut": "F9",
+      "status": {
+        "kind": "lost"
+      }
+    },
+    "overlay": {
+      "kind": "cancelled"
+    }
+  },
+  {
+    "extension": "connected",
+    "sources": [
+      {
+        "host": "claude.ai",
+        "status": "ready"
+      }
+    ],
+    "recording": null,
+    "processing": null,
+    "lastTurn": null,
+    "talkKey": {
+      "shortcut": "F9",
+      "status": {
+        "kind": "unsupported"
+      }
+    },
+    "overlay": {
+      "kind": "failed",
+      "code": "PAGE_NOT_RESPONDING",
+      "canRetry": true
+    }
+  },
+  {
+    "extension": "connected",
+    "sources": [
+      {
+        "host": "claude.ai",
+        "status": "ready"
+      }
+    ],
+    "recording": null,
+    "processing": null,
+    "lastTurn": null,
+    "talkKey": {
+      "shortcut": "F9",
+      "status": {
+        "kind": "ready"
+      }
+    },
+    "overlay": {
+      "kind": "notice",
+      "notice": "holdToTalk"
+    }
+  },
+  {
+    "extension": "connected",
+    "sources": [
+      {
+        "host": "claude.ai",
+        "status": "ready"
+      }
+    ],
+    "recording": null,
+    "processing": null,
+    "lastTurn": null,
+    "talkKey": {
+      "shortcut": "F9",
+      "status": {
+        "kind": "ready"
+      }
+    },
+    "overlay": {
+      "kind": "notice",
+      "notice": "copied"
+    }
+  },
+  {
+    "extension": "connected",
+    "sources": [
+      {
+        "host": "claude.ai",
+        "status": "ready"
+      }
+    ],
+    "recording": null,
+    "processing": null,
+    "lastTurn": null,
+    "talkKey": {
+      "shortcut": "F9",
+      "status": {
+        "kind": "ready"
+      }
+    },
+    "overlay": {
+      "kind": "notice",
+      "notice": "maybeIncomplete"
+    }
   }
 ]

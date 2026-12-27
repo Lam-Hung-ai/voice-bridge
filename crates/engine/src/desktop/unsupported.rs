@@ -26,7 +26,7 @@ impl UserDesktop for Unsupported {
     fn active_window(&self) -> Option<WindowId> {
         None
     }
-    fn paste(&self, _: &str) -> Result<()> {
+    fn paste(&self, _: &str) -> Result<bool> {
         Err(DesktopError::Unsupported)
     }
     fn copy(&self, _: &str) -> Result<()> {

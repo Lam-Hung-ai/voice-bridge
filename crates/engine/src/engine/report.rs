@@ -1,11 +1,12 @@
 //! Báo trạng thái cho giao diện: gom từ `State`, gửi khi có gì đổi. Không ai nghe thì gần như không tốn gì.
 
+use super::capture::LONGEST_TURN;
 use super::pages::PROTOCOL;
 use super::{Engine, State, flag, text};
 use crate::Object;
 use crate::state::{
-    EngineState, ExtensionStatus, FinishedTurn, Outcome, ProcessingTurn, RecordingTurn, Source,
-    SourceStatus,
+    EngineState, ExtensionStatus, FinishedTurn, Outcome, Overlay, ProcessingTurn, RecordingTurn,
+    Source, SourceStatus,
 };
 use serde_json::Value;
 use std::time::Duration;
@@ -17,6 +18,8 @@ use voice_bridge_core::error_code::ErrorCode;
 const WHILE_RECORDING: Duration = Duration::from_millis(50);
 /// Lúc rảnh vẫn xem lại chừng này một lần, phòng khi có chỗ đổi trạng thái mà quên báo.
 const WHEN_IDLE: Duration = Duration::from_secs(1);
+/// Báo trước khi lượt tự dừng vì quá dài.
+const LAST_MINUTE: Duration = Duration::from_secs(60);
 
 impl Engine {
     /// Nhận trạng thái hiện tại rồi mọi thay đổi sau đó. Bên nhận chậm thì bỏ qua các bản cũ, chỉ thấy bản mới nhất.
@@ -65,7 +68,20 @@ impl State {
         let processing = self
             .unfinished
             .iter()
-            .find(|t| t.stopped_at.get().is_some());
+            // Lượt đã bỏ còn phải đợi trang dọn xong, nhưng không ai chờ chữ của nó.
+            .find(|t| t.stopped_at.get().is_some() && !t.cancelled.get());
+        // Đọc từ tệp là việc của dòng lệnh, không phải người dùng đang nói.
+        let overlay = if recording.is_some_and(|t| t.file.is_none()) {
+            Overlay::Listening {
+                hands_free: self.shown.hands_free,
+            }
+        } else if self.shown.message != Overlay::Hidden {
+            self.shown.message.clone()
+        } else if processing.is_some_and(|t| t.file.is_none()) {
+            Overlay::Processing
+        } else {
+            Overlay::Hidden
+        };
         EngineState {
             extension: self.extension_status(),
             sources: self.tabs.iter().map(source).collect(),
@@ -73,9 +89,15 @@ impl State {
                 turn: t.id,
                 elapsed_ms: t.started.elapsed().as_millis() as u64,
                 level: (t.recording.borrow().meter() * 100.0).round() / 100.0,
+                ends_in_ms: LONGEST_TURN
+                    .checked_sub(t.started.elapsed())
+                    .filter(|left| *left <= LAST_MINUTE)
+                    .map(|left| left.as_millis() as u64),
             }),
             processing: processing.map(|t| ProcessingTurn { turn: t.id }),
             last_turn: self.finished.clone(),
+            talk_key: self.shown.talk_key.clone(),
+            overlay,
         }
     }
 

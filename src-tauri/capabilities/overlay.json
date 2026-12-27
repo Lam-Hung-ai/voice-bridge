@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "overlay",
+  "description": "Khung nổi: xem trạng thái engine, và ba nút hủy, xong, thử lại",
+  "windows": ["overlay"],
+  "permissions": [
+    "allow-engine-view",
+    "allow-interface-language",
+    "allow-talk",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

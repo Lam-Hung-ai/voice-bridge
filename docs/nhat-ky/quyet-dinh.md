@@ -20,6 +20,10 @@ Quyết định trước ngày 27/12/2026 nằm ở [08](../08-muc-tieu-ung-dung
 | QD-12 | 27/12/2026 | Biểu tượng là cây cầu treo với sóng giọng nói, dùng chung cho ứng dụng và extension | Người dùng yêu cầu có cây cầu | Chốt |
 | QD-13 | 27/12/2026 | Từ sprint 2, mọi tên trong mã là tiếng Anh chuẩn; tài liệu viết tiếng Việt với thuật ngữ chuyên ngành tiếng Anh. Chi tiết: `AGENTS.md`, luật 15 | Người dùng yêu cầu | Chốt |
 | QD-14 | 27/12/2026 | Khóa JSON của engine, extension và số đo đổi hết sang tiếng Anh; bản Rust và bản Python không gọi chéo được nữa | Người dùng trả lời Q-06. Chưa yêu cầu xóa bản Python, nên nó vẫn được giữ | Chốt |
+| QD-S3-01 | 27/12/2026 | Trên Hyprland nghe phím bằng giao thức gốc `hyprland_global_shortcuts_v1`, không dùng `ashpd` | Cổng `GlobalShortcuts` chỉ bọc quanh đúng giao thức này mà vẫn không tự gán phím. Đi thẳng thì ít thư viện hơn và có giờ của từng phím. KDE, GNOME làm sau sẽ cần cổng | Đề xuất |
+| QD-S3-02 | 27/12/2026 | Không giành phím người dùng đã gán; nói rõ ai đang giữ và tự nhận khi phím được thả ra | Lặng lẽ đè lên phím của người khác là hỏng thứ họ đang dùng | Đề xuất |
+| QD-S3-03 | 27/12/2026 | Windows, macOS giữ chữ trên clipboard 2 giây cố định, thay vì chép cơ chế `paste_tx` của Handy | Chromium luôn dò trước, nên biết lúc đọc rồi vẫn phải đợi chừng ấy. Đổi lại bớt khoảng 600 dòng `unsafe` không ai chạy thử được bây giờ. Thiếu: không biết khi nào không có ô nhận chữ. S7 xét lại trên máy thật | Đề xuất |
+| QD-S3-04 | 27/12/2026 | `unsafe` chỉ được có trong `crates/native` | Lớp nổi GTK và vài câu hỏi với Windows, macOS không có thư viện an toàn nào; các crate khác vẫn cấm hẳn | Đề xuất |
 
 ## Câu hỏi chờ người dùng
 

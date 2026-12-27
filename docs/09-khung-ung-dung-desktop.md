@@ -2,7 +2,7 @@
 
 Cách chạy, cấu trúc và kiểm tra của ứng dụng Tauri. Làm **cái gì** và vì sao: [08](08-muc-tieu-ung-dung-desktop.md). Chuẩn kỹ thuật đầy đủ: [TAURI2_PRODUCTION_ENGINEERING_GUIDE.md](TAURI2_PRODUCTION_ENGINEERING_GUIDE.md); khung này làm theo mục 16.1 "Giai đoạn khởi tạo" của tài liệu đó.
 
-**Hiện có:** engine chạy ngay trong ứng dụng, biểu tượng ở khay, khởi động cùng máy, chỉ một bản chạy, và một cửa sổ báo engine, tiện ích, từng trang chat có sẵn sàng không, bằng tiếng Việt hoặc tiếng Anh. Chưa có khung nổi, phím tắt riêng, lịch sử, màn hình cài đặt.
+**Hiện có:** engine chạy ngay trong ứng dụng, phím nói riêng, khung nổi, biểu tượng ở khay, khởi động cùng máy, chỉ một bản chạy, và một cửa sổ báo engine, tiện ích, phím nói, từng trang chat có sẵn sàng không, bằng tiếng Việt hoặc tiếng Anh. Chưa có lịch sử, màn hình cài đặt.
 
 ## 1. Lệnh
 
@@ -18,7 +18,7 @@ pnpm format                  # tự định dạng
 Ứng dụng tự chạy engine; `./start.sh` đang chạy thì nó dùng engine đó ([02](02-thiet-ke-chi-tiet.md), mục 4). Chạy riêng một bản để thử, không đụng engine, dữ liệu và trang chat đang dùng:
 
 ```bash
-WEBSTT_SOCK=/tmp/vb.sock WEBSTT_PORT=8799 WEBSTT_STATS=/tmp/vb-stats VOICE_BRIDGE_SITES= pnpm tauri dev
+WEBSTT_SOCK=/tmp/vb.sock WEBSTT_PORT=8799 WEBSTT_STATS=/tmp/vb-stats VOICE_BRIDGE_SITES= VOICE_BRIDGE_TALK_KEY= pnpm tauri dev
 pnpm build && cargo e2e --app                # kiểm thử cả đường ống với engine nằm trong ứng dụng
 ```
 
@@ -29,24 +29,26 @@ Engine nghe ở `WEBSTT_SOCK`, không có thì `$XDG_RUNTIME_DIR/webstt.sock`, t
 ## 2. Cấu trúc
 
 ```
-src/app/            ghép các tính năng thành màn hình
+index.html, overlay.html   mỗi cửa sổ một tệp: src/main.tsx, src/overlay.tsx
+src/app/            ghép các tính năng thành màn hình; start.tsx dựng một cửa sổ
 src/features/<tên>/ mỗi tính năng một thư mục, bên ngoài chỉ dùng qua index.ts
-src/shared/ipc/     nơi duy nhất gọi Rust, và danh sách mã lỗi
+src/shared/ipc/     nơi duy nhất gọi Rust, khuôn dữ liệu trạng thái, và danh sách mã lỗi
 src/shared/i18n/    mọi câu hiện cho người dùng, tiếng Việt và tiếng Anh
-crates/core/        logic thuần: nghe ra tiếng nói, nhịp phát, chọn trang, xử lý chữ
+crates/core/        logic thuần: nghe ra tiếng nói, nhịp phát, chọn trang, xử lý chữ, giữ hay chạm phím
 crates/engine/      chạy một lượt nói; lệnh vbctl. Riêng từng hệ điều hành: src/desktop/ và src/mic/
+crates/native/      lời gọi hệ điều hành cần `unsafe`; mọi crate khác cấm `unsafe`
 crates/e2e/         kiểm thử cả đường ống: cargo e2e
-src-tauri/src/      lib.rs lắp ứng dụng, bật và tắt engine · commands.rs lệnh cho giao diện · tray.rs khay · window.rs cửa sổ chính
+src-tauri/src/      lib.rs lắp ứng dụng, bật và tắt engine · commands.rs lệnh cho giao diện · tray.rs khay · window.rs cửa sổ chính · overlay.rs khung nổi
 src-tauri/capabilities/  cửa sổ nào được gọi lệnh nào
 tests/contract/     mẫu dữ liệu chung của engine, giao diện và bản Python dự phòng
 tests/guardrails/   bài thử cho chính các luật lint và kiến trúc
 ```
 
-Hướng phụ thuộc: `app → features → shared`, không đi ngược; `dependency-cruiser` chặn khi vi phạm. Phía Rust: `src-tauri → engine → core`; `core` không có thư viện ngoài nào.
+Hướng phụ thuộc: `app → features → shared`, không đi ngược; `dependency-cruiser` chặn khi vi phạm. Phía Rust: `src-tauri → engine → core`; `core` không có thư viện ngoài nào. `src-tauri` và `engine` dùng `native`; trên Linux `engine` không dùng tới, nên `vbctl` không cần GTK.
 
-**Thêm một hệ điều hành** là viết một kiểu có đủ `ChatWindows` và `UserDesktop` trong `crates/engine/src/desktop/` và, nếu cần, một `Mic`. Không thêm `cfg(target_os)` ở chỗ khác, trừ `config.rs`.
+**Thêm một hệ điều hành** là viết một kiểu có đủ `ChatWindows` và `UserDesktop` trong `crates/engine/src/desktop/` và, nếu cần, một `Mic`. Không thêm `cfg(target_os)` ở chỗ khác, trừ `config.rs` và phần cửa sổ trong `src-tauri/src/overlay.rs`.
 
-**Vòng đời.** Đóng cửa sổ là hủy hẳn WebView, để lúc chạy ngầm không giữ một trình duyệt trong bộ nhớ; ứng dụng vẫn chạy. Vì vậy giao diện không được giữ thứ gì quan trọng: mở lại là nó hỏi Rust từ đầu. Chỉ "Thoát" ở khay mới tắt ứng dụng. Khởi động cùng máy thì chạy với `--hidden`: không tạo cửa sổ.
+**Vòng đời.** Đóng cửa sổ là hủy hẳn WebView, để lúc chạy ngầm không giữ một trình duyệt trong bộ nhớ; ứng dụng vẫn chạy. Vì vậy giao diện không được giữ thứ gì quan trọng: mở lại là nó hỏi Rust từ đầu. Chỉ "Thoát" ở khay mới tắt ứng dụng. Khởi động cùng máy thì chạy với `--hidden`: không tạo cửa sổ. Riêng khung nổi được dựng sẵn và ẩn đi, vì dựng lúc nhấn phím thì không kịp hiện ngay; cái giá là thêm khoảng 130 MB bộ nhớ.
 
 **Thêm một câu hiện ra** thì thêm vào cả `en` và `vi` trong `messages.ts`; thiếu là không qua được kiểm tra kiểu. Mã lỗi mới thì thêm cả vào `tests/contract/error-codes.json`.
 
@@ -65,10 +67,15 @@ Hướng phụ thuộc: `app → features → shared`, không đi ngược; `dep
 | IPC-03 | Lỗi ra giao diện chỉ có mã; dữ liệu sai dạng thành lỗi chung, không lộ chi tiết | "dữ liệu sai hợp đồng" trong `EngineStatus.test.tsx` |
 | ENG-01 | Mỗi lúc chỉ một engine; ứng dụng không đẩy engine đang chạy ra, và thay chỗ khi nó tắt | `it_uses_the_engine_already_running_and_takes_over_when_that_one_ends` |
 | ENG-02 | Chưa chạy được thì nói rõ vì sao, và tự chạy khi hết vướng | `a_port_taken_by_another_program_is_named_until_it_is_free` |
+| KEY-01 | Không chuỗi nhấn, nhả, hủy nào để micro mở mãi | `no_sequence_leaves_the_microphone_open` (3,2 triệu chuỗi), `cargo e2e keys` |
+| KEY-02 | Khóa màn hình, mất phím, máy ngủ: micro đóng, câu không mất, không dán | `crates/engine/src/dictation/tests.rs`, `sleep_waits_for_the_sentence_but_not_for_long`, `cargo e2e keys` |
+| OVL-01 | Đang thu là khung nổi hiện; khung nổi không bao giờ đổi cửa sổ đang dùng | `everything_but_hidden_is_visible`, `cargo e2e --app keys` |
+| OVL-02 | Chỉ khung nổi điều khiển được lượt nói; cửa sổ chính chỉ xem | `only_the_overlay_can_control_a_turn` |
+| PASTE-01 | Chỉ trả clipboard cũ sau khi ứng dụng đích đọc xong; không ai đọc thì giữ chữ lại | `cargo e2e paste` |
 | LOG-01 | Câu đã nói không có trong nhật ký hay số đo | `cargo e2e interruptions`, `cargo e2e --app interruptions` |
 | I18N-01 | Mọi câu, mọi mã lỗi có đủ tiếng Việt và tiếng Anh | `messages.test.ts` |
 
-Ba tiêu chí bắt buộc của sản phẩm (không mất câu, không mở micro ngầm, không dán nhầm) nằm ở [08](08-muc-tieu-ung-dung-desktop.md), mục 7; thêm vào bảng này khi có mã.
+Ba tiêu chí bắt buộc của sản phẩm (không mất câu, không mở micro ngầm, không dán nhầm) nằm ở [08](08-muc-tieu-ung-dung-desktop.md), mục 7.
 
 ## 4. Phiên bản
 
@@ -110,8 +117,8 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 
 ## 6. Giới hạn
 
-- **Chỉ chạy thử trên Linux với Hyprland** (mức từng phần: [10](10-ke-hoach-sprint.md), mục 3). Mã biên dịch được cho Windows và macOS, nhưng ở đó mở cửa sổ, dán chữ và phím báo "chưa hỗ trợ".
-- CI không chạy hai nhóm `hyprland` và `paste`, vì cần Hyprland. Đụng tới cửa sổ hay dán chữ thì phải tự chạy trên máy.
+- **Chỉ chạy thử trên Linux với Hyprland** (mức từng phần: [10](10-ke-hoach-sprint.md), mục 3). Windows và macOS đã có mã cho phím, dán chữ và khung nổi, mới qua bài thử trên máy của CI; mở cửa sổ chat ở đó còn báo "chưa hỗ trợ".
+- CI không chạy ba nhóm `hyprland`, `paste` và `keys`, vì cần Hyprland. Đụng tới cửa sổ, phím, khung nổi hay dán chữ thì phải tự chạy trên máy: `cargo e2e paste keys` và `pnpm build && cargo e2e --app keys`.
 - Chưa có thử tự động trên cửa sổ thật (WebdriverIO). Hướng dẫn xếp việc này trước lần phát hành đầu.
 - Chưa cài vì chưa cần: TanStack Router và Query, Tailwind, SQLx, tracing, Knip. Plugin Tauri đang dùng: `log`, `single-instance`, `autostart`; giao diện không được cấp quyền gọi cái nào.
 
@@ -135,7 +142,8 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 | Hướng dẫn | Dự án | Vì sao |
 |---|---|---|
 | Lưu dữ liệu quan hệ: SQLx là mặc định | `rusqlite` | Hướng dẫn cũng cho phép; ít truy vấn, và Handy đã chạy ổn |
-| Phím toàn hệ thống: plugin `global-shortcut` | `ashpd` trên Linux, `handy-keys` trên Windows, macOS | Cần cả lúc nhấn lẫn lúc nhả, và Wayland chỉ cho đi qua cổng hệ thống |
+| Phím toàn hệ thống: plugin `global-shortcut` | Trên Hyprland: giao thức `hyprland_global_shortcuts_v1`. Trên Windows, macOS: `handy-keys` | Cần cả lúc nhấn lẫn lúc nhả, đúng thứ tự và kèm giờ |
+| `unsafe` bị cấm trong cả workspace | `crates/native` được dùng, mọi khối phải ghi vì sao đúng | Lớp nổi của GTK, và vài câu hỏi với Windows, macOS không có thư viện an toàn nào. Hướng dẫn cho phép, miễn là tách riêng (mục 6.2) |
 
 ## 8. Tham khảo Handy
 
@@ -148,7 +156,7 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 | S3: giữ, chạm, chống rung phím | `transcription_coordinator.rs`, `shortcut/` | Chống rung 30 ms, đợi 50 ms sau khi nhả |
 | S3: phím trên macOS khi đang mở ô mật khẩu | `secure_input.rs` | macOS chặn phím của mọi ứng dụng nghe ngầm; không xử lý thì phím nói chết lặng |
 | S3: dán rồi trả lại clipboard | `paste_tx/` | **Chỉ có cho Windows và macOS.** Trên Linux họ vẫn chờ một khoảng cố định (`clipboard.rs`), ta phải tự làm |
-| S3: khung nổi | `overlay.rs` | Linux dùng `gtk-layer-shell`. macOS dùng `tauri-nspanel` lấy thẳng từ git, mà `deny.toml` của ta cấm nguồn git |
+| S3: khung nổi | `overlay.rs` | Linux dùng `gtk-layer-shell`. macOS dùng `tauri-nspanel`; họ lấy từ git, ta lấy bản 2.1.1 trên crates.io |
 | S3: khung nổi bị mờ (L-09) | `webkit_renderer.rs` | |
 | S4: lịch sử, nâng cấp dữ liệu | `managers/history.rs` | Có bài thử mở dữ liệu của bản mới hơn |
 | S6, S8: dựng và phát hành | `.github/workflows/release.yml` (gốc kho) | |

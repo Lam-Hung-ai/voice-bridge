@@ -1,14 +1,24 @@
-//! Linux với Hyprland. Cửa sổ chat ở `chat_windows`, clipboard và thông báo ở `user_desktop`; tệp này là phần gọi lệnh dùng chung.
+//! Linux với Hyprland. Cửa sổ chat ở `chat_windows`; clipboard, phím, thông báo ở `user_desktop`, `clipboard`, `keys`; tệp này là phần gọi lệnh dùng chung.
 
 mod chat_windows;
+mod clipboard;
+mod keys;
+#[allow(clippy::all, clippy::pedantic, reason = "mã sinh tự động")]
+mod protocol;
 mod user_desktop;
 
 use super::{DesktopError, Result, WindowId};
+use clipboard::Clipboard;
 use serde_json::Value;
 use std::io::Write;
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
 
-pub struct Hyprland;
+#[derive(Default)]
+pub struct Hyprland {
+    /// Chỉ nối khi cần dán lần đầu.
+    clipboard: Mutex<Option<Clipboard>>,
+}
 
 fn output(program: &'static str, args: &[&str]) -> Result<Vec<u8>> {
     let out = Command::new(program)

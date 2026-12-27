@@ -9,7 +9,7 @@ Trong tài liệu này, `vbctl` là `target/release/vbctl`. Đặt sẵn cho g�
 
 1. **Extension**: `chrome://extensions` → bật **Developer mode** và để nguyên → **Load unpacked** → chọn `ext/`. ID phải là `amhcioodpgpempepjkchdoaodfhaedjg`. Chỉ cần nạp ở **một** profile, là profile đã đăng nhập các trang.
 2. **Quyền micro**: mở từng trang một lần, bấm nút đọc chính tả, chọn Cho phép.
-3. **Phím tắt**: thêm vào `~/.config/hypr/bindings.lua` rồi chạy `hyprctl reload` và `hyprctl configerrors`. Sửa đường dẫn cho đúng:
+3. **Phím tắt**: dùng ứng dụng desktop thì **bỏ qua bước này**, ứng dụng tự nhận `F9` (chỉ cần dòng `hl.monitor`). Chỉ dùng `vbctl` thì cũng vậy, `vbctl serve` tự nhận phím. Muốn tự gán phím trong Hyprland thì thêm vào `~/.config/hypr/bindings.lua` rồi chạy `hyprctl reload` và `hyprctl configerrors`. Sửa đường dẫn cho đúng:
    ```lua
    local webstt = os.getenv("HOME") .. "/code/voice-bridge/target/release/vbctl"
    o.bind_hold("F9", "Dictate with web chat (hold)", webstt .. " press", "Insert dictated text", webstt .. " release")
@@ -39,11 +39,18 @@ Về lại bản Rust: đổi dòng đó lại, `hyprctl reload`, `Ctrl+C` trong
 | `! …` | Có vấn đề, thường đã tự xử lý bằng cách thử lại |
 
 ### Bằng ứng dụng desktop, không cần tmux
-Mở ứng dụng là engine chạy bên trong nó, và Claude, Grok tự mở ở cửa sổ ẩn. F9 vẫn gọi `vbctl press`, `vbctl release` như cũ.
+Mở ứng dụng là engine chạy bên trong nó, và Claude, Grok tự mở ở cửa sổ ẩn.
+
+**Phím.** Giữ `F9` để nói, nhả là ra chữ. Chạm hai lần để nói rảnh tay, chạm nữa để dừng. `Esc` khi đang nghe là hủy.
+- `bindings.lua` còn dòng gán `F9` cho `vbctl` thì ứng dụng **không giành phím**, và nói rõ điều đó trong cửa sổ của nó. Cách đó vẫn nói được, kể cả chạm hai lần, nếu `vbctl` được dựng từ sprint 3 trở đi. Xóa dòng `o.bind_hold("F9", …)` là ứng dụng tự nhận phím ngay, không phải mở lại.
+- Đổi phím: sửa `talkKey` trong `~/.config/voice-bridge/settings.json` rồi mở lại ứng dụng. Ví dụ `"talkKey": "Ctrl+Alt+Space"`.
+- Phím bị ứng dụng khác chiếm: dùng "Nói rảnh tay / Dừng" ở khay, hoặc gán một phím bất kỳ cho `vbctl toggle`.
+
+**Khung nổi** ở giữa cạnh dưới: sóng âm chỉ nhảy khi micro có tiếng. Vừa hủy thì có "Hoàn tác", lỗi thì có "Thử lại", đều không phải nói lại. "Chữ đã nằm trong clipboard" nghĩa là cửa sổ đã đổi, màn hình đang khóa, hoặc không có ô nào nhận chữ.
 
 - **Đóng cửa sổ thì ứng dụng vẫn chạy.** Muốn tắt hẳn: biểu tượng ở khay → Thoát; micro và các cửa sổ chat đóng theo.
 - **Khởi động cùng máy:** bật ở menu khay.
-- **`vbctl` mà F9 gọi nên cùng bản với ứng dụng.** Bản dựng trước ngày 27/12/2026 vẫn nhấn, nhả và dán được, nhưng không báo "có thể thiếu chữ", và `toggle`, `stats` không đọc được khóa mới. Dựng lại: `cargo build --release -p voice-bridge-engine` ở thư mục mà F9 trỏ tới.
+- **`vbctl` mà F9 gọi nên cùng bản với ứng dụng.** Bản dựng trước sprint 3 vẫn nhấn, nhả và dán được, và khung nổi vẫn hiện, nhưng không có chạm hai lần; bản dựng trước ngày 27/12/2026 còn không báo "có thể thiếu chữ", và `toggle`, `stats` không đọc được khóa mới. Dựng lại: `cargo build --release -p voice-bridge-engine` ở thư mục mà F9 trỏ tới.
 - `vbctl serve` đang chạy thì ứng dụng dùng cái đó. Tắt nó đi (`Ctrl+C` trong tab `server`) thì khoảng một giây sau ứng dụng thay chỗ.
 - Nhật ký ở `~/.local/state/voice-bridge/logs/voice-bridge.log`.
 

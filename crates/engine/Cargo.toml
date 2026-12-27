@@ -25,9 +25,22 @@ tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "
 tokio-tungstenite = "0.30.0"
 voice-bridge-core.workspace = true
 
+# Phím và clipboard trên Linux đi thẳng qua Wayland, không qua chương trình phụ: có giờ của từng phím, và biết ai đọc clipboard.
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1.1.7", features = ["event", "pipe", "time"] }
+wayland-backend = "0.3.17"
+wayland-client = "0.31.15"
+wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
+wayland-scanner = "0.31.11"
+zbus = { version = "5.19.0", default-features = false, features = ["blocking-api", "tokio"] } # logind báo máy sắp ngủ
+
 # Linux thu bằng pw-record, xem src/mic/pipewire.rs.
 [target.'cfg(not(target_os = "linux"))'.dependencies]
+clipboard-rs = "0.3.6" # giữ được chữ, HTML, RTF, ảnh và tệp
+enigo = "0.6.1" # gửi phím dán
+handy-keys = "0.3.6" # có cả nhấn, nhả và giữ phím lại cho riêng ta
 handy-recorder = "0.1.2"
+voice-bridge-native.workspace = true
 
 [lints]
 workspace = true

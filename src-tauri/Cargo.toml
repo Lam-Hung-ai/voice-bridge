@@ -18,12 +18,20 @@ tauri-build = { version = "2.8.1", features = [] }
 [dependencies]
 log = "0.4.35"
 sys-locale = "0.3.2" # ngôn ngữ của hệ điều hành, cho khay và giao diện
-tauri = { version = "2.13.1", features = ["tray-icon"] }
+serde = { workspace = true }
+tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] } # macos-private-api: nền trong suốt của khung nổi
 tauri-plugin-autostart = "2.7.0"
 tauri-plugin-log = "2.10.2"
 tauri-plugin-single-instance = "2.5.5"
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["macros", "signal", "sync"] }
 voice-bridge-engine.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+voice-bridge-native.workspace = true
+
+# Khung nổi là bảng không kích hoạt ứng dụng; Tauri chưa có sẵn.
+[target.'cfg(target_os = "macos")'.dependencies]
+tauri-nspanel = "2.1.1"
 
 [dev-dependencies]
 serde_json.workspace = true
