@@ -6,6 +6,7 @@ mod keys;
 mod latency;
 mod nested;
 mod paste;
+mod pointer;
 mod site;
 mod speech;
 
@@ -56,6 +57,8 @@ pub struct Suite {
     pub engine: Vec<String>,
     /// Bản mã khác, chỉ để so.
     pub old: bool,
+    /// Engine chạy trong ứng dụng desktop, nên có khung nổi.
+    pub in_app: bool,
 }
 
 impl Suite {
@@ -145,6 +148,7 @@ fn plan() -> Res<Option<Plan>> {
             exe,
             engine,
             old,
+            in_app,
         },
         runs,
     }))

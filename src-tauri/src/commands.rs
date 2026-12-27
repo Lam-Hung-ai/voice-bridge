@@ -1,7 +1,11 @@
 //! Ranh giới với giao diện: mỗi lệnh ở đây phải có trong `build.rs` và `capabilities/`.
 
+use serde::{Deserialize, Serialize};
 use tauri::State;
 use tokio::sync::watch;
+use voice_bridge_engine::Fail;
+use voice_bridge_engine::client::Client;
+use voice_bridge_engine::dictation::Command;
 use voice_bridge_engine::settings::InterfaceLanguage;
 use voice_bridge_engine::state::EngineView;
 
@@ -14,4 +18,38 @@ pub fn engine_view(views: State<'_, watch::Receiver<EngineView>>) -> EngineView 
 #[tauri::command]
 pub fn interface_language(language: State<'_, InterfaceLanguage>) -> InterfaceLanguage {
     *language
+}
+
+/// Những gì nút trên khung nổi làm được. Nhấn và nhả phím không đi qua giao diện.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TalkAction {
+    Cancel,
+    Finish,
+    Again,
+}
+
+/// Giao diện chỉ nhận mã lỗi, không nhận chi tiết.
+#[derive(Debug, Serialize)]
+pub struct CommandError {
+    code: &'static str,
+}
+
+impl From<Fail> for CommandError {
+    fn from(e: Fail) -> Self {
+        Self {
+            code: e.code.as_str(),
+        }
+    }
+}
+
+/// Trả về ngay khi engine nhận lệnh; việc xảy ra sau đó tới bằng sự kiện `engine-view`.
+#[tauri::command]
+pub async fn talk(action: TalkAction, client: State<'_, Client>) -> Result<(), CommandError> {
+    let command = match action {
+        TalkAction::Cancel => Command::Cancel,
+        TalkAction::Finish => Command::Finish,
+        TalkAction::Again => Command::Again,
+    };
+    Ok(client.talk(command).await?)
 }

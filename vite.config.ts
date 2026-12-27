@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
+  build: { rolldownOptions: { input: ["index.html", "overlay.html"] } }, // mỗi cửa sổ một tệp
   clearScreen: false, // không xóa lỗi Rust khỏi màn hình
   server: {
     port: 1420, // phải khớp devUrl trong tauri.conf.json

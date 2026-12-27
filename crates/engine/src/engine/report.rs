@@ -68,7 +68,8 @@ impl State {
         let processing = self
             .unfinished
             .iter()
-            .find(|t| t.stopped_at.get().is_some());
+            // Lượt đã bỏ còn phải đợi trang dọn xong, nhưng không ai chờ chữ của nó.
+            .find(|t| t.stopped_at.get().is_some() && !t.cancelled.get());
         // Đọc từ tệp là việc của dòng lệnh, không phải người dùng đang nói.
         let overlay = if recording.is_some_and(|t| t.file.is_none()) {
             Overlay::Listening {

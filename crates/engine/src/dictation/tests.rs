@@ -298,6 +298,8 @@ async fn a_tap_opens_nothing_and_reminds_a_few_times() {
                 b.overlay(Overlay::Hidden).await;
             }
             b.microphone_closes().await;
+            let state = b.until(|_| true).await;
+            assert_eq!(state.processing, None, "không ai chờ chữ của lượt đã bỏ");
         }
         assert!(b.pasted().is_empty() && b.copied().is_empty());
     })

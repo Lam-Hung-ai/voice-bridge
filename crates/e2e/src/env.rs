@@ -1,6 +1,7 @@
 //! Môi trường tách riêng cho một nhóm thử: PipeWire, màn hình ảo, trình duyệt, engine, cổng và thư mục đều của riêng nó.
 //! Nhờ vậy các nhóm chạy song song được và không đụng máy thật.
 
+use crate::pointer::Pointer;
 use crate::site::{self, Log};
 use crate::{Res, Suite, lock, pause};
 use serde_json::{Value, json};
@@ -537,6 +538,24 @@ impl<'a> Env<'a> {
 
     pub fn path(&self, name: &str) -> String {
         self.shared.dir.join(name).display().to_string()
+    }
+
+    /// Chuột ảo trong Hyprland riêng.
+    pub fn pointer(&self) -> Res<Pointer> {
+        let screen = self
+            .cli
+            .vars
+            .iter()
+            .rev()
+            .find(|(name, _)| name == "WAYLAND_DISPLAY");
+        let screen = screen.and_then(|(_, value)| value.as_deref());
+        Pointer::connect(
+            &self
+                .shared
+                .dir
+                .join("rt")
+                .join(screen.ok_or("không có Wayland")?),
+        )
     }
 
     pub fn socket(&self) -> String {

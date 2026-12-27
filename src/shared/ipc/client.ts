@@ -17,10 +17,14 @@ function check<T>(raw: unknown, schema: z.ZodType<T>, from: string): T {
 }
 
 /** Gọi một lệnh Rust và kiểm tra dữ liệu trả về. Mọi thất bại đều thành {@link IpcError}. */
-export async function call<T>(command: string, reply: z.ZodType<T>): Promise<T> {
+export async function call<T>(
+  command: string,
+  reply: z.ZodType<T>,
+  args?: Record<string, unknown>,
+): Promise<T> {
   let raw: unknown;
   try {
-    raw = await invoke(command);
+    raw = await invoke(command, args);
   } catch (cause) {
     throw new IpcError(command, { cause });
   }

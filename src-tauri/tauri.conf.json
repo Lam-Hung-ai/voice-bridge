@@ -20,10 +20,29 @@
         "height": 560,
         "minWidth": 360,
         "minHeight": 320
+      },
+      {
+        "label": "overlay",
+        "url": "overlay.html",
+        "create": false,
+        "title": "Voice bridge",
+        "width": 250,
+        "height": 44,
+        "alwaysOnTop": true,
+        "decorations": false,
+        "focus": false,
+        "focusable": false,
+        "resizable": false,
+        "shadow": false,
+        "skipTaskbar": true,
+        "transparent": true,
+        "visible": false,
+        "visibleOnAllWorkspaces": true
       }
     ],
+    "macOSPrivateApi": true,
     "security": {
-      "capabilities": ["main"],
+      "capabilities": ["main", "overlay"],
       "csp": {
         "default-src": "'self'",
         "connect-src": "ipc: http://ipc.localhost",

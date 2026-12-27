@@ -20,6 +20,9 @@ tokio = { workspace = true, features = ["rt", "signal"] }
 # WebSocket chạy đồng bộ, cho trang giả và DevTools. Đã có sẵn trong cây thư viện qua tokio-tungstenite.
 tungstenite = "0.30.0"
 voice-bridge-core.workspace = true
+# Chuột ảo, để bấm nút trên khung nổi trong Hyprland riêng.
+wayland-client = "0.31.15"
+wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
 
 [lints]
 workspace = true

@@ -6,7 +6,12 @@ import { expect, test } from "vitest";
 import states from "../../../tests/contract/engine-state.json";
 import views from "../../../tests/contract/engine-view.json";
 import { messages, MessagesContext } from "../../shared/i18n";
-import { engineStateSchema, engineViewSchema, type EngineState } from "./engine-view";
+import {
+  engineStateSchema,
+  engineViewSchema,
+  type EngineState,
+  type KeyStatus,
+} from "../../shared/ipc/engine-view";
 import { EngineStatus } from "./index";
 
 const text = messages.vi;
@@ -16,6 +21,8 @@ const idle: EngineState = {
   recording: null,
   processing: null,
   lastTurn: null,
+  talkKey: { shortcut: "F9", status: { kind: "ready" } },
+  overlay: { kind: "hidden" },
 };
 const running = (change: Partial<EngineState>) => ({
   kind: "running",
@@ -40,9 +47,9 @@ test("đọc đúng mọi mẫu mà Rust gửi, không mất trường nào", ()
 
 test("hiện trạng thái lúc mở, rồi đổi theo sự kiện", async () => {
   show(() => running({}));
-  expect(await screen.findByText(text.ready)).toBeVisible();
+  expect(await screen.findByText(text.ready("F9"))).toBeVisible();
 
-  await change(running({ recording: { turn: 1, elapsedMs: 40, level: 0.3 } }));
+  await change(running({ recording: { turn: 1, elapsedMs: 40, level: 0.3, endsInMs: null } }));
   expect(screen.getByRole("status")).toHaveTextContent(text.listening);
 
   await change(running({ processing: { turn: 1 } }));
@@ -50,7 +57,7 @@ test("hiện trạng thái lúc mở, rồi đổi theo sự kiện", async () =
 });
 
 test("nói câu sau khi câu trước còn xử lý thì báo đang nghe", async () => {
-  const recording = { turn: 2, elapsedMs: 0, level: 0 };
+  const recording = { turn: 2, elapsedMs: 0, level: 0, endsInMs: null };
   show(() => running({ recording, processing: { turn: 1 } }));
   expect(await screen.findByText(text.listening)).toBeVisible();
 });
@@ -64,7 +71,7 @@ test("trạng thái cũ tới muộn không đè lên lần đổi mới hơn", 
     answer({ kind: "starting" });
     await Promise.resolve();
   });
-  expect(screen.getByText(text.ready)).toBeVisible();
+  expect(screen.getByText(text.ready("F9"))).toBeVisible();
 });
 
 test("liệt kê từng trang và trạng thái của nó", async () => {
@@ -81,7 +88,7 @@ test("liệt kê từng trang và trạng thái của nó", async () => {
     `claude.ai${text.source.opening}`,
     `grok.com${text.source.noDictation}`,
   ]);
-  expect(screen.queryByText(text.ready)).toBeNull();
+  expect(screen.queryByText(text.ready("F9"))).toBeNull();
 });
 
 test.each([
@@ -95,6 +102,18 @@ test.each([
 ])("chưa nói được thì nói rõ vì sao: %j", async (view, reason) => {
   show(() => view);
   expect(await screen.findByRole("alert")).toHaveTextContent(reason);
+});
+
+test.each<[KeyStatus, string]>([
+  [{ kind: "taken", by: "Ghi màn hình" }, text.talkKey.taken("F9", "Ghi màn hình")],
+  [{ kind: "needsPermission" }, text.talkKey.needsPermission("F9")],
+  [{ kind: "blocked" }, text.talkKey.blocked("F9")],
+  [{ kind: "lost" }, text.talkKey.lost("F9")],
+  [{ kind: "unsupported" }, text.talkKey.unsupported("F9")],
+])("phím nói chưa dùng được thì nói rõ vì sao, không bảo giữ phím: %j", async (status, reason) => {
+  show(() => running({ talkKey: { shortcut: "F9", status } }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(reason);
+  expect(screen.queryByText(text.ready("F9"))).toBeNull();
 });
 
 test.each([

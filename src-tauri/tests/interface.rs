@@ -7,14 +7,15 @@
     reason = "bài thử: hỏng thì panic là đúng"
 )]
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::sync::mpsc;
 use std::time::Duration;
 use tauri::ipc::{CallbackFn, InvokeBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
-use tauri::{App, Listener};
+use tauri::{App, Listener, Manager};
 use tokio::sync::watch;
+use voice_bridge_engine::client::Client;
 use voice_bridge_engine::settings::InterfaceLanguage;
 use voice_bridge_engine::state::EngineView;
 use voice_bridge_lib::{assemble, connect_interface};
@@ -26,20 +27,33 @@ fn app() -> (App<MockRuntime>, watch::Sender<EngineView>) {
         .build(tauri::generate_context!())
         .unwrap();
     let (send, views) = watch::channel(EngineView::Starting);
-    connect_interface(app.handle(), views, InterfaceLanguage::Vi);
+    // Không có engine nào ở đây: lệnh gửi đi phải thành mã lỗi, không treo.
+    let nowhere = std::env::temp_dir().join("voice-bridge-interface-test.sock");
+    let client = Client::new(nowhere);
+    connect_interface(app.handle(), views, client, InterfaceLanguage::Vi);
     (app, send)
 }
 
 fn call(app: &App<MockRuntime>, window: &str, command: &str) -> Result<Value, Value> {
-    let webview = tauri::WebviewWindowBuilder::new(app, window, Default::default())
-        .build()
-        .unwrap();
+    call_with(app, window, command, json!({}))
+}
+
+fn call_with(
+    app: &App<MockRuntime>,
+    window: &str,
+    command: &str,
+    args: Value,
+) -> Result<Value, Value> {
+    let webview = app.get_webview_window(window).unwrap_or_else(|| {
+        let new = tauri::WebviewWindowBuilder::new(app, window, Default::default());
+        new.build().unwrap()
+    });
     let request = InvokeRequest {
         cmd: command.into(),
         callback: CallbackFn(0),
         error: CallbackFn(1),
         url: "tauri://localhost".parse().unwrap(),
-        body: InvokeBody::default(),
+        body: InvokeBody::Json(args),
         headers: Default::default(),
         invoke_key: INVOKE_KEY.to_string(),
     };
@@ -68,6 +82,23 @@ fn every_change_reaches_the_interface_and_can_be_asked_for() {
 fn the_interface_is_told_which_language_to_use() {
     let (app, _engine) = app();
     assert_eq!(call(&app, "main", "interface_language"), Ok("vi".into()));
+}
+
+#[test]
+fn the_buttons_reach_the_engine_and_only_know_error_codes() {
+    let (app, _engine) = app();
+    let press = |action: &str| call_with(&app, "overlay", "talk", json!({"action": action}));
+    assert_eq!(press("cancel"), Err(json!({"code": "ENGINE_NOT_RUNNING"})));
+    let refused = press("press").unwrap_err();
+    assert!(refused.to_string().contains("unknown variant"), "{refused}");
+}
+
+/// Cửa sổ chính chỉ được xem, không điều khiển được micro.
+#[test]
+fn only_the_overlay_can_control_a_turn() {
+    let (app, _engine) = app();
+    let e = call_with(&app, "main", "talk", json!({"action": "finish"})).unwrap_err();
+    assert!(e.to_string().contains("not allowed"), "{e}");
 }
 
 #[test]

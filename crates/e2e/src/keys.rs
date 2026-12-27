@@ -112,6 +112,11 @@ pub fn talking(e: &mut Env, _: &Group) -> Res {
 
     hold_to_talk(&d, &terminal, &browser)?;
     taps(&d)?;
+    if e.suite.in_app {
+        the_overlay_never_takes_the_focus(&d, &terminal)?;
+    } else {
+        e.say("    (không có khung nổi: chạy với --app để thử)");
+    }
     cancelling(&d)?;
     focus(e, &terminal)?;
     moving_away(&d, &terminal, &browser)?;
@@ -191,6 +196,84 @@ fn taps(d: &Desk) -> Res {
         still && ends_like(&said.text, got.trim_end()),
         format!("{got:?} | {}", said.text),
     );
+    Ok(())
+}
+
+/// Khung nổi đang hiện ở đâu, theo chính Hyprland.
+fn shown_at(d: &Desk) -> Option<(i64, i64, i64, i64)> {
+    let layers = d.e.cli.tool("hyprctl", &["layers", "-j"]).ok()?;
+    let layers: Value = serde_json::from_str(&layers).ok()?;
+    let monitors = layers.as_object()?.values();
+    let levels = monitors.filter_map(|m| m["levels"].as_object());
+    let mut all = levels.flat_map(|l| l.values().filter_map(Value::as_array).flatten());
+    let ours = all.find(|l| l["namespace"] == "voice-bridge")?;
+    let number = |name: &str| ours[name].as_i64();
+    Some((number("x")?, number("y")?, number("w")?, number("h")?))
+}
+
+fn the_overlay_never_takes_the_focus(d: &Desk, terminal: &str) -> Res {
+    const TIMES: usize = 50;
+    let e = d.e;
+    let (mut shown, mut hidden, mut focused) = (0, 0, 0);
+    for _ in 0..TIMES {
+        d.keys("-P F9 -s 20 -p F9")?;
+        shown += usize::from(shown_at(d).is_some());
+        focused += usize::from(active(e).as_deref() == Some(terminal));
+        pause(560); // một cú chạm hết hạn sau 500 ms
+        hidden += usize::from(shown_at(d).is_none());
+        focused += usize::from(active(e).as_deref() == Some(terminal));
+    }
+    e.check(
+        "khung nổi hiện và ẩn 50 lần: cửa sổ đang dùng không đổi",
+        shown == TIMES && hidden == TIMES && focused == 2 * TIMES,
+        format!(
+            "hiện {shown}, ẩn {hidden}, đúng cửa sổ {focused}/{}",
+            2 * TIMES
+        ),
+    );
+
+    d.keys("-P F9 -s 60 -p F9 -s 90 -P F9 -s 60 -p F9")?;
+    d.until("nói rảnh tay", overlay("listening"))?;
+    d.keys("abc")?;
+    let got = d.received(1000)?;
+    e.check(
+        "đang hiện khung nổi, gõ phím vẫn vào terminal",
+        got == "abc",
+        format!("{got:?}"),
+    );
+    let mut said = say_aloud(e, 7, 52)?;
+    said.finish()?;
+    let (x, y, w, h) = shown_at(d).ok_or("không thấy khung nổi")?;
+    click(d, x + w - 47, y + h / 2)?; // nút ✓ ở bên phải
+    let got = d.received(5000)?;
+    e.check(
+        "bấm ✓ trên khung nổi: ra chữ ở đúng cửa sổ đang dùng",
+        ends_like(&said.text, got.trim_end()) && active(e).as_deref() == Some(terminal),
+        format!("{got:?} | {}", said.text),
+    );
+
+    d.keys("-P F9 -s 60 -p F9 -s 90 -P F9 -s 60 -p F9")?;
+    d.until("nói rảnh tay", overlay("listening"))?;
+    pause(300);
+    let (x, y, w, h) = shown_at(d).ok_or("không thấy khung nổi")?;
+    click(d, x + w - 84, y + h / 2)?; // nút ✕ ngay bên trái nó
+    let cancelled = d.until("đã hủy", overlay("cancelled"));
+    e.check(
+        "bấm ✕ trên khung nổi: hủy",
+        cancelled.is_ok() && !d.listening()?,
+        "",
+    );
+    d.received(300)?;
+    Ok(())
+}
+
+/// Tọa độ theo màn hình của Hyprland riêng.
+fn click(d: &Desk, x: i64, y: i64) -> Res {
+    let to = format!("hl.dsp.cursor.move({{ x = {x}, y = {y} }})");
+    d.e.cli.tool("hyprctl", &["dispatch", &to])?;
+    pause(150);
+    d.e.pointer()?.click()?;
+    pause(150);
     Ok(())
 }
 

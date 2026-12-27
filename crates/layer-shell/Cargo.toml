@@ -1,0 +1,26 @@
+[package]
+name = "voice-bridge-layer-shell"
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Keeps a GTK window floating above everything without ever taking the keyboard. Linux only; calls libgtk-layer-shell."
+
+# Phải cùng bản GTK với Tauri. Thư viện `gtk-layer-shell` trên crates.io đã ngừng bảo trì và dừng ở GTK 0.18.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19.0"
+
+# Crate duy nhất được dùng `unsafe`, nên không thừa hưởng lint chung (chỗ đó cấm hẳn). Mỗi khối phải nói vì sao đúng.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+dbg_macro = "warn"
+expect_used = "warn"
+multiple_unsafe_ops_per_block = "deny"
+panic = "warn"
+todo = "warn"
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "warn"
