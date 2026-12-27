@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use tokio::time::sleep;
 use voice_bridge_engine::client::{ClientError, call};
 use voice_bridge_engine::config::{self, Config};
-use voice_bridge_engine::desktop::{self, ChatWindow, Desktop};
+use voice_bridge_engine::desktop::{self, ChatWindow, UserDesktop};
 
 const HELP: &str = "\
 vbctl: nói -> web chat -> chữ.
@@ -301,14 +301,14 @@ fn close(sites: &[&str]) -> Outcome {
 // ---------- phím tắt và chèn chữ ----------
 
 /// Thông báo chỉ để người dùng biết; không hiện được cũng không làm hỏng lượt nói.
-fn tell(desktop: &dyn Desktop, title: &str, body: &str, millis: u32) {
+fn tell(desktop: &dyn UserDesktop, title: &str, body: &str, millis: u32) {
     if let Err(e) = desktop.notify(title, body, millis) {
         eprintln!("không hiện được thông báo: {e}");
     }
 }
 
 /// `false`: người dùng đã sang cửa sổ khác nên không dán bừa, chữ nằm ở clipboard.
-fn insert(desktop: &dyn Desktop, text: &str, target: Option<String>) -> Result<bool, String> {
+fn insert(desktop: &dyn UserDesktop, text: &str, target: Option<String>) -> Result<bool, String> {
     let same = desktop.active_window() == target;
     let done = if same {
         desktop.paste(text)

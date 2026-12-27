@@ -2,7 +2,7 @@
 
 use crate::client::{MAX_LINE, name};
 use crate::config::{Config, beside};
-use crate::desktop::{self, Desktop};
+use crate::desktop::{self, ChatWindows};
 use crate::engine::Engine;
 use crate::turn::{error, object};
 use futures_util::{SinkExt, StreamExt};
@@ -32,7 +32,7 @@ pub async fn serve(config: Config, stop: impl Future<Output = ()>) -> io::Result
 
 async fn run(
     config: Config,
-    desktop: Arc<dyn Desktop>,
+    windows: Arc<dyn ChatWindows>,
     stop: impl Future<Output = ()>,
 ) -> io::Result<()> {
     // Giữ khóa suốt đời tiến trình; hệ điều hành tự nhả khi tiến trình chết kiểu gì cũng vậy.
@@ -46,7 +46,7 @@ async fn run(
             )
         })?;
     let local = listen(&config)?;
-    let engine = Rc::new(Engine::new(config, desktop));
+    let engine = Rc::new(Engine::new(config, windows));
 
     let e = Rc::clone(&engine);
     spawn_local(async move {

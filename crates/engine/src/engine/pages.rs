@@ -175,12 +175,12 @@ impl Engine {
             }
             s.poked.insert(slot, Instant::now());
         }
-        let (desktop, windows) = (Arc::clone(&self.desktop), self.config.windows_file());
+        let (chat, saved) = (Arc::clone(&self.windows), self.config.windows_file());
         let (h, k) = (host.to_owned(), key.to_owned());
         let done = spawn_blocking(move || {
             let known: HashMap<String, String> =
-                serde_json::from_slice(&std::fs::read(windows).ok()?).ok()?;
-            Some(desktop.press_key(known.get(&h)?, &k))
+                serde_json::from_slice(&std::fs::read(saved).ok()?).ok()?;
+            Some(chat.press_key(known.get(&h)?, &k))
         })
         .await;
         let Ok(Some(done)) = done else {

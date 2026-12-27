@@ -8,7 +8,7 @@ mod pages;
 
 use crate::Object;
 use crate::config::Config;
-use crate::desktop::Desktop;
+use crate::desktop::ChatWindows;
 use crate::turn::{Attempt, Fail, Mode, Turn, object};
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -54,7 +54,7 @@ struct State {
 
 pub struct Engine {
     pub config: Config,
-    desktop: Arc<dyn Desktop>,
+    windows: Arc<dyn ChatWindows>,
     state: RefCell<State>,
     /// Một lượt điều khiển trang tại một thời điểm; lượt sau vẫn đang được thu.
     page: Mutex<()>,
@@ -82,13 +82,13 @@ fn millis(d: Duration) -> Value {
 }
 
 impl Engine {
-    pub fn new(config: Config, desktop: Arc<dyn Desktop>) -> Self {
+    pub fn new(config: Config, windows: Arc<dyn ChatWindows>) -> Self {
         let seed = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_millis() as u64);
         Self {
             config,
-            desktop,
+            windows,
             state: RefCell::new(State {
                 seq: seed, // số lượt không trùng với lần chạy trước mà trang còn nhớ
                 ..State::default()
@@ -286,16 +286,7 @@ mod tests {
         allowed: AtomicBool,
     }
 
-    impl Desktop for SlowKeys {
-        fn active_window(&self) -> Option<WindowId> {
-            None
-        }
-        fn paste(&self, _: &str) -> Done<()> {
-            unreachable!()
-        }
-        fn copy(&self, _: &str) -> Done<()> {
-            unreachable!()
-        }
+    impl ChatWindows for SlowKeys {
         fn press_key(&self, window: &WindowId, key: &str) -> Done<()> {
             while !self.allowed.load(Ordering::Relaxed) {
                 std::thread::sleep(Duration::from_millis(1));
@@ -315,12 +306,6 @@ mod tests {
         fn release_hidden(&self) -> Done<()> {
             unreachable!()
         }
-        fn notify(&self, _: &str, _: &str, _: u32) -> Done<()> {
-            unreachable!()
-        }
-        fn dismiss_notification(&self) -> Done<()> {
-            unreachable!()
-        }
     }
 
     /// Nạp lại tiện ích, F24 mở khóa âm thanh, phím trang xin: không ai chờ ba việc này, nhưng cả ba phải chạy tới cùng.
@@ -336,7 +321,10 @@ mod tests {
         };
         std::fs::write(config.windows_file(), r#"{"x":"0x1"}"#).unwrap();
         let keys = Arc::new(SlowKeys::default());
-        let engine = Rc::new(Engine::new(config, Arc::clone(&keys) as Arc<dyn Desktop>));
+        let engine = Rc::new(Engine::new(
+            config,
+            Arc::clone(&keys) as Arc<dyn ChatWindows>,
+        ));
         let (tx, mut to_extension) = unbounded_channel();
         let conn = engine.connected(tx);
         let from_page = |m: Value| engine.on_message(conn, m.as_object().unwrap().clone());

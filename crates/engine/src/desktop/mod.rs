@@ -1,5 +1,5 @@
-//! Những gì phải nhờ hệ điều hành: cửa sổ, clipboard, phím, thông báo. Thêm hệ điều hành mới là thêm một `impl Desktop`,
-//! phần còn lại của ứng dụng không đổi.
+//! Những gì phải nhờ hệ điều hành: cửa sổ, clipboard, phím, thông báo. Thêm hệ điều hành mới là thêm một kiểu
+//! có đủ `ChatWindows` và `UserDesktop`, phần còn lại của ứng dụng không đổi.
 
 #[cfg(target_os = "linux")]
 mod hyprland;
@@ -35,16 +35,8 @@ pub struct ChatWindow<'a> {
     pub needs_frames: bool,
 }
 
-/// Mọi hàm đều có thể mất vài chục ms: không gọi thẳng trên luồng của engine.
-pub trait Desktop: Send + Sync {
-    /// Cửa sổ đang nhận phím.
-    fn active_window(&self) -> Option<WindowId>;
-
-    /// Dán vào cửa sổ đang nhận phím, rồi trả lại clipboard cũ.
-    fn paste(&self, text: &str) -> Result<()>;
-
-    fn copy(&self, text: &str) -> Result<()>;
-
+/// Cửa sổ của các trang chat. Mọi hàm đều có thể mất vài chục ms: không gọi thẳng trên luồng của engine.
+pub trait ChatWindows: Send + Sync {
     /// Gửi một phím thật tới cửa sổ, kể cả đang ẩn, mà không đổi cửa sổ người dùng đang dùng.
     fn press_key(&self, window: &WindowId, key: &str) -> Result<()>;
 
@@ -58,12 +50,27 @@ pub trait Desktop: Send + Sync {
 
     /// Dọn những thứ chỉ cần khi còn cửa sổ ẩn.
     fn release_hidden(&self) -> Result<()>;
+}
+
+/// Phần màn hình làm việc của người dùng: họ đang ở đâu, clipboard, thông báo. Cũng chậm như trên.
+pub trait UserDesktop: Send + Sync {
+    /// Cửa sổ đang nhận phím.
+    fn active_window(&self) -> Option<WindowId>;
+
+    /// Dán vào cửa sổ đang nhận phím, rồi trả lại clipboard cũ.
+    fn paste(&self, text: &str) -> Result<()>;
+
+    fn copy(&self, text: &str) -> Result<()>;
 
     /// Một thông báo duy nhất, cập nhật tại chỗ. `millis` = 0: giữ tới khi được thay.
     fn notify(&self, title: &str, body: &str, millis: u32) -> Result<()>;
 
     fn dismiss_notification(&self) -> Result<()>;
 }
+
+/// Một hệ điều hành phải làm đủ cả hai phần.
+pub trait Desktop: ChatWindows + UserDesktop {}
+impl<T: ChatWindows + UserDesktop> Desktop for T {}
 
 pub fn detect() -> Arc<dyn Desktop> {
     #[cfg(target_os = "linux")]
