@@ -212,7 +212,7 @@ Các số trên đo ngày 26/12/2026, mỗi dòng 20 lượt.
 
 - Trang đứng liền quá khoảng 200 ms vẫn hụt tiếng.
 - Trang nối WebAudio **sau khi** ta đã bắt đầu gửi tiếng thì đoạn trước đó mất, và phần nạp trước không vào được bộ đệm. Từ lượt thứ hai trở đi `untilHearing()` nhớ là trang có dùng WebAudio nên đợi; lượt đầu tiên trên một trang mới thì chưa biết.
-- Lượt đầu trên một trang hay đứng có thể bị đứt một từ, vì đệm chưa kịp học. **Từ 27/12/2026 engine tự giữ đệm 240 ms cho câu đầu tiên sau khi mở trang** (`Pacer::for_fresh_page`), không đổi extension. Trước đó câu này bắt đầu với đệm chỉ 60 ms: trang mở micro chậm nên tiếng dồn sẵn được tính là đệm, trong khi nó đi thành nhiều tin và trang có thể đứng ngay sau tin đầu. Đo trên 24 máy CI, mỗi câu một Chromium mới: 2/672 câu hỏng với cách cũ, 0/1342 với đệm dày.
+- Lượt đầu trên một trang hay đứng có thể bị đứt một từ, vì đệm chưa kịp học. **Từ 27/12/2026 engine tự giữ đệm 240 ms cho câu đầu tiên sau khi mở trang** (`Pacer::for_fresh_page`), không đổi extension. Trước đó câu này bắt đầu với đệm chỉ 60 ms: trang mở micro chậm nên tiếng dồn sẵn được tính là đệm, trong khi nó đi thành nhiều tin và trang có thể đứng ngay sau tin đầu. Đo trên 24 máy CI, mỗi câu một Chromium mới: 2/672 câu hỏng với cách cũ, 0/1342 với đệm dày. Trang đứng quá 240 ms thì vẫn đứt, và không thể đệm dày hơn (bộ đệm chỉ chứa 360 ms). Engine biết là đã hụt nên phát lại câu đó một lần; trang đã qua một lượt thì không còn đứng như vậy.
 - WebRTC chưa đọc mã Chromium, chỉ biết bài thử `webrtc` đạt.
 
 ## 10. Kết quả trên trang thật

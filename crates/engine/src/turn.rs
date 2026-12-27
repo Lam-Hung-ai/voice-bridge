@@ -97,6 +97,8 @@ pub struct Turn {
     pub warnings: RefCell<Vec<String>>,
     /// Bản chữ tốt nhất tới giờ, khi trang trả ít chữ bất thường.
     pub best: RefCell<Option<Object>>,
+    /// Đã phải phát lại vì trang vừa mở bị đứng giữa câu. Mỗi lượt một lần.
+    pub replayed: Cell<bool>,
     pub cancelled: Cell<bool>,
     pub started: Instant,
     pub stopped_at: Cell<Option<Instant>>,
@@ -130,6 +132,7 @@ impl Turn {
             recording,
             warnings: RefCell::default(),
             best: RefCell::default(),
+            replayed: Cell::new(false),
             cancelled: Cell::new(false),
             started: Instant::now(),
             stopped_at: Cell::new(None),

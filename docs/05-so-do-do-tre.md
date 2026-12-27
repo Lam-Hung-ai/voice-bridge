@@ -35,6 +35,7 @@ Tên khóa đổi sang tiếng Anh ngày 27/12/2026. **Các bảng đo từ mụ
 | `segments` | `so_doan` | Số lần trang phải mở micro |
 | `recordedSeconds` | `giay_noi` | Bản thu dài bao nhiêu giây |
 | `host`, `failover` | `trang`, `chuyen_trang` | Trang đã trả chữ; đã chuyển từ trang nào sang trang nào |
+| `replayed` | Mới | Câu đầu sau khi mở trang bị hụt tiếng nên đã phát lại một lần. Có trong `turns.jsonl` |
 | `maybeIncomplete`, `lateText`, `warnings` | `nghi_thieu`, `text_muon`, `canh_bao` | Nghi thiếu chữ; chữ ra thêm sau khi đã trả; cảnh báo lúc thu |
 | `unlockedBy` | `mo_khoa` | Cách mở khóa âm thanh của trang |
 | `time` | `luc` | Giờ Unix, chỉ có trong `turns.jsonl` |

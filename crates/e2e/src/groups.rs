@@ -1035,7 +1035,7 @@ fn first_turn(e: &mut Env, _: &Group) -> Res {
     let w = e.path("w.wav");
     let begun = Instant::now();
     let (mut turns, mut right, mut torn) = (0, 0, 0);
-    while seconds(begun) < 45.0 {
+    while seconds(begun) < 30.0 {
         for site in ["claude", "grok"] {
             let want = sentence(5, &[], turns).write(&w)?.text;
             let r = e.cli.run(&["file", &w, &format!("{site}.localhost")])?;
@@ -1060,6 +1060,28 @@ fn first_turn(e: &mut Env, _: &Group) -> Res {
         "câu đầu tiên sau khi mở trang: đủ chữ",
         right as u64 == turns,
         format!("{right}/{turns} lượt, {torn} lượt hụt tiếng"),
+    );
+    // Đứng một lần giữa câu, lâu hơn lớp đệm dày nhất. Từ dài 140 ms, nghỉ 70 ms: hai lần lệch nhau nửa nhịp thì ít nhất một lần
+    // rơi trúng giữa từ. Rơi vào chỗ nghỉ thì chữ vẫn đúng và không cần phát lại.
+    let mut replays = [0; 2];
+    let (mut right, mut heard) = (0, Vec::new());
+    for after in [500, 605] {
+        for (site, replays) in ["claude", "grok"].into_iter().zip(&mut replays) {
+            e.js(site, &format!("q.after={after};q.stall=600"))?;
+            let want = sentence(10, &[], turns).write(&w)?.text;
+            let r = e.cli.run(&["file", &w, &format!("{site}.localhost")])?;
+            let replayed = r.details()["replayed"] == true;
+            *replays += u32::from(replayed);
+            right += u32::from(r.out == want);
+            heard.push(format!("{site} {after}: {} (phát lại: {replayed})", r.out));
+        }
+        e.stop_browser()?;
+        e.open_browser(Place::Virtual, true)?;
+    }
+    e.check(
+        "trang vừa mở đứng 600 ms giữa câu: phát lại, đủ chữ",
+        right == 4 && replays.iter().all(|n| *n > 0),
+        heard.join(" | "),
     );
     Ok(())
 }

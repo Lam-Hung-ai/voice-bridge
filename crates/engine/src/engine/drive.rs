@@ -19,6 +19,10 @@ use voice_bridge_core::sources::trail_ms;
 use voice_bridge_core::text::{drop_final_stop, looks_cut, single_line};
 
 const TICK: Duration = Duration::from_millis(25);
+/// Câu dài hơn thì không phát lại, vì phải đợi thêm đúng bằng độ dài câu.
+const LONGEST_REPLAY_SECONDS: f64 = 10.0;
+/// Đánh dấu bản chữ có một từ bị đứt, xem [`Engine::torn_on_a_fresh_page`].
+const TORN: &str = "torn";
 
 impl Engine {
     pub(super) fn on_attempt(self: &Rc<Self>, a: &Rc<Attempt>, m: Object) {
@@ -137,6 +141,16 @@ impl Engine {
     }
 
     async fn attempt(self: &Rc<Self>, t: &Turn, host: &str, n: usize) -> Result<(), Fail> {
+        let before = t.replayed.get();
+        let result = self.attempt_once(t, host, n).await;
+        if result.is_err() && t.replayed.get() != before {
+            log::info!("{host}: trang vừa mở bị đứng giữa câu, phát lại");
+            return self.attempt_once(t, host, n).await;
+        }
+        result
+    }
+
+    async fn attempt_once(self: &Rc<Self>, t: &Turn, host: &str, n: usize) -> Result<(), Fail> {
         let patient = {
             let s = self.state.borrow();
             n > 0
@@ -320,10 +334,30 @@ impl Engine {
         }
         let mut r = self.pack(t, a, &reply, begun, backlog);
         let length = |r: &Object| text(r, "text").chars().count();
-        if let Some(best) = t.best.take().filter(|b| length(b) > length(&r)) {
-            r = best;
-        }
         let rec = a.recording.borrow();
+        // Bản bị đứt dài hơn chỉ vì có từ lặp, nên chỉ hơn được bản nghi thiếu chữ.
+        let better = |b: &Object| {
+            length(b) > length(&r) && (!flag(b, TORN) || looks_cut(text(&r, "text"), &rec))
+        };
+        if let Some(best) = t.best.take().filter(better) {
+            r = best;
+            if flag(&r, TORN) {
+                r.insert("maybeIncomplete".into(), json!(true));
+            }
+        }
+        if self.torn_on_a_fresh_page(t, a) {
+            if rec.seconds() < LONGEST_REPLAY_SECONDS {
+                r.insert(TORN.into(), json!(true));
+                t.best.replace(Some(r));
+                t.replayed.set(true);
+                a.reply.replace(Some(retry(
+                    ErrorCode::PageTextIncomplete,
+                    "trang vừa mở bị đứng giữa câu",
+                )));
+                return false;
+            }
+            r.insert("maybeIncomplete".into(), json!(true));
+        }
         if !learn && looks_cut(text(&r, "text"), &rec) {
             let elsewhere = t.plan.get(n + 1).is_some_and(|h| *h != a.host);
             if elsewhere && rec.seconds() < 20.0 {
@@ -340,6 +374,15 @@ impl Engine {
         drop(rec);
         self.deliver(t, r);
         true
+    }
+
+    /// Trang đứng lâu hơn lớp đệm dày nhất thì một từ bị đứt thành hai, và chữ ra sai mà không ai biết. Chỉ xét câu đầu sau khi mở
+    /// trang: lúc đó trang còn chạy mã khởi động, phát lại thì nó đã xong. Các câu sau, trang thật hụt một chút vẫn nghe đủ chữ.
+    fn torn_on_a_fresh_page(&self, t: &Turn, a: &Attempt) -> bool {
+        t.mode == Mode::Dictate
+            && !t.replayed.get()
+            && a.pacer.borrow().stats.gaps > 0
+            && !self.state.borrow().settled.contains(&a.host)
     }
 
     fn pack(
@@ -411,6 +454,9 @@ impl Engine {
             );
         }
         r.insert("segments".into(), json!(a.segments.get()));
+        if t.replayed.get() {
+            r.insert("replayed".into(), json!(true));
+        }
         r
     }
 
@@ -436,7 +482,7 @@ impl Engine {
             .map_or(0, |d| d.as_secs());
         let row = json!({"time": now, "host": host, "recordedSeconds": r["recordedSeconds"], "segments": r["segments"],
             "charsPerSecond": r["charsPerSecond"], "noiseVoiceLevels": r["noiseVoiceLevels"], "settledBy": r.get("settledBy"),
-            "gaps": r.get("gaps"), "ms": r["ms"]});
+            "gaps": r.get("gaps"), "replayed": r.get("replayed"), "ms": r["ms"]});
         if let Err(e) = private_append(&self.config.stats).and_then(|mut f| writeln!(f, "{row}")) {
             log::warn!("không ghi được số đo: {e}");
         }

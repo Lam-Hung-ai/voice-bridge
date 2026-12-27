@@ -93,6 +93,7 @@ Có khung là gửi ngay, chỉ giữ lại khi trang đã đủ đệm. `pump()
 | Biết đã phát hết | `check()`: trang đã xác nhận xếp lịch khung cuối của `loud_end + HANG`, và khung đó đã phát được ít nhất `tail` khung |
 | Tua lại | `rewind()`: trang tự đóng micro thì lùi về chỗ nghỉ gần nhất, tối đa 1 giây |
 | Hụt tiếng | Trang hết khung để phát đúng lúc có tiếng thì tăng `gaps`; lúc im thì tính riêng, vô hại |
+| Câu đầu vẫn hụt dù đệm đã dày nhất | Trang đứng quá 240 ms, một từ bị đứt thành hai. Phát lại một lần trên chính trang đó (`torn_on_a_fresh_page()`), kết quả có `replayed`. Câu dài từ 10 giây thì không phát lại mà báo `maybeIncomplete`: phát lại lâu đúng bằng độ dài câu. Các câu sau không xét, vì trang thật hụt một chút vẫn nghe đủ chữ |
 
 `tail` = `max(WEBSTT_TAIL=2, trail_ms/20 − HANG)`. `trail_ms` hiện chỉ có Gemini, 600 ms.
 
