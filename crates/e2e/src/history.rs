@@ -2,6 +2,7 @@
 
 use crate::env::{Env, Place, tail};
 use crate::groups::{Group, ends_like, nothing_spoken_is_kept, plug_microphone, speak};
+use crate::speech::Listener;
 use crate::{Res, pause};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -34,6 +35,15 @@ fn entries(e: &Env) -> Res<Vec<Value>> {
 
 fn has_audio(entry: &Value) -> bool {
     entry["audioSeconds"].as_f64().is_some_and(|s| s > 1.0)
+}
+
+/// Nghe thẳng bản thu trên đĩa, không qua engine hay trang nào.
+fn recorded(e: &Env, entry: &Value) -> Res<String> {
+    let bytes = std::fs::read(e.path(&format!("history/audio/{}.pcm", entry["id"])))?;
+    let samples = bytes.as_chunks::<2>().0.iter();
+    let mut listener = Listener::new(48_000);
+    listener.feed(samples.map(|b| f32::from(i16::from_le_bytes(*b)) / 32_768.0));
+    Ok(listener.finish().0)
 }
 
 fn retry(e: &Env, entry: &Value) -> Res<String> {
@@ -114,7 +124,11 @@ fn chrome_closed_while_speaking(e: &mut Env) -> Res {
     e.check(
         "  mở lại Chrome rồi thử lại: đủ chữ, không phải nói lại",
         ends_like(&said.text, &text) && entries(e)?[0]["text"] == text,
-        format!("{text} | {}", said.text),
+        format!(
+            "{text} | {} | bản thu: {}",
+            said.text,
+            recorded(e, &failed)?
+        ),
     );
     Ok(())
 }
