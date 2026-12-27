@@ -34,7 +34,7 @@ wayland-backend = "0.3.17"
 wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 wayland-scanner = "0.31.11"
-zbus = { version = "5.19.0", default-features = false, features = ["blocking-api", "tokio"] } # logind báo máy sắp ngủ
+zbus = { version = "6.9.0", default-features = false, features = ["proxy", "tokio"] } # logind báo máy sắp ngủ. Bản 5 có lỗ hổng RUSTSEC-2026-0724
 
 # Linux thu bằng pw-record, xem src/mic/pipewire.rs.
 [target.'cfg(not(target_os = "linux"))'.dependencies]
@@ -43,6 +43,9 @@ enigo = "0.6.1" # gửi phím dán
 handy-keys = "0.3.6" # có cả nhấn, nhả và giữ phím lại cho riêng ta
 handy-recorder = "0.1.2"
 voice-bridge-native.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+zbus = { version = "6.9.0", default-features = false, features = ["service", "tokio"] } # logind giả
 
 [lints]
 workspace = true
