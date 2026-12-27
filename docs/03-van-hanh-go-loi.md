@@ -80,12 +80,18 @@ Không ra chữ
 | `không nối được vào micro ảo` (chỉ bản Python) | PipeWire lỗi | Như trên |
 | `webstt đang chạy rồi` | Đã có server khác | Dùng cái đang chạy hoặc tắt nó |
 
-Mất câu vừa nói: `vbctl retry [trang]`. Bản thu nằm trong RAM của server, tắt server là mất.
+**Mất câu vừa nói:** `vbctl retry [trang]` phát lại câu gần nhất. Câu cũ hơn, hoặc engine đã tắt: `vbctl history` để xem mã, rồi `vbctl history retry <mã>`. Bản thu giữ 1 ngày, chữ giữ 14 ngày.
+
+**Chữ gõ dở trong ô chat bị dọn mất:** nó nằm trong `vbctl history`, dòng `[nháp ở …]`.
+
+**Không lưu được lịch sử:** lý do nằm trong nhật ký, dòng `không ghi lịch sử được`. Hay gặp là đĩa đầy hoặc thư mục `~/.local/state/voice-bridge/history` đổi quyền. Sửa xong thì câu sau tự lưu lại, không phải khởi động lại.
+
+**Muốn xóa hết:** đặt `"keepHistory": "nothing"` trong `~/.config/voice-bridge/settings.json` rồi mở lại ứng dụng.
 
 ### Đọc `trace`
 Mỗi dòng là một lần trạng thái đổi: `mic` (micro mở), `nghi` (trang đã nghỉ), `bd` (nút bắt đầu đang thấy), `xin` (trang đã gọi `getUserMedia`), `noi` (hộp thoại, thông báo), `sk` (sự kiện và lệnh gọi, `(giả)` là do mã tạo), `o` (các ô nhập), `nut` (các nút). Ở `o`: `*` ô đang dùng, `^` nằm trên cùng, `(inert)` bị khóa, `(ẩn)` không thấy.
 
-**`trace` và `drafts.txt` có thể chứa nội dung bạn nói hoặc bản nháp**, xem trước khi gửi cho người khác.
+**`trace` và thư mục `history` chứa nội dung bạn nói hoặc bản nháp**, đừng gửi cho người khác khi chưa xem.
 
 ## 4. Sửa mã
 

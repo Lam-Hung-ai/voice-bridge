@@ -28,7 +28,7 @@ Tên khóa đổi sang tiếng Anh ngày 27/12/2026. **Các bảng đo từ mụ
 | `total` | `tong` | Nhả phím tới lúc có chữ |
 | `settledBy` | `chot` | Trả chữ nhờ `endSignal` (tin báo hết chữ) hay `stillText` (chữ đứng yên) |
 | `noiseVoiceLevels` | `nen_giong` | Độ to của nền và của giọng |
-| `gaps`, `quietGaps` | `hut_tieng`, `hut_luc_im` | Số lần thiếu âm thanh: giữa lúc nói (phải là 0), lúc im (vô hại) |
+| `gaps`, `quietGaps` | `hut_tieng`, `hut_luc_im` | Số lần thiếu âm thanh: giữa lúc nói (phải là 0), lúc im (vô hại). `gaps` có trong `turns.jsonl` từ 27/12/2026; cột "hụt" của `vbctl stats` đếm số lượt bị |
 | `pageBufferMs`, `targetBufferMs` | `dem_trang_ms`, `dem_dat_ms` | Đệm trong trang: thấp nhất và cao nhất; mức muốn có |
 | `skippedSilenceMs` | `bo_im_lang_ms` | Im lặng đã bỏ bớt |
 | `charsPerSecond` | `nhip`, `nhip_chu` | Ký tự trên giây có tiếng |

@@ -93,6 +93,8 @@ Lỗi            ( !  Claude không phản hồi   Thử lại )
 
 ### Lịch sử
 
+Đã làm ở sprint 4, trừ nút [Đổi] và chỗ chọn giữ bao lâu, là phần cài đặt của sprint 5. Cách làm: [02](02-thiet-ke-chi-tiet.md), mục 7.
+
 - **Chỉ trên máy**, chỉ tài khoản của người dùng đọc được. Không đồng bộ. Không mã hóa, và nói thật điều đó nếu được hỏi.
 - **Chữ giữ 14 ngày. Âm thanh giữ 1 ngày**, chỉ để thử lại khi sai hoặc lỗi.
 - Âm thanh ghi ra đĩa **ngay khi đang nói**. Ứng dụng tắt giữa chừng thì lần mở sau hỏi "Khôi phục câu đang nói dở?".

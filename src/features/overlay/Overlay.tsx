@@ -5,6 +5,7 @@ import { siteName } from "../../shared/sites";
 import { talk, type TalkAction } from "./talk";
 import "./overlay.css";
 
+const CROSS = "M4 4l8 8M12 4l-8 8";
 const BARS = 9;
 const FLAT: readonly number[] = Array.from({ length: BARS }, () => 0);
 
@@ -54,7 +55,7 @@ function Content({ state, levels }: { state: EngineState; levels: readonly numbe
           {recording && <Clock recording={recording} />}
           {overlay.handsFree && (
             <>
-              <IconButton action="cancel" label={text.overlay.cancel} icon="M4 4l8 8M12 4l-8 8" />
+              <IconButton action="cancel" label={text.overlay.cancel} icon={CROSS} />
               <IconButton action="finish" label={text.overlay.finish} icon="M3 8.5l3.5 3.5L13 5" />
             </>
           )}
@@ -69,6 +70,14 @@ function Content({ state, levels }: { state: EngineState; levels: readonly numbe
         <Pill>
           <span role="status">{text.overlay.cancelled}</span>
           <TextButton action="again" label={text.overlay.undo} />
+        </Pill>
+      );
+    case "interrupted":
+      return (
+        <Pill>
+          <span role="alert">{text.overlay.interrupted}</span>
+          <TextButton action="again" label={text.overlay.recover} />
+          <IconButton action="cancel" label={text.overlay.later} icon={CROSS} />
         </Pill>
       );
     case "failed":

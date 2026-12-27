@@ -1,8 +1,10 @@
-import type { KeyStatus, Notice } from "../ipc/engine-view";
+import type { HistoryState, KeyStatus, Notice } from "../ipc/engine-view";
 import type { ErrorCode } from "../ipc/error-codes";
 
 /** Thêm câu mới thì phải thêm cho cả hai ngôn ngữ; thiếu là không qua được kiểm tra kiểu. */
 export interface Messages {
+  /** Cho `Intl`: ngày giờ viết theo ngôn ngữ này. */
+  locale: string;
   starting: string;
   ready: (shortcut: string) => string;
   /** Vì sao phím nói chưa dùng được. */
@@ -13,11 +15,30 @@ export interface Messages {
     opening: (site: string) => string;
     endsIn: (seconds: number) => string;
     cancelled: string;
+    interrupted: string;
+    recover: string;
+    later: string;
     undo: string;
     retry: string;
     cancel: string;
     finish: string;
     notice: Record<Notice, string>;
+  };
+  history: {
+    title: string;
+    keeping: Record<HistoryState["keep"], string>;
+    failing: string;
+    empty: string;
+    copy: string;
+    copied: string;
+    copyFailed: string;
+    retry: string;
+    retrying: string;
+    recover: string;
+    more: string;
+    interrupted: string;
+    draft: (site: string) => string;
+    seconds: (seconds: number) => string;
   };
   listening: string;
   processing: string;
@@ -31,6 +52,7 @@ export interface Messages {
 }
 
 const en: Messages = {
+  locale: "en",
   starting: "Starting…",
   ready: (shortcut) => `Ready. Hold ${shortcut} and speak.`,
   talkKey: {
@@ -49,6 +71,9 @@ const en: Messages = {
     opening: (site) => `Opening ${site}…`,
     endsIn: (seconds) => `${String(seconds)} s left`,
     cancelled: "Cancelled",
+    interrupted: "Recover your unfinished sentence?",
+    recover: "Recover",
+    later: "Later",
     undo: "Undo",
     retry: "Try again",
     cancel: "Cancel",
@@ -57,7 +82,31 @@ const en: Messages = {
       holdToTalk: "Hold the key while you speak",
       copied: "The text is in your clipboard",
       maybeIncomplete: "Some words may be missing",
+      notSaved: "This sentence was not saved to history",
     },
+  },
+  history: {
+    title: "History",
+    keeping: {
+      nothing:
+        "History is off. Nothing is saved, so an unfinished sentence cannot be recovered if the app stops suddenly.",
+      oneDay: "What you say is kept on this computer for 1 day, so you can find it again.",
+      fourteenDays: "What you say is kept on this computer for 14 days, so you can find it again.",
+      forever: "What you say is kept on this computer until you turn history off.",
+    },
+    failing:
+      "History could not be saved. Dictation still works, but new sentences are not kept. The disk may be full.",
+    empty: "Nothing here yet.",
+    copy: "Copy",
+    copied: "Copied",
+    copyFailed: "Could not copy. Select the text and copy it instead.",
+    retry: "Try again",
+    retrying: "Trying again…",
+    recover: "Recover",
+    more: "Show older",
+    interrupted: "Unfinished sentence",
+    draft: (site) => `Text that was already in the ${site} message box`,
+    seconds: (seconds) => `${String(seconds)} s of speech`,
   },
   listening: "Listening",
   processing: "Turning speech into text",
@@ -103,6 +152,8 @@ const en: Messages = {
     PAGE_RETURNED_NOTHING: "The chat page returned no text.",
     PAGE_TEXT_INCOMPLETE: "The chat page returned only part of the text.",
     PAGE_FAILED: "The chat page failed.",
+    HISTORY_UNAVAILABLE: "The history could not be opened.",
+    RECORDING_GONE: "The recording of this sentence has been deleted, so it cannot be tried again.",
     UNSUPPORTED: "This is not supported on your system yet.",
     DESKTOP_FAILED: "The system refused to open the window or to paste the text.",
     FILE_UNREADABLE: "The audio file could not be read.",
@@ -112,6 +163,7 @@ const en: Messages = {
 };
 
 const vi: Messages = {
+  locale: "vi",
   starting: "Đang khởi động…",
   ready: (shortcut) => `Sẵn sàng. Giữ ${shortcut} rồi nói.`,
   talkKey: {
@@ -130,6 +182,9 @@ const vi: Messages = {
     opening: (site) => `Đang mở ${site}…`,
     endsIn: (seconds) => `Còn ${String(seconds)} giây`,
     cancelled: "Đã hủy",
+    interrupted: "Khôi phục câu đang nói dở?",
+    recover: "Khôi phục",
+    later: "Để sau",
     undo: "Hoàn tác",
     retry: "Thử lại",
     cancel: "Hủy",
@@ -138,7 +193,31 @@ const vi: Messages = {
       holdToTalk: "Giữ phím trong lúc nói",
       copied: "Chữ đã nằm trong clipboard",
       maybeIncomplete: "Có thể thiếu chữ",
+      notSaved: "Câu này không được lưu vào lịch sử",
     },
+  },
+  history: {
+    title: "Lịch sử",
+    keeping: {
+      nothing:
+        "Lịch sử đang tắt. Không lưu gì cả, nên ứng dụng tắt đột ngột thì không khôi phục được câu đang nói dở.",
+      oneDay: "Câu bạn nói được lưu trên máy này 1 ngày để tìm lại.",
+      fourteenDays: "Câu bạn nói được lưu trên máy này 14 ngày để tìm lại.",
+      forever: "Câu bạn nói được lưu trên máy này tới khi bạn tắt lịch sử.",
+    },
+    failing:
+      "Không ghi được lịch sử. Bạn vẫn nói ra chữ bình thường, nhưng câu mới không được lưu. Có thể đĩa đã đầy.",
+    empty: "Chưa có câu nào.",
+    copy: "Sao chép",
+    copied: "Đã chép",
+    copyFailed: "Không chép được. Hãy bôi đen chữ rồi tự chép.",
+    retry: "Thử lại",
+    retrying: "Đang thử lại…",
+    recover: "Khôi phục",
+    more: "Xem câu cũ hơn",
+    interrupted: "Câu nói dở",
+    draft: (site) => `Chữ có sẵn trong ô nhập của ${site}`,
+    seconds: (seconds) => `${String(seconds)} giây nói`,
   },
   listening: "Đang nghe",
   processing: "Đang chuyển thành chữ",
@@ -184,6 +263,8 @@ const vi: Messages = {
     PAGE_RETURNED_NOTHING: "Trang chat không trả về chữ nào.",
     PAGE_TEXT_INCOMPLETE: "Trang chat chỉ trả về một phần câu.",
     PAGE_FAILED: "Trang chat bị lỗi.",
+    HISTORY_UNAVAILABLE: "Không mở được lịch sử.",
+    RECORDING_GONE: "Bản thu của câu này đã bị xóa nên không thử lại được.",
     UNSUPPORTED: "Hệ điều hành của bạn chưa được hỗ trợ việc này.",
     DESKTOP_FAILED: "Hệ thống không cho mở cửa sổ hoặc dán chữ.",
     FILE_UNREADABLE: "Không đọc được tệp âm thanh.",

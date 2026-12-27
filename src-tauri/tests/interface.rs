@@ -101,6 +101,24 @@ fn only_the_overlay_can_control_a_turn() {
     assert!(e.to_string().contains("not allowed"), "{e}");
 }
 
+/// Khung nổi luôn nằm trên mọi cửa sổ, nên không được cầm nội dung đã nói.
+#[test]
+fn only_the_main_window_can_read_the_history() {
+    let (app, _engine) = app();
+    for (command, args) in [
+        ("history_page", json!({})),
+        ("history_page", json!({"before": 7})),
+        ("retry_entry", json!({"entry": 7})),
+    ] {
+        let no_engine = Err(json!({"code": "ENGINE_NOT_RUNNING"}));
+        assert_eq!(call_with(&app, "main", command, args.clone()), no_engine);
+        let e = call_with(&app, "overlay", command, args).unwrap_err();
+        assert!(e.to_string().contains("not allowed"), "{e}");
+    }
+    let odd = call_with(&app, "main", "retry_entry", json!({"entry": -1})).unwrap_err();
+    assert!(odd.to_string().contains("invalid"), "{odd}");
+}
+
 #[test]
 fn a_window_without_the_permission_is_refused() {
     let (app, _engine) = app();

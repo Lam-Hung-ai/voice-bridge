@@ -9,7 +9,8 @@ Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đ�
 | Tệp | Vai trò | Chạy ở đâu |
 |---|---|---|
 | `crates/core/src/` | Logic thuần: `audio.rs` nghe ra tiếng nói, `pacer.rs` nhịp phát, `sources.rs` chọn trang, `text.rs` xử lý chữ, `error_code.rs` mã lỗi, `talk_key.rs` giữ hay chạm phím, `shortcut.rs` tổ hợp phím, `paste.rs` lúc nào trả clipboard | Trong engine |
-| `crates/engine/src/engine/` | `mod.rs` trạng thái chung và lệnh, `pages.rs` trang chat và extension, `capture.rs` thu tiếng, `drive.rs` điều khiển một lượt trên trang, `report.rs` báo trạng thái | `vbctl serve` |
+| `crates/engine/src/engine/` | `mod.rs` trạng thái chung và lệnh, `pages.rs` trang chat và extension, `capture.rs` thu tiếng, `drive.rs` điều khiển một lượt trên trang, `memory.rs` nối lượt với lịch sử, `report.rs` báo trạng thái | `vbctl serve` |
+| `crates/engine/src/history/` | Kho lịch sử: `mod.rs` thread riêng nhận việc, `store.rs` SQLite và tệp âm thanh | Trong engine |
 | `crates/engine/src/turn.rs`, `state.rs` | Một lượt nói và một lần thử; trạng thái gửi cho giao diện | `vbctl serve` |
 | `crates/engine/src/server.rs` | Socket lệnh và WebSocket | `vbctl serve` |
 | `crates/engine/src/client.rs` | Gọi engine: `Client::ask`, `Client::watch` | Bên gọi |
@@ -20,6 +21,7 @@ Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đ�
 | `crates/engine/src/desktop/`, `mic/` | Phần riêng từng hệ điều hành. `desktop` gồm `ChatWindows` (cửa sổ chat) và `UserDesktop` (phím, clipboard, dán, khóa màn hình, thông báo): `hyprland/`, `logind.rs`, `portable.rs` cho Windows và macOS | |
 | `crates/native/` | Vài lời gọi hệ điều hành không thư viện an toàn nào có. **Crate duy nhất được dùng `unsafe`** | |
 | `src-tauri/src/overlay.rs`, `src/features/overlay/` | Khung nổi: cửa sổ, và phần vẽ | Ứng dụng desktop |
+| `src/features/history/` | Màn hình lịch sử: sao chép, thử lại, khôi phục | Ứng dụng desktop |
 | `start.sh` | Dựng `vbctl`, mở tmux hai tab `server`, `test` | |
 | `ext/manifest.json` | MV3. `key` cố định nên ID luôn là `amhcioodpgpempepjkchdoaodfhaedjg` | Chrome |
 | `ext/background.js` | Service worker: định tuyến, kho công thức | Chrome |
@@ -171,13 +173,19 @@ Mẫu trả lời của `status`: `tests/contract/status.json`. Khóa trong kế
 
 **`talk`** là phím và nút: `{"op": "talk", "action": "press|release|cancel|finish|toggle|again"}`. Engine nhận rồi trả lời ngay; việc xảy ra sau đó xem ở `watch`. Khung nổi, khay, `vbctl press` và phím thật đều đi đường này. `start` và `stop` là đường thấp hơn, để đo và chẩn đoán: chúng không dán chữ.
 
+**Lịch sử:**
+- `{"op": "history", "before"?}` trả một trang, mới nhất trước, tối đa 50 câu và 500 KB; `before` là câu cuối của trang trước. Mẫu: `tests/contract/history-page.json`.
+- `{"op": "retryEntry", "entry", "site"?}` nhận dạng lại một câu, trả lời khi đã có kết quả. Chữ mới vào lịch sử, **không dán đi đâu**.
+- Lỗi riêng: `HISTORY_UNAVAILABLE` (không mở được, hoặc đang tắt), `RECORDING_GONE` (bản thu đã quá hạn).
+
 **`watch`** giữ kết nối và gửi trạng thái cho giao diện, mỗi lần đổi một dòng JSON. Mẫu đủ các trường: `tests/contract/engine-state.json`.
 - Mỗi dòng là **cả trạng thái**, không phải phần thay đổi. Bên nhận chậm thì bỏ qua các bản cũ, không làm chậm lượt nói.
 - Đang thu thì gửi mỗi 50 ms, kèm thời gian và độ to giọng (0 tới 1, tiếng ồn nền là 0).
-- Không có nội dung nói, chỉ có số ký tự.
+- Không có nội dung nói, chỉ có số ký tự. Chữ chỉ đi qua lệnh `history`, và trong ứng dụng chỉ cửa sổ chính được gọi lệnh đó.
 - `recording` và `processing` có thể cùng lúc: nói câu sau khi câu trước chưa xong.
-- `overlay` là thứ khung nổi phải hiện: `hidden`, `listening`, `processing`, `openingPage`, `cancelled`, `failed`, `notice`. Engine quyết cả việc bao giờ hết hiện; giao diện chỉ vẽ.
+- `overlay` là thứ khung nổi phải hiện: `hidden`, `listening`, `processing`, `openingPage`, `cancelled`, `interrupted`, `failed`, `notice`. Engine quyết cả việc bao giờ hết hiện; giao diện chỉ vẽ.
 - `talkKey` cho biết phím nói dùng được chưa, và ai đang giữ nó (`taken`). `null`: engine này không nghe phím.
+- `history` cho biết đang giữ bao lâu (`keep`), có ghi được không (`failing`), và danh sách đã đổi chưa (`revision` khác trước thì đọc lại).
 
 ### Ứng dụng desktop: engine nằm bên trong
 `EngineHost` (`crates/engine/src/host.rs`) chạy engine trên một thread riêng của ứng dụng.
@@ -322,6 +330,42 @@ Mọi thứ vào **một hàng đợi**, mỗi thứ mang giờ nó thật sự 
 
 - Thêm một dấu cách sau mỗi lượt (`WEBSTT_SUFFIX`). Dấu chấm cuối lượt đã được server bỏ từ trước (`drop_final_stop()`, giữ `?`, `!`, `...`, `v.v.`).
 
+### Lịch sử (`history/`, `engine/memory.rs`)
+
+```
+capture() ─ mỗi khung 20 ms ─▶ hàng đợi ─▶ thread "history" ─▶ audio/<mã>.pcm
+remember() ─ chữ hoặc mã lỗi ─▶    〃    ─▶        〃         ─▶ history.db
+```
+
+- **Đĩa không bao giờ làm chậm lượt nói.** Mọi việc chạm đĩa nằm trên một thread riêng, làm theo đúng thứ tự gửi. Đĩa đầy, không có quyền, tệp hỏng: lượt nói vẫn ra chữ, khung nổi báo "Câu này không được lưu", câu sau tự thử lại.
+- **Mỗi câu một dòng**, dù thử lại bao nhiêu lần. Thử lại hỏng thì giữ chữ cũ. Câu đã hủy, chạm nhầm, im lặng: không giữ gì; hoàn tác thì ghi lại từ bộ nhớ thành câu mới.
+- **Chỉ giữ câu nói bằng micro.** `file`, `learn`, `trace` không vào lịch sử.
+
+| `kind` | Là gì | Rời trạng thái này khi |
+|---|---|---|
+| `recording` | Đang nói hoặc đang chờ chữ. Không hiện trong danh sách | Có kết quả. Engine mở lại mà còn thấy: nghe được thì thành `interrupted`, không thì xóa |
+| `interrupted` | Lần trước tắt giữa chừng | Thử lại |
+| `failed` | Có tiếng, chưa có chữ, kèm mã lỗi | Thử lại |
+| `spoken` | Có chữ | |
+| `draft` | Chữ có sẵn trong ô nhập của trang chat, giữ lại trước khi dọn ô đó | |
+
+**Khôi phục:** engine mở lại mà có câu `interrupted` thì đợi trang chat sẵn sàng và người dùng không nói gì, rồi khung nổi hỏi trong 20 giây. Đồng ý thì chữ nằm ở **clipboard**, không dán: lúc này người dùng có thể đang ở cửa sổ khác hẳn. Chỉ hỏi một lần; sau đó câu vẫn nằm trong lịch sử.
+
+**Quá hạn:** dọn lúc mở engine rồi mỗi giờ.
+
+| Thứ | Hạn |
+|---|---|
+| Chữ, bản nháp | Theo `keepHistory`, mặc định 14 ngày |
+| Âm thanh, và câu chưa có chữ | 1 ngày |
+| Bản sao lưu trước khi nâng cấp | 1 ngày |
+| Tệp hỏng đã để riêng; `drafts.txt` của bản cũ | Như chữ |
+
+- **Xóa là mất trên đĩa:** `secure_delete` ghi đè phần đã xóa trong tệp SQLite. Ổ SSD và hệ tệp có snapshot vẫn có thể còn bản cũ ở tầng dưới, ta không kiểm soát được.
+- **Nâng cấp cấu trúc** (`UPGRADES`, số ở `user_version`): sao lưu, rồi mọi bước trong một transaction. Hỏng giữa chừng thì dữ liệu cũ còn nguyên. Dữ liệu của bản mới hơn thì không đụng tới. Bước đã phát hành không được sửa.
+- **Tệp hỏng** đổi tên thành `history.broken-<giờ>.db`, rồi bắt đầu kho mới.
+- **Chọn không lưu** (`nothing`): xóa cả thư mục lúc mở engine, sau đó không ghi gì, kể cả tạm.
+- Âm thanh là PCM thô, khoảng 5,8 MB mỗi phút nói, ép xuống đĩa mỗi 2 giây. Ứng dụng bị giết thì gần như không mất gì; mất điện thì mất tối đa 2 giây cuối.
+
 ## 8. Bảng thời hạn
 
 | Ở đâu | Việc | Hạn |
@@ -335,7 +379,7 @@ Mọi thứ vào **một hàng đợi**, mỗi thứ mang giờ nó thật sự 
 | | Một lượt dài nhất | 10 phút, đếm ngược trong phút cuối |
 | Phím | Chạm: giữ dưới / lần hai trong | 300 / 500 ms |
 | | Đợi sau khi nhả; nhấn lại sát hơn là rung | 50; 30 ms |
-| | Lời nhắn trên khung nổi: nhắc giữ phím / đã hủy, đã chép / lỗi | 3 / 5 / 8 giây |
+| | Lời nhắn trên khung nổi: nhắc giữ phím / đã hủy, đã chép, không lưu được / lỗi / hỏi khôi phục | 3 / 5 / 8 / 20 giây |
 | Trang | Tìm ô nhập / nút bắt đầu / nút dừng | 5 / 3 / 1,5 giây |
 | | Trang phải xin micro sau khi bấm; micro phải mở | 1,5; 6 giây |
 | | Đợi trang thật sự nghe: thường / WebRTC / đã biết là không có dấu hiệu | 700 / 3000 / 120 ms |
@@ -348,10 +392,10 @@ Mọi thứ vào **một hàng đợi**, mỗi thứ mang giờ nó thật sự 
 |---|---|
 | `$XDG_RUNTIME_DIR/webstt.sock` | Socket lệnh. Thiếu biến này thì dùng `/run/user/<uid>` |
 | `….sock.lock` / `.windows` / `.nid` | Khóa một phiên bản / địa chỉ cửa sổ / ID thông báo |
-| `~/.config/voice-bridge/settings.json` | Cài đặt: `language` (`system`, `vi`, `en`), `talkKey` (mặc định `F9`, ví dụ `Ctrl+Alt+Space`) |
+| `~/.config/voice-bridge/settings.json` | Cài đặt: `language` (`system`, `vi`, `en`), `talkKey` (mặc định `F9`, ví dụ `Ctrl+Alt+Space`), `keepHistory` (`nothing`, `oneDay`, `fourteenDays` là mặc định, `forever`) |
 | `~/.local/state/voice-bridge/turns.jsonl` | Số đo từng lượt, **không có nội dung nói** |
 | `~/.local/state/voice-bridge/logs/` | Nhật ký của ứng dụng desktop, tối đa 4 tệp, mỗi tệp 1 MB. **Không có nội dung nói.** `vbctl serve` in ra màn hình, không ghi tệp |
-| `~/.local/state/voice-bridge/drafts.txt` | Chữ lạ tìm thấy trong ô nhập, quyền 0600 |
+| `~/.local/state/voice-bridge/history/` | **Nơi duy nhất có nội dung nói**, xem mục 7. `history.db` là chữ, `audio/<mã>.pcm` là âm thanh. Thư mục 0700, tệp 0600; Windows dựa vào thư mục riêng của tài khoản. Không mã hóa |
 | `~/.config/hypr/bindings.lua` | Quy tắc màn hình ảo; phím `F9` nếu không để ứng dụng tự gán. **Nằm ngoài dự án**, cài theo tài liệu 03 |
 
 Đường dẫn trên là của Linux, theo `XDG_CONFIG_HOME` và `XDG_STATE_HOME`. Windows: `%APPDATA%\voice-bridge` và `%LOCALAPPDATA%\voice-bridge`; macOS: `~/Library/Application Support/voice-bridge`.
@@ -365,7 +409,7 @@ Mọi thứ vào **một hàng đợi**, mỗi thứ mang giờ nó thật sự 
 | `WEBSTT_PROFILE`, `WEBSTT_BROWSER`, `WEBSTT_VISIBLE` | Profile Chrome, lệnh trình duyệt, không ẩn cửa sổ |
 | `WEBSTT_SUFFIX` | Ký tự thêm sau mỗi lượt |
 | `WEBSTT_EXT` | Thư mục extension khi nạp tay: mã trên đĩa đổi thì engine bảo Chrome nạp lại. `start.sh` đặt sẵn |
-| `WEBSTT_PORT`, `WEBSTT_SOCK`, `WEBSTT_STATS` | Dùng cho kiểm thử. Đổi cổng phải sửa cả `background.js` |
+| `WEBSTT_PORT`, `WEBSTT_SOCK`, `WEBSTT_STATS` | Dùng cho kiểm thử. Lịch sử luôn nằm cạnh tệp số đo, nên đổi `WEBSTT_STATS` là đổi cả hai. Đổi cổng phải sửa cả `background.js` |
 | `WEBSTT_INPUT` | Chỉ bản Python: `pipewire` (mặc định) hoặc `page` (mục 2) |
 | `WEBSTT_TAIL`, `WEBSTT_TRAIL` | Dò thông số im lặng cuối |
 | `VOICE_BRIDGE_SITES` | Trang ứng dụng desktop mở sẵn, cách nhau bằng dấu cách, mặc định `claude grok`. Để rỗng là không mở |
@@ -396,12 +440,13 @@ Trang mô phỏng (`test/www/d.html`) nhận tham số trên URL để giả t�
 | `locked_audio` | Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang; đường bơm hỏng thì báo ngay |
 | `mic` | `start`/`stop` với micro giả, rút micro giữa lượt |
 | `consent` | Extension như cài từ Store: chưa bấm đồng ý thì engine từ chối và trang không bị đụng tới; đồng ý thì chạy ngay; rút lại thì dừng ngay. Không có ở bộ Python |
+| `history` | Engine bị giết, bị tắt khi đang nói rồi khôi phục; Chrome tắt giữa câu rồi thử lại từ đĩa; chọn không lưu thì không có gì trên đĩa. Không có ở bộ Python |
 | `endurance` | 24 lượt liên tiếp, rò rỉ bộ nhớ và tệp mở |
 | `stalls` | Trang bị đứng 130 ms mỗi 0,7 giây: đệm tự dày lên, không mất từ. Mới, không có ở bộ Python. Bắt được ngay cả khi thiếu bước mở khóa hay khối quá nhỏ |
 | `claude` `grok` `chatgpt` `gemini` | Độ trễ, với độ trễ mô phỏng theo số đo thật. `tên@N` đặt `TAIL=N` |
 | `hyprland` | Cửa sổ ẩn trên Hyprland **thật**. Không chạy mặc định, phải gọi riêng |
 | `paste` | Dán chữ và clipboard, trong một Hyprland riêng ở workspace ẩn: ứng dụng đọc chậm tới 1,5 giây, có trình lịch sử clipboard chạy cùng, không ô nào nhận chữ. Không chạy mặc định vì cần Hyprland và cấu hình dán của Omarchy |
-| `keys` | Từ lúc nhấn phím tới lúc chữ vào terminal, cũng trong Hyprland riêng, với engine, micro giả và trang chat giả: giữ, chạm, `Esc`, hoàn tác, đổi cửa sổ, khóa màn hình, phím đã có chủ, engine bị giết. Thêm `--app` thì thử cả khung nổi: hiện và ẩn 50 lần, bấm nút |
+| `keys` | Từ lúc nhấn phím tới lúc chữ vào terminal, cũng trong Hyprland riêng, với engine, micro giả và trang chat giả: giữ, chạm, `Esc`, hoàn tác, đổi cửa sổ, khóa màn hình, phím đã có chủ, engine bị giết rồi khôi phục câu nói dở. Thêm `--app` thì thử cả khung nổi: hiện và ẩn 50 lần, bấm nút |
 
 Tên cũ của các nhóm, còn trong `test/run.py` và trong nhật ký: `kieu_a`, `kieu_b`, `kieu_c`, `kieu_d` là bốn nhóm đầu theo thứ tự; `loi1` `interruptions` · `loi2` `broken_pages` · `ket` `end_signal` · `loi3` `restarts` · `khoa` `locked_audio` · `dong_y` `consent` · `ben` `endurance` · `dung` `stalls` · `hypr` `hyprland` · `dan` `paste`.
 
