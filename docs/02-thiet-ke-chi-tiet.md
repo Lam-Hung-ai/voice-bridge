@@ -1,6 +1,6 @@
 # Thiết kế chi tiết (low level)
 
-Mô tả **lõi Rust** (bản chính) và extension **0.26.0**. Bản Python là dự phòng, để đối chiếu; phần nào chỉ của nó đều ghi rõ. Tham chiếu theo **tên hàm** thay vì số dòng để không lỗi thời. Đọc [01-thiet-ke-tong-the.md](01-thiet-ke-tong-the.md) trước.
+Mô tả **lõi Rust** (bản chính) và extension **0.27.0**. Bản Python là dự phòng, để đối chiếu; phần nào chỉ của nó đều ghi rõ. Tham chiếu theo **tên hàm** thay vì số dòng để không lỗi thời. Đọc [01-thiet-ke-tong-the.md](01-thiet-ke-tong-the.md) trước.
 
 Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đời lượt nói](#3-vòng-đời-lượt-nói) · [4 Giao thức](#4-giao-thức) · [5 Trong trang](#5-trong-trang-extpagejs) · [6 Extension](#6-extension-backgroundjs-bridgejs) · [7 Máy khách và Hyprland](#7-máy-khách-và-hyprland) · [8 Thời hạn](#8-bảng-thời-hạn) · [9 Dữ liệu](#9-dữ-liệu-trên-đĩa-và-biến-môi-trường) · [10 Kiểm thử](#10-kiểm-thử)
 
@@ -84,7 +84,7 @@ Có khung là gửi ngay, chỉ giữ lại khi trang đã đủ đệm. `pump()
 | Đuổi kịp khi trễ | Đệm trong trang cộng phần chưa gửi quá `want` + 40 ms và đang im thì bỏ khung im lặng; vẫn chừa 6 khung ranh giới câu (3 khung khi trễ quá 12 khung) và 3 khung trước âm kế tiếp |
 | Biết đã phát hết | `check()`: trang đã xác nhận xếp lịch khung cuối của `loud_end + HANG`, và khung đó đã phát được ít nhất `tail` khung |
 | Tua lại | `rewind()`: trang tự đóng micro thì lùi về chỗ nghỉ gần nhất, tối đa 1 giây |
-| Hụt tiếng | Trang hết khung để phát đúng lúc có tiếng thì tăng `gaps` → `hut_tieng`; lúc im thì tính riêng, vô hại |
+| Hụt tiếng | Trang hết khung để phát đúng lúc có tiếng thì tăng `gaps`; lúc im thì tính riêng, vô hại |
 
 `tail` = `max(WEBSTT_TAIL=2, trail_ms/20 − HANG)`. `trail_ms` hiện chỉ có Gemini, 600 ms.
 
@@ -96,7 +96,7 @@ Trong trang:
   - `idle()`: chưa có tiếng nói thì im lặng vẫn chảy đều, như micro thật. Lúc dừng thì đưa im lặng tới ngay (`stopMic()` đưa ba khối, rồi mỗi nhịp một khối), vì Claude phải nhận thêm vài khối mới đóng micro.
   - `flush()`: gom 3 khung thành khối 60 ms, và không ghi trước quá 240 ms (`ROOM`). Trang bị đứng rồi nhận dồn thì phần dư đợi ở `feed.queue`, nhịp sau ghi tiếp. Cỡ khối không đổi giữa chừng được.
   - Hụt tiếng: nạp lại đệm, rồi ghi tiếp phần đang đợi. Không bỏ khung nào.
-- Số đo thêm: `dem_trang_ms` (đệm thấp nhất, cao nhất), `dem_dat_ms`, `hut_luc_im` (hụt lúc im lặng, vô hại).
+- Số đo thêm: `pageBufferMs` (đệm thấp nhất, cao nhất), `targetBufferMs`, `quietGaps` (hụt lúc im lặng, vô hại).
 
 ### Bản Python dự phòng: micro ảo
 Mặc định phát vào một micro ảo PipeWire thay vì bơm vào trang:
@@ -112,7 +112,7 @@ micro thật ─pw-record─▶ capture() ─▶ Audio.f[] ─▶ Player.next() 
 | Cơ chế | Cách làm |
 |---|---|
 | Đuổi kịp khi trễ | Còn dồn quá 4 khung và đang im thì bỏ khung im lặng; vẫn chừa 60–120 ms ranh giới câu và 60 ms trước âm kế tiếp |
-| Chống giật | `CUSHION`=4 khung (80 ms). Cạn đệm thì gom đủ 3 khung rồi mới phát tiếp. Hụt giữa lúc có tiếng thì tăng `gaps` → `hut_tieng` |
+| Chống giật | `CUSHION`=4 khung (80 ms). Cạn đệm thì gom đủ 3 khung rồi mới phát tiếp. Hụt giữa lúc có tiếng thì tăng `gaps` |
 | Biết đã phát hết | `check()`: khung `last_loud + 1 + HANG` đã phát được ít nhất `tail` khung |
 | Tua lại | `rewind()`: trang tự đóng micro thì lùi về chỗ nghỉ gần nhất, tối đa 1 giây |
 | Tắt | `close()` giết `pw-cat` **từ bên ngoài**. Chưa nối dây thì luồng kẹt ở `write()`, không tự thấy cờ `dead` |
@@ -135,7 +135,7 @@ Vì vậy phần "xả" sau **âm cuối** khoảng **220 ms** (HANG 120 + TAIL 
 - Không chỉ định: xếp theo (vừa hỏng trong 10 phút, chưa sẵn sàng, thứ tự `SITES` = Claude, Grok, ChatGPT, Gemini).
 
 ### `drive()`: thử lần lượt
-Chuyển sang trang kế tiếp khi lỗi. Dừng sớm khi: đã hủy; **hai** trang trả trống (coi như không có lời nào). Còn giữ `t.best` (bản bị nghi thiếu) thì trả bản đó kèm `nghi_thieu`.
+Chuyển sang trang kế tiếp khi lỗi. Dừng sớm khi: đã hủy; **hai** trang trả trống (coi như không có lời nào). Còn giữ `t.best` (bản bị nghi thiếu) thì trả bản đó kèm `maybeIncomplete`.
 
 ### `converse()`: vòng lặp điều khiển, mỗi 25 ms hoặc khi có tin
 Tính lại **trạng thái mong muốn** từ đầu ở mỗi vòng rồi gửi `tick`:
@@ -159,6 +159,8 @@ Gửi phím tới **đúng cửa sổ** qua `hyprctl dispatch hl.dsp.send_shortc
 
 ### Máy khách ↔ server: Unix socket, một dòng JSON mỗi chiều
 Gửi `{"op", "site"?, "file"?}`. `op`: `status start stop cancel retry last file trace learn inspect forget key`. Trả `{"type": "ok|result|learned|status|error", ...}`. `stop` chỉ trả lời khi đã có chữ.
+
+Mẫu trả lời của `status`: `tests/contract/status.json`. Khóa trong kết quả một lượt và số đo: [05](05-so-do-do-tre.md), mục 1. Mọi khóa là tiếng Anh, camelCase; bản Python dự phòng còn dùng tên cũ nên **không gọi chéo được nữa** (mẫu của nó: `daemon-status.json`, chỉ `test/run.py` dùng).
 
 **Lỗi** có dạng `{"type": "error", "code", "error"}`. `code` là một mã trong `crates/core/src/error_code.rs`, giao diện chọn câu theo mã; `error` là chi tiết bằng tiếng Việt cho nhật ký và dòng lệnh. Không rẽ nhánh theo `error`. Mã do extension gửi chỉ được nhận nếu nói về trang, còn lại thành `PAGE_FAILED`.
 

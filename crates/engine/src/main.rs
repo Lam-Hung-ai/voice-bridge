@@ -98,7 +98,7 @@ async fn run(args: &[&str]) -> Outcome {
         ["press", site @ ..] => press(site.first().copied()).await,
         ["release"] => release().await,
         ["toggle", site @ ..] => {
-            if ask("status", None, None).await?["dang_thu"] == true {
+            if ask("status", None, None).await?["recording"] == true {
                 release().await
             } else {
                 press(site.first().copied()).await
@@ -208,31 +208,44 @@ async fn press(site: Option<&str>) -> Outcome {
 }
 
 fn stats() -> Outcome {
-    const COLUMNS: [&str; 7] = [
-        "thu_dau_tien",
-        "mo_mic",
-        "ton_dong",
-        "xa",
-        "trang_xu_ly",
-        "cho_on_dinh",
-        "tong",
-    ];
     let text = std::fs::read_to_string(config::stats_file()).map_err(|_| "chưa có lượt nào")?;
+    print!("{}", stats_table(&text));
+    Ok(())
+}
+
+/// Cột trong bảng, và tên cũ của nó trong những dòng ghi trước ngày 27/12/2026.
+const COLUMNS: [(&str, &str); 7] = [
+    ("firstFrame", "thu_dau_tien"),
+    ("micOpen", "mo_mic"),
+    ("backlog", "ton_dong"),
+    ("drain", "xa"),
+    ("pageProcessing", "trang_xu_ly"),
+    ("settle", "cho_on_dinh"),
+    ("total", "tong"),
+];
+
+fn stats_table(rows: &str) -> String {
+    let either = |v: &Value, (new, old): (&str, &str)| v.get(new).or_else(|| v.get(old)).cloned();
     let mut by_site: BTreeMap<String, Vec<Value>> = BTreeMap::new();
-    for row in text
+    for row in rows
         .lines()
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
     {
-        let site = row["trang"].as_str().unwrap_or("?").to_owned();
-        by_site.entry(site).or_default().push(row);
+        let site = either(&row, ("host", "trang"));
+        let site = site.as_ref().and_then(Value::as_str).unwrap_or("?");
+        by_site.entry(site.to_owned()).or_default().push(row);
     }
-    let head: String = COLUMNS.iter().map(|c| format!("{c:>15}")).collect();
-    println!("{:<20}{:>5}  {head}   (ms, trung vị/p95)", "trang", "lượt");
+    let head: String = COLUMNS.iter().map(|(c, _)| format!("{c:>15}")).collect();
+    let mut table = format!(
+        "{:<20}{:>5}  {head}   (ms, trung vị/p95)\n",
+        "trang", "lượt"
+    );
     for (site, rows) in by_site {
         let cells: String = COLUMNS
             .iter()
             .map(|c| {
-                let mut v: Vec<i64> = rows.iter().filter_map(|r| r["ms"][c].as_i64()).collect();
+                let value = |r: &Value| either(&r["ms"], *c)?.as_i64();
+                let mut v: Vec<i64> = rows.iter().filter_map(value).collect();
                 v.sort_unstable();
                 let cell = match v.len() {
                     0 => "-".to_owned(),
@@ -241,7 +254,41 @@ fn stats() -> Outcome {
                 format!("{cell:>15}")
             })
             .collect();
-        println!("{site:<20}{:>5}  {cells}", rows.len());
+        table += &format!("{site:<20}{:>5}  {cells}\n", rows.len());
     }
-    Ok(())
+    table
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Người dùng có sẵn hàng trăm dòng ghi bằng tên cũ. Extension bản cũ cũng còn gửi vài tên cũ.
+    #[test]
+    fn stats_from_before_the_renaming_still_count() {
+        let rows = r#"
+            {"trang":"claude.ai","ms":{"tong":500,"mo_mic":180,"trang_xu_ly":280}}
+            {"host":"claude.ai","ms":{"total":700,"micOpen":200,"pageProcessing":300}}
+            {"host":"claude.ai","ms":{"total":600,"micOpen":null,"trang_xu_ly":290}}
+            không phải JSON"#;
+        let table = stats_table(rows);
+        let line = table.lines().nth(1).unwrap();
+        let cells: Vec<&str> = line.split_whitespace().collect();
+        let dash = "-";
+        assert_eq!(
+            cells,
+            [
+                "claude.ai",
+                "3",
+                dash,
+                "200/200",
+                dash,
+                dash,
+                "290/300",
+                dash,
+                "600/700"
+            ]
+        );
+        assert_eq!(table.lines().count(), 2);
+    }
 }

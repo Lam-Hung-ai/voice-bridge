@@ -29,7 +29,7 @@ Phím mới, khung nổi (S3). Lịch sử (S4). Chọn nguồn, màn hình cài
 | S2-RUST-06 | Dữ liệu chuyển từ thư mục `webstt` sang thư mục riêng của ứng dụng theo từng hệ điều hành | `vbctl stats` vẫn thấy số đo cũ | ☑ |
 | S2-RUST-07 | Tách `desktop/hyprland.rs`: cửa sổ chat (S5 dùng) và bàn phím, clipboard, thông báo (S3 dùng) | S3 và S5 không phải sửa cùng tệp | ☑ |
 | S2-RUST-08 | Tách `engine.rs`: phần nhớ trang và nguồn (S5), phần thu và giữ bản thu (S4), phần điều khiển lượt nói | Không đổi hành vi, `cargo e2e` đạt | ☑ |
-| S2-RUST-09 | Đổi các tên tiếng Việt còn lại sang tiếng Anh (QD-13): khóa JSON của engine và extension (`dang_thu`, `trang`, `giay_noi`…), tên nhóm thử, kịch bản, thư mục | `vbctl stats` vẫn đọc được số đo cũ. Bản Python dự phòng dùng chung khóa `status` và kết quả lượt nói: đổi xong hai bản không gọi chéo được nữa, **hỏi người dùng trước khi đổi** (Q-06) | Đang làm: xong nhóm thử, kịch bản, thư mục, tệp; khóa JSON chờ Q-06 |
+| S2-RUST-09 | Đổi các tên tiếng Việt còn lại sang tiếng Anh (QD-13, QD-14): khóa JSON, tên nhóm thử, kịch bản, thư mục. Tham số của trang giả `test/www` giữ nguyên vì `test/run.py` dùng chung | `vbctl stats` vẫn đọc được số đo cũ | ☑ |
 | S2-APP-01 | Engine chạy trong ứng dụng, trên một luồng riêng. Đang có `vbctl serve` thì dùng cái đó, không mở cái thứ hai | Giết ứng dụng giữa lượt thì micro đóng | ☑ |
 | S2-APP-02 | Khay hệ thống, chạy cùng máy, chỉ một bản chạy. Đóng cửa sổ vẫn nghe phím; thoát ở khay thì đóng micro và các cửa sổ chat | Mở lần hai thì hiện cửa sổ đang có | ☑ |
 | S2-UI-01 | Bảng chữ Việt và Anh, mặc định theo ngôn ngữ hệ thống; màn hình trạng thái dùng sự kiện, thôi hỏi từng lần | Thiếu một câu ở một ngôn ngữ thì bài thử hỏng | ☑ |
@@ -66,6 +66,7 @@ Phím mới, khung nổi (S3). Lịch sử (S4). Chọn nguồn, màn hình cài
 | 27/12/2026 | Bài thử engine thật trên máy macOS của GitHub hỏng 4/4: engine không bật được trên macOS (L-S2-02). Đã sửa | S2-RUST-02 |
 | 27/12/2026 | Khởi động cùng máy không đưa vào tệp cài đặt: hệ điều hành giữ câu trả lời, người dùng tắt được nó ở ngoài ứng dụng | S2-APP-02 |
 | 27/12/2026 | Bài thử lỡ chuyển dữ liệu thật trên máy sang thư mục mới; đã trả lại đủ và chặn từ trong mã | S2-RUST-06 |
+| 27/12/2026 | Đổi khóa JSON theo Q-06. Bảng số đo cũ (478 lượt thật) in ra giống hệt bản `vbctl` trước khi đổi | S2-RUST-09 |
 
 ## Tổng kết
 Chưa đóng.

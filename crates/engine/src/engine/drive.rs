@@ -78,7 +78,7 @@ impl Engine {
             "late" => {
                 log::warn!("trang ra thêm chữ sau khi đã trả; lượt sau sẽ chờ lâu hơn");
                 if let Some(last) = &mut self.state.borrow_mut().last {
-                    last.insert("text_muon".into(), json!(text(&m, "text")));
+                    last.insert("lateText".into(), json!(text(&m, "text")));
                 }
             }
             _ => {}
@@ -122,7 +122,7 @@ impl Engine {
             }
         }
         if let Some(mut best) = t.best.take().filter(|_| !t.cancelled.get()) {
-            best.insert("nghi_thieu".into(), json!(true));
+            best.insert("maybeIncomplete".into(), json!(true));
             return self.deliver(&t, best);
         }
         if t.cancelled.get() {
@@ -326,7 +326,7 @@ impl Engine {
                 )));
                 return false;
             }
-            r.insert("nghi_thieu".into(), json!(true));
+            r.insert("maybeIncomplete".into(), json!(true));
         }
         drop(rec);
         self.deliver(t, r);
@@ -351,8 +351,8 @@ impl Engine {
             "api",
             "uses",
             "audioContext",
-            "chot",
-            "mo_khoa",
+            "settledBy",
+            "unlockedBy",
         ]
         .into_iter()
         .filter_map(|k| Some((k.to_owned(), m.get(k).filter(|v| !v.is_null())?.clone())))
@@ -360,7 +360,7 @@ impl Engine {
         let clean = single_line(text(m, "text"));
         let clean = drop_final_stop(&clean);
         r.insert("text".into(), json!(clean));
-        r.insert("trang".into(), json!(a.host));
+        r.insert("host".into(), json!(a.host));
         let since = |from: Option<Instant>, to: Option<Instant>| match (from, to) {
             (Some(a), Some(b)) => millis(b - a),
             _ => Value::Null,
@@ -370,43 +370,46 @@ impl Engine {
             .and_then(Value::as_object)
             .cloned()
             .unwrap_or_default();
-        ms.insert("mo_mic".into(), since(Some(begun), a.hearing_since.get()));
-        ms.insert("ton_dong".into(), json!(backlog));
-        ms.insert("xa".into(), since(t.stopped_at.get(), a.ended_at.get()));
+        ms.insert("micOpen".into(), since(Some(begun), a.hearing_since.get()));
+        ms.insert("backlog".into(), json!(backlog));
+        ms.insert("drain".into(), since(t.stopped_at.get(), a.ended_at.get()));
         ms.insert(
-            "thu_them".into(),
+            "extraCapture".into(),
             since(t.stopped_at.get(), t.closed_at.get()),
         );
         r.insert("ms".into(), Value::Object(ms));
         let (floor, top) = rec.floor_and_top();
-        r.insert("nen_giong".into(), json!([floor.round(), top.round()]));
-        r.insert("bo_im_lang_ms".into(), json!(stats.skipped * FRAME_MS));
+        r.insert(
+            "noiseVoiceLevels".into(),
+            json!([floor.round(), top.round()]),
+        );
+        r.insert("skippedSilenceMs".into(), json!(stats.skipped * FRAME_MS));
         let spoken = ((rec.loud_frames() * FRAME_MS) as f64 / 1000.0).max(0.5);
         let rate = clean.chars().count() as f64 / spoken; // ký tự trên giây có tiếng
-        r.insert("nhip_chu".into(), json!((rate * 10.0).round() / 10.0));
+        r.insert("charsPerSecond".into(), json!((rate * 10.0).round() / 10.0));
         if stats.gaps > 0 {
-            r.insert("hut_tieng".into(), json!(stats.gaps));
+            r.insert("gaps".into(), json!(stats.gaps));
         }
         if let Some((lo, hi)) = stats.lead {
-            r.insert("dem_trang_ms".into(), json!([lo.round(), hi.round()]));
+            r.insert("pageBufferMs".into(), json!([lo.round(), hi.round()]));
         }
-        r.insert("dem_dat_ms".into(), json!(stats.want));
-        r.insert("hut_luc_im".into(), json!(stats.quiet_gaps));
+        r.insert("targetBufferMs".into(), json!(stats.want));
+        r.insert("quietGaps".into(), json!(stats.quiet_gaps));
         if a.host != t.plan[0] {
             r.insert(
-                "chuyen_trang".into(),
+                "failover".into(),
                 json!(format!("{} -> {}", t.plan[0], a.host)),
             );
         }
-        r.insert("so_doan".into(), json!(a.segments.get()));
+        r.insert("segments".into(), json!(a.segments.get()));
         r
     }
 
     fn deliver(&self, t: &Turn, r: Object) {
-        let host = text(&r, "trang").to_owned();
+        let host = text(&r, "host").to_owned();
         t.finish(r.clone());
         let Some(done) = t.outcome() else { return };
-        let total = done["ms"]["tong"].as_f64().unwrap_or(0.0) / 1000.0;
+        let total = done["ms"]["total"].as_f64().unwrap_or(0.0) / 1000.0;
         log::info!(
             "{host}  {total:.2} giây  {} ký tự",
             text(&done, "text").chars().count()
@@ -422,8 +425,8 @@ impl Engine {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        let row = json!({"luc": now, "trang": host, "giay_noi": r["giay_noi"], "so_doan": r["so_doan"],
-            "nhip": r["nhip_chu"], "nen_giong": r["nen_giong"], "chot": r.get("chot"), "ms": r["ms"]});
+        let row = json!({"time": now, "host": host, "recordedSeconds": r["recordedSeconds"], "segments": r["segments"],
+            "charsPerSecond": r["charsPerSecond"], "noiseVoiceLevels": r["noiseVoiceLevels"], "settledBy": r.get("settledBy"), "ms": r["ms"]});
         if let Err(e) = private_append(&self.config.stats).and_then(|mut f| writeln!(f, "{row}")) {
             log::warn!("không ghi được số đo: {e}");
         }

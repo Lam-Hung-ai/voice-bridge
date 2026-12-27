@@ -208,8 +208,8 @@ impl Engine {
             .map(|(h, t)| (h.clone(), Value::Object(t.clone())))
             .collect();
         object(
-            json!({"type": "status", "tien_ich": !s.conns.is_empty(), "ban_tien_ich": s.extension, "tab": tabs,
-            "dang_thu": s.recording.is_some(), "dang_xu_ly": s.attempt.is_some()}),
+            json!({"type": "status", "extensionConnected": !s.conns.is_empty(), "extensionVersion": s.extension, "tab": tabs,
+            "recording": s.recording.is_some(), "processing": s.attempt.is_some()}),
         )
     }
 

@@ -112,9 +112,9 @@ fn outcome(result: &Object) -> Outcome {
         };
     }
     Outcome::Succeeded {
-        host: text(result, "trang").to_owned(),
+        host: text(result, "host").to_owned(),
         characters: text(result, "text").chars().count(),
-        maybe_incomplete: result.get("nghi_thieu") == Some(&Value::Bool(true)),
+        maybe_incomplete: result.get("maybeIncomplete") == Some(&Value::Bool(true)),
     }
 }
 
@@ -127,7 +127,7 @@ mod tests {
     #[test]
     fn what_was_said_never_reaches_the_interface() {
         let result = crate::turn::object(
-            json!({"type": "result", "text": "bí mật", "trang": "claude.ai", "nghi_thieu": true}),
+            json!({"type": "result", "text": "bí mật", "host": "claude.ai", "maybeIncomplete": true}),
         );
         let shown = outcome(&result);
         assert_eq!(

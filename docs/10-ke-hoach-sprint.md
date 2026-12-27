@@ -12,7 +12,7 @@ Tệp này là bản tổng quan. Việc cụ thể ở [`sprints/`](sprints/), 
 |---|---|---|---|
 | [**S0** Chốt âm thanh](sprints/sprint-0-chot-am-thanh.md) | Một cách đưa âm thanh cho mọi hệ điều hành | | Chờ Q-01 |
 | [**S1** Lõi Rust](sprints/sprint-1-loi-rust.md) | F9 chạy bằng Rust. Extension đã nộp Store | S0 | Đang làm |
-| [**S2** Ứng dụng tự chạy](sprints/sprint-2-ung-dung-tu-chay.md) | Mở ứng dụng là nói được, không cần tmux | Lõi của S1 | Đang làm: xong mã, chờ dùng thử một ngày và Q-06 |
+| [**S2** Ứng dụng tự chạy](sprints/sprint-2-ung-dung-tu-chay.md) | Mở ứng dụng là nói được, không cần tmux | Lõi của S1 | Đang làm: xong mã, chờ dùng thử một ngày |
 | [**S3** Phím và khung nổi](sprints/sprint-3-phim-va-khung-noi.md) | Giữ để nói, chạm hai lần để rảnh tay, `Esc` để hủy, khung sóng âm | Hợp đồng chung của S2 | Chưa bắt đầu |
 | [**S4** Không mất câu](sprints/sprint-4-khong-mat-cau.md) | Lịch sử, thử lại, khôi phục sau khi tắt đột ngột | Hợp đồng chung của S2 | Chưa bắt đầu |
 | [**S5** Nguồn và cài đặt](sprints/sprint-5-nguon-va-cai-dat.md) | Chọn trình duyệt và tài khoản, đổi phím, đổi ngôn ngữ | Hợp đồng chung của S2 | Chưa bắt đầu |

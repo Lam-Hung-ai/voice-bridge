@@ -150,18 +150,18 @@ impl Turn {
         let millis = |from: Instant, to: Instant| json!((to - from).as_millis() as u64);
         if let Value::Object(ms) = r.entry("ms").or_insert_with(|| json!({})) {
             if let Some(t) = self.stopped_at.get() {
-                ms.insert("tong".into(), millis(t, Instant::now()));
+                ms.insert("total".into(), millis(t, Instant::now()));
             }
             if let Some(t) = self.first_frame_at.get() {
-                ms.insert("thu_dau_tien".into(), millis(self.started, t));
+                ms.insert("firstFrame".into(), millis(self.started, t));
             }
         }
         let warnings = self.warnings.borrow();
         if !warnings.is_empty() {
-            r.insert("canh_bao".into(), json!(*warnings));
+            r.insert("warnings".into(), json!(*warnings));
         }
         r.insert(
-            "giay_noi".into(),
+            "recordedSeconds".into(),
             json!((self.recording.borrow().seconds() * 10.0).round() / 10.0),
         );
         self.result.send_replace(Some(r));

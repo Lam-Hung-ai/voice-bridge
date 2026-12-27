@@ -77,7 +77,7 @@ pub async fn release(client: &Client, desktop: &dyn UserDesktop) -> Result<Strin
             "Chữ đang ở clipboard, dán bằng Super+V.",
             5000,
         ),
-        Delivery::Pasted if reply["nghi_thieu"] == true => tell(
+        Delivery::Pasted if reply["maybeIncomplete"] == true => tell(
             desktop,
             "Có thể thiếu chữ",
             "Trang trả về ít chữ hơn bình thường.",

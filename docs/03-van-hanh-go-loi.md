@@ -23,7 +23,7 @@ Trong tài liệu này, `vbctl` là `target/release/vbctl`. Đặt sẵn cho g�
 1. Trong `bindings.lua`, đổi `target/release/vbctl` thành `webstt.py`, rồi `hyprctl reload`.
 2. Trong tab `server`: `Ctrl+C`, rồi `./webstt.py serve`.
 
-Hai bản cùng lệnh, cùng socket và cùng cổng: mỗi lúc chỉ chạy được một server, và lệnh của bản này nói chuyện được với server của bản kia. Bản Python đưa âm thanh qua micro ảo, và in câu đã nói ra màn hình server.
+Hai bản cùng lệnh, cùng socket và cùng cổng: mỗi lúc chỉ chạy được một server. **Phải đổi cả phím lẫn server cùng lúc**: từ 27/12/2026 khóa JSON hai bản khác tên, nên lệnh của bản này không dùng được với server của bản kia. Với extension từ 0.27.0, bản Python vẫn đọc chính tả được nhưng `webstt.py stats` trống hai cột của trang. Bản Python đưa âm thanh qua micro ảo, và in câu đã nói ra màn hình server.
 
 Về lại bản Rust: đổi dòng đó lại, `hyprctl reload`, `Ctrl+C` trong tab `server`, rồi `./start.sh`.
 
@@ -43,6 +43,7 @@ Mở ứng dụng là engine chạy bên trong nó, và Claude, Grok tự mở �
 
 - **Đóng cửa sổ thì ứng dụng vẫn chạy.** Muốn tắt hẳn: biểu tượng ở khay → Thoát; micro và các cửa sổ chat đóng theo.
 - **Khởi động cùng máy:** bật ở menu khay.
+- **`vbctl` mà F9 gọi nên cùng bản với ứng dụng.** Bản dựng trước ngày 27/12/2026 vẫn nhấn, nhả và dán được, nhưng không báo "có thể thiếu chữ", và `toggle`, `stats` không đọc được khóa mới. Dựng lại: `cargo build --release -p voice-bridge-engine` ở thư mục mà F9 trỏ tới.
 - `vbctl serve` đang chạy thì ứng dụng dùng cái đó. Tắt nó đi (`Ctrl+C` trong tab `server`) thì khoảng một giây sau ứng dụng thay chỗ.
 - Nhật ký ở `~/.local/state/voice-bridge/logs/voice-bridge.log`.
 
@@ -61,7 +62,7 @@ Không ra chữ
 | `tiện ích chưa kết nối` | Chưa nạp, Developer mode bị tắt, Chrome chưa mở | Kiểm tra `chrome://extensions` |
 | `chưa mở tab …` | Chưa `open`, hoặc bị chuyển tới trang đăng nhập | `open <trang>`; đăng nhập trong cửa sổ đó (`WEBSTT_VISIBLE=1`) |
 | `không chắc nút mic nào. Các nút: …` | Trang đổi giao diện hoặc ngôn ngữ | Xem danh sách nút, thêm từ vào `DICT`/`STOPS`/`DONE`, hoặc `learn <trang>` |
-| `đã bấm nhưng trang không mở micro` | Cửa sổ không được vẽ, hộp thoại che, chưa cấp quyền | Xem `khung_hinh_moi_giay` trong `inspect`; cân nhắc xếp trang vào loại cần được vẽ (`NEEDS_FRAMES`) |
+| `đã bấm nhưng trang không mở micro` | Cửa sổ không được vẽ, hộp thoại che, chưa cấp quyền | Xem `framesPerSecond` trong `inspect`; cân nhắc xếp trang vào loại cần được vẽ (`NEEDS_FRAMES`) |
 | `không thấy ô nhập` | Hết đăng nhập, hộp thoại che | Mở cửa sổ ra xem |
 | `trang không trả chữ nào` | Nói quá nhỏ, máy chủ trang trả trống | Thường tự chuyển trang |
 | `nghi thiếu chữ` | Trang trả cụt, hay gặp ở Gemini | Tự chuyển trang |

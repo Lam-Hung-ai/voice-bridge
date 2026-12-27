@@ -97,7 +97,7 @@ Chỗ này chỉ trang thật mới lộ ra. Cả bộ thử đã đạt, nhưng
 
 Sau cú bấm dừng, Claude phải nhận thêm vài khối âm thanh nữa mới đóng micro; không có thì nó đợi khoảng 100 ms. Micro thật chảy liên tục nên không bao giờ gặp. Bản đầu của 0.24.0 nói xong là ngừng gửi:
 
-| Sau khi nói xong | Claude đóng micro | `trang_xu_ly` |
+| Sau khi nói xong | Claude đóng micro | `pageProcessing` |
 |---|---|---|
 | 0.23.4: `AudioContext` chảy đều, khối 10 ms | 15 ms | 260 ms |
 | Ngừng gửi | 108 ms | 345 ms |

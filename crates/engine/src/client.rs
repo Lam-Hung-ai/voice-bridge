@@ -76,28 +76,14 @@ impl Client {
         let reply = call(&self.endpoint, &request).await?;
         if reply["type"] == "error" {
             let message = reply["error"].as_str().unwrap_or("lỗi");
-            let code = match reply["code"].as_str() {
-                Some(code) => ErrorCode::parse(code).unwrap_or(ErrorCode::Internal),
-                None => code_from_message(message),
-            };
-            return Err(Fail::new(code, message));
+            let code = reply["code"].as_str().and_then(ErrorCode::parse);
+            return Err(Fail::new(code.unwrap_or(ErrorCode::Internal), message));
         }
         Ok(reply)
     }
 
     pub async fn watch(&self) -> Result<StateStream, ClientError> {
         watch(&self.endpoint).await
-    }
-}
-
-/// Bản Python dự phòng không gửi mã. Chỉ nhận hai câu mà `release` cần phân biệt; bỏ hàm này khi bỏ bản đó.
-fn code_from_message(message: &str) -> ErrorCode {
-    if message.contains("không có tiếng nói") {
-        ErrorCode::NoSpeech
-    } else if message.contains("chưa bắt đầu") {
-        ErrorCode::NotRecording
-    } else {
-        ErrorCode::Internal
     }
 }
 

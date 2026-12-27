@@ -353,7 +353,7 @@
     const dead = fail('PAGE_MICROPHONE_FAILED', 'đã bấm nhưng trang không mở micro', true);
     if (!R?.hold) await during(j, () => j.asked || j.isOpen, 1500, dead); // trang không hề xin micro thì đừng chờ lâu
     await during(j, () => j.isOpen, 6000, dead);
-    T.mic ||= now(); T.moMic ||= now() - t0;
+    T.mic ||= now(); T.micOpen ||= now() - t0;
   }
   // Micro mở chưa có nghĩa là trang đã nghe: nhiều trang còn phải nối máy chủ và bỏ phần tiếng trước đó.
   async function untilHearing(j) {
@@ -365,7 +365,7 @@
     const t = now(); const ok = () => j.ready && !j.rtc; await during(j, ok, j.recipe?.silentReady ? 120 : j.rtc ? 3000 : 700);
     j.silentReady = !ok(); // trang không cho dấu hiệu nào thì lần sau khỏi đợi lâu
     if (j.input === 'page' && (j.ctx || j.recipe?.uses?.includes('WebAudio'))) await during(j, () => j.pulled?.(), 300); // chưa đọc mà đã gửi thì mất tiếng đầu câu
-    j.T.san ||= now() - t;
+    j.T.listening ||= now() - t;
   }
   async function stopMic(j) {
     const R = j.recipe;
@@ -423,9 +423,9 @@
       if (parts.length > 40) throw fail('PAGE_MICROPHONE_FAILED', 'trang liên tục tự đóng micro');
     }
     const all = [...parts, r.text].filter(Boolean).join(' ');
-    out({ type: 'result', id: j.id, text: all, warn: j.warn, api: j.api, uses: [...j.uses], audioContext: j.ctx?.state, mo_khoa: j.unlock, chot: j.endAt && j.recipe?.end?.n >= 3 ? 'tin kết thúc' : 'đứng yên',
-      ms: { trang_mo: ms(0.01, T.moMic), cho_trang_nghe: Math.round(T.san), dong_mic: ms(T.end, T.closed),
-        trang_xu_ly: r.changed ? ms(T.end || 0, r.changed) : 0, cho_on_dinh: ms(r.changed || T.closed, now()) } });
+    out({ type: 'result', id: j.id, text: all, warn: j.warn, api: j.api, uses: [...j.uses], audioContext: j.ctx?.state, unlockedBy: j.unlock, settledBy: j.endAt && j.recipe?.end?.n >= 3 ? 'endSignal' : 'stillText',
+      ms: { pageMicOpen: ms(0.01, T.micOpen), pageListening: Math.round(T.listening), micClose: ms(T.end, T.closed),
+        pageProcessing: r.changed ? ms(T.end || 0, r.changed) : 0, settle: ms(r.changed || T.closed, now()) } });
     if (!all) return;
     // Người dùng đã nhận chữ. Theo dõi thêm để biết có cắt mất đuôi không, rồi chỉnh thời gian chờ cho lượt sau.
     await until(() => j.next || j.want === 'cancel' || text() !== r.text, 900);
@@ -518,11 +518,11 @@
     if (m.type === 'probe') { const go = () => detach(info()); if (document.body) go(); else addEventListener('DOMContentLoaded', go); }
     else if (m.type === 'focus') { const b = composer(); if (b) focus(b); }
     else if (m.type === 'inspect') detach((async () => {
-      let khung = 0; const f = () => { khung++; requestAnimationFrame(f); }; requestAnimationFrame(f); await new Promise(r => setTimeout(r, 1000));
+      let frames = 0; const f = () => { frames++; requestAnimationFrame(f); }; requestAnimationFrame(f); await new Promise(r => setTimeout(r, 1000));
       const b = composer(), s = autoStart();
-      out({ type: 'result', id: m.id, text: JSON.stringify({ url: location.origin + location.pathname, visibility: document.visibilityState, khung_hinh_moi_giay: khung, phim: keys.slice(-5), co_focus: document.hasFocus(), activation: navigator.userActivation.hasBeenActive, composer: b && describe(b), start: s && label(s),
-        o_nhap: [...deep()].filter(editable).map(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); let o = 1, hid = ''; for (let p = e; p; p = up(p)) { o *= +getComputedStyle(p).opacity; if (p.inert || p.getAttribute('aria-hidden') === 'true') hid = 'an-tro-nang'; }
-          return [e.tagName, e.id, e.getAttribute('data-testid'), (e.getAttribute('class') || '').slice(0, 60), [r.x, r.y, r.width, r.height].map(Math.round).join(), 'tren=' + onTop(e), 'mo=' + o, hid, c.pointerEvents, 'doc=' + (e.readOnly || e.disabled || ''), textOf(e).length].join(' | '); }), buttons: dump(b) }, null, 1) });
+      out({ type: 'result', id: m.id, text: JSON.stringify({ url: location.origin + location.pathname, visibility: document.visibilityState, framesPerSecond: frames, recentKeys: keys.slice(-5), hasFocus: document.hasFocus(), activation: navigator.userActivation.hasBeenActive, composer: b && describe(b), start: s && label(s),
+        inputs: [...deep()].filter(editable).map(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); let o = 1, hid = ''; for (let p = e; p; p = up(p)) { o *= +getComputedStyle(p).opacity; if (p.inert || p.getAttribute('aria-hidden') === 'true') hid = 'aria-hidden'; }
+          return [e.tagName, e.id, e.getAttribute('data-testid'), (e.getAttribute('class') || '').slice(0, 60), [r.x, r.y, r.width, r.height].map(Math.round).join(), 'onTop=' + onTop(e), 'opacity=' + o, hid, c.pointerEvents, 'readOnly=' + (e.readOnly || e.disabled || ''), textOf(e).length].join(' | '); }), buttons: dump(b) }, null, 1) });
     })(), m.id); else if (m.type === 'begin') {
       const j = { id: m.id, recipe: m.learn ? null : m.recipe, learn: m.learn, input: m.input, tracks: [], uses: new Set(), T: {}, want: 'run', beat: now(), trace: m.trace && [], t0: now() };
       const old = job; if (old) old.want = 'cancel'; // lượt cũ còn kẹt: hủy nó rồi mới chạy

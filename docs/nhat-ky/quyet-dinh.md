@@ -19,6 +19,7 @@ Quyết định trước ngày 27/12/2026 nằm ở [08](../08-muc-tieu-ung-dung
 | QD-11 | 27/12/2026 | Mã phải theo [hướng dẫn Tauri](../TAURI2_PRODUCTION_ENGINEERING_GUIDE.md); tham khảo được mã của Handy. Bảng tra: [09](../09-khung-ung-dung-desktop.md), mục 7 và 8 | Người dùng yêu cầu | Chốt |
 | QD-12 | 27/12/2026 | Biểu tượng là cây cầu treo với sóng giọng nói, dùng chung cho ứng dụng và extension | Người dùng yêu cầu có cây cầu | Chốt |
 | QD-13 | 27/12/2026 | Từ sprint 2, mọi tên trong mã là tiếng Anh chuẩn; tài liệu viết tiếng Việt với thuật ngữ chuyên ngành tiếng Anh. Chi tiết: `AGENTS.md`, luật 15 | Người dùng yêu cầu | Chốt |
+| QD-14 | 27/12/2026 | Khóa JSON của engine, extension và số đo đổi hết sang tiếng Anh; bản Rust và bản Python không gọi chéo được nữa | Người dùng trả lời Q-06. Chưa yêu cầu xóa bản Python, nên nó vẫn được giữ | Chốt |
 
 ## Câu hỏi chờ người dùng
 
@@ -29,4 +30,5 @@ Quyết định trước ngày 27/12/2026 nằm ở [08](../08-muc-tieu-ung-dung
 | Q-03 | S7 | Khi nào có máy Windows, máy Mac để thử? | Chưa có thì S0 tới S6 vẫn chạy bình thường | |
 | Q-04 | S8 | Có công khai bản Windows, macOS khi chưa ai chạy thử trên máy thật không? | Không. Biên dịch được chưa có nghĩa là chạy được | |
 | Q-05 | S8, macOS | Có mở tài khoản Apple Developer (trả phí hằng năm) không? | Quyết khi S7 đạt trên máy Mac. Không có thì macOS cảnh báo khi mở ứng dụng | |
-| Q-06 | S2-RUST-09, phần khóa JSON | Đổi khóa JSON của engine (`dang_thu`, `trang`, `giay_noi`…) sang tiếng Anh thì bản Python dự phòng **không gọi chéo với bản Rust được nữa**, và `webstt.py stats` thiếu hai cột. Có đổi không? | Đổi, và xóa bản Python luôn sau khi dùng ứng dụng ổn một ngày: bản Rust đã thay nó hoàn toàn | |
+| Q-06 | S2-RUST-09, phần khóa JSON | Đổi khóa JSON của engine sang tiếng Anh thì bản Python dự phòng không gọi chéo với bản Rust được nữa. Có đổi không? | Đổi | Đổi luôn (QD-14) |
+| Q-07 | Không chặn gì | Xóa bản Python dự phòng (`daemon.py`, `webstt.py`, `test/run.py`, `test/server.py`) khi nào? | Sau khi dùng ứng dụng ổn một ngày | |

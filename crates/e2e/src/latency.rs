@@ -16,16 +16,16 @@ const SHAPES: [Shape; 3] = [
     ("dài+nghỉ", 12, &[(6, 700)], 300),
 ];
 const COLUMNS: [&str; 10] = [
-    "tong_ngoai",
-    "mo_mic",
-    "ton_dong",
-    "xa",
-    "dong_mic",
-    "trang_xu_ly",
-    "cho_on_dinh",
-    "tong",
-    "dau",
-    "cuoi",
+    "outsideTotal",
+    "micOpen",
+    "backlog",
+    "drain",
+    "micClose",
+    "pageProcessing",
+    "settle",
+    "total",
+    "firstWordLoss",
+    "lastWordLoss",
 ];
 
 struct Row {
@@ -80,7 +80,7 @@ pub fn measure(e: &mut Env, group: &Group) -> Res {
         );
         let different = want.iter().zip(&got).filter(|(a, b)| a != b).count();
         let details = r.details();
-        let mut ms = BTreeMap::from([("tong_ngoai", outside)]);
+        let mut ms = BTreeMap::from([("outsideTotal", outside)]);
         for column in COLUMNS {
             if let Some(v) = details["ms"].get(column).and_then(Value::as_f64) {
                 ms.insert(column, v);
@@ -88,8 +88,8 @@ pub fn measure(e: &mut Env, group: &Group) -> Res {
         }
         let lost = |heard: usize| heard as f64 - WORD_MS as f64;
         if let (Some(first), Some(last)) = (heard.first(), heard.last()) {
-            ms.insert("dau", lost(first.first));
-            ms.insert("cuoi", lost(last.last));
+            ms.insert("firstWordLoss", lost(first.first));
+            ms.insert("lastWordLoss", lost(last.last));
         }
         if want != got {
             e.say(format!(
@@ -104,7 +104,7 @@ pub fn measure(e: &mut Env, group: &Group) -> Res {
             right: want == got,
             wrong_words: different + want.len().abs_diff(got.len()),
             words: want.len(),
-            gaps: details["hut_tieng"].as_u64().unwrap_or(0),
+            gaps: details["gaps"].as_u64().unwrap_or(0),
             ms,
         });
         pause(if k % 2 == 1 { 300 } else { 1200 });
@@ -149,13 +149,13 @@ fn report(e: &Env, name: &str, page_delay: f64, rows: &[Row]) {
             .map(|r| show(r.ms.get(column).copied()))
             .collect();
         e.say(format!(
-            "    {column:<13} trung vị {:>6}   p95 {:>6}   lượt cuối [{}]",
+            "    {column:<15} trung vị {:>6}   p95 {:>6}   lượt cuối [{}]",
             show(at(&all, column, 0.5)),
             show(at(&all, column, 0.95)),
             last.join(", ")
         ));
     }
-    let middle = at(&all, "tong_ngoai", 0.5);
+    let middle = at(&all, "outsideTotal", 0.5);
     e.say(format!(
         "    phần do webstt thêm vào (tổng - {page_delay:.0}ms của trang): trung vị {}",
         show(middle.map(|m| m - page_delay))
@@ -165,7 +165,7 @@ fn report(e: &Env, name: &str, page_delay: f64, rows: &[Row]) {
         .enumerate()
         .map(|(i, (label, ..))| {
             let these: Vec<&Row> = rows.iter().filter(|r| r.shape == i).collect();
-            format!("{label} {}", show(at(&these, "tong_ngoai", 0.5)))
+            format!("{label} {}", show(at(&these, "outsideTotal", 0.5)))
         })
         .collect();
     e.say(format!(
@@ -174,8 +174,8 @@ fn report(e: &Env, name: &str, page_delay: f64, rows: &[Row]) {
         rows.len(),
         by_shape.join("  "),
         show(middle),
-        show(at(&all, "tong_ngoai", 0.95)),
-        show(at(&all, "dau", 0.0)),
-        show(at(&all, "cuoi", 0.0)),
+        show(at(&all, "outsideTotal", 0.95)),
+        show(at(&all, "firstWordLoss", 0.0)),
+        show(at(&all, "lastWordLoss", 0.0)),
     ));
 }
