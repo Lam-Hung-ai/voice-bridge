@@ -46,7 +46,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | L-10 | Trung bình | Bản nháp sao lưu ở `o-nhap-cu.txt` không bao giờ được xóa | Đọc mã | S4 | Đã nhận |
 | L-11 | Cao | Trang chat đổi giao diện thì **mọi người hỏng cùng lúc**, sửa phải chờ Store duyệt | Từ khóa nhận nút nằm trong extension | S5 | Đã nhận |
 | L-12 | Trung bình | Cửa sổ chat mở nhiều ngày liền có thể cũ hoặc hết đăng nhập | Chưa thử | S5 | Đã nhận |
-| L-13 | Trung bình | CI không chạy `cargo e2e` | Cần Chrome và PipeWire | S1 | Đã nhận |
+| L-13 | Trung bình | CI không chạy `cargo e2e` | Cần Chrome và PipeWire | S1 | Đã sửa (S1-OPS-02) |
 | L-14 | Trung bình | Bơm trong trang **chậm hơn micro ảo** khi nhả phím đúng lúc dứt lời: Claude khoảng 50–115 ms, ChatGPT 120 ms, Gemini 260–530 ms | Đo trên trang thật ([07](../07-nhat-ky-cai-tien.md)) | S1 | Đóng (còn ngang nhau) |
 | L-15 | Cao | Cổng `GlobalShortcuts` trên Hyprland **không tự gán phím** cho ứng dụng | [Tài liệu Hyprland](https://github.com/hyprwm/hyprland-wiki/blob/main/content/configuring/core/binds/globals.md): cần một dòng `hl.dsp.global` trong cấu hình. Chưa chạy thử | S3 | Đã nhận |
 | L-16 | Cao | Extension trên Store nhiều khả năng **có ID khác**, còn engine chỉ nhận một ID cố định | `EXTENSION_ID` trong `config.rs`; [Store cấp khóa riêng](https://developer.chrome.com/docs/extensions/reference/manifest/key) | S1 | Đã nhận |
