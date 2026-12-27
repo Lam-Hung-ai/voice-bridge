@@ -152,6 +152,7 @@ fn run(plan: &Plan, i: usize, live: &Mutex<Vec<Arc<Shared>>>) -> usize {
         slot: plan.first_slot + i as u16,
         pages: &pages,
         autoplay: group.autoplay,
+        from_store: group.from_store,
         tail: tail.as_deref(),
         place: group.place,
     };

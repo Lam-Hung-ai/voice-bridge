@@ -167,7 +167,7 @@ Mỗi profile Chrome có extension là **một kết nối riêng**. `State.owne
 | → | `pcm {id, host, n, first, waiting, d}` | Một khung âm thanh, chỉ khi `input=page`. `waiting`: còn bao nhiêu ms chờ gửi ngay sau (bản Python không gửi) |
 | → | `inspect`, `forget`, `focus` | Chẩn đoán |
 | → | `ping` mỗi 15 giây, `reload` | Giữ service worker thức; nạp mã mới |
-| ← | `tabs {hosts, version, protocol}` | Danh sách tab. Engine chỉ đòi khớp `protocol`, không đòi trùng `version`. Lệch thì từ chối lượt nói và nói rõ bên nào phải cập nhật |
+| ← | `tabs {hosts, version, protocol, consent}` | Danh sách tab. Engine chỉ đòi khớp `protocol`, không đòi trùng `version`. Lệch thì từ chối lượt nói và nói rõ bên nào phải cập nhật. `consent: false`: cài từ Store mà người dùng chưa đồng ý, engine cũng từ chối |
 | ← | `info {host, ready, start, mic, active, visible}` | Tình trạng trang |
 | ← | `mic {id, open}` | Trang bắt đầu nghe, hoặc tự đóng giữa lượt |
 | ← | `result {id, text, ms, api, uses}` / `error {id, error, retry}` | Kết quả |
@@ -329,6 +329,7 @@ Trang mô phỏng (`test/www/d.html`) nhận tham số trên URL để giả t�
 | `loi3` | Server chết, tự nạp mã mới, hai profile, `Ctrl+C` giữa lượt |
 | `khoa` | Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang; đường bơm hỏng thì báo ngay |
 | `mic` | `start`/`stop` với micro giả, rút micro giữa lượt |
+| `dong_y` | Extension như cài từ Store: chưa bấm đồng ý thì engine từ chối và trang không bị đụng tới; đồng ý thì chạy ngay; rút lại thì dừng ngay. Không có ở bộ Python |
 | `ben` | 24 lượt liên tiếp, rò rỉ bộ nhớ và tệp mở |
 | `dung` | Trang bị đứng 130 ms mỗi 0,7 giây: đệm tự dày lên, không mất từ. Mới, không có ở bộ Python. Bắt được ngay cả khi thiếu bước mở khóa hay khối quá nhỏ |
 | `claude` `grok` `chatgpt` `gemini` | Độ trễ, với độ trễ mô phỏng theo số đo thật. `tên@N` đặt `TAIL=N` |

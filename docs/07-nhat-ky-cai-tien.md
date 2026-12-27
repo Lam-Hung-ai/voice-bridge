@@ -6,8 +6,10 @@ Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi g
 
 - **Tên và biểu tượng:** extension hiện là "Voice bridge", mô tả theo ngôn ngữ của Chrome (Việt hoặc Anh), có biểu tượng cây cầu. Trước đó tên `webstt`, không biểu tượng.
 - **Lệch phiên bản báo được cả hai chiều** (L-17). Trước đó extension mới hơn ứng dụng thì vẫn chạy và hỏng không rõ lý do; từ khi lên Store, extension tự cập nhật nên việc này sẽ thường gặp.
+- **Xin đồng ý trước khi chạy** (L-S1-01): cài từ Store thì trang giới thiệu tự mở, nói rõ dữ liệu đi đâu; chưa bấm đồng ý thì engine từ chối và extension cũng tự chặn, để ứng dụng bản cũ không lọt qua. Rút lại lúc nào cũng được. **Bản nạp tay không hỏi**, nên cách dùng hiện nay không đổi.
+- **Bài thử mới:** nhóm `dong_y`. Cố ý gỡ phần chặn trong extension thì nó báo hỏng.
 - Không đổi đường âm thanh hay cách bấm nút.
-- **Đã thử:** `cargo e2e` và `cargo e2e --exe webstt.py` đạt hết. **Chưa thử** trên trang thật.
+- **Đã thử:** `cargo e2e` và `cargo e2e --exe webstt.py` đạt hết trước khi thêm phần xin đồng ý; sau đó chạy lại `dong_y`, `kieu_a`, `loi3`, và cả bộ trong CI. **Chưa thử** trên trang thật.
 
 ## 0.24.1 — 26/12/2026: theo cảnh báo của SonarCloud
 

@@ -53,6 +53,8 @@ struct State {
     extension: Option<String>,
     /// Giao thức của extension đang nối; `None` là chưa có cái nào.
     protocol: Option<u64>,
+    /// Extension cài từ Store mà người dùng chưa bấm đồng ý.
+    no_consent: bool,
     reloads: u32,
     waiting: u32,
     failed: HashMap<String, Instant>,
@@ -224,6 +226,7 @@ impl Engine {
         if !hosts.is_empty() || s.extension.is_none() {
             s.extension = Some(version.to_owned());
             s.protocol = Some(number(m, "protocol") as u64);
+            s.no_consent = m.get("consent") == Some(&json!(false));
         }
         // Chỉ khi nạp tay lúc phát triển: mã trên đĩa mới hơn bản đang chạy.
         if let Some(on_disk) = self.extension_on_disk()
@@ -788,6 +791,11 @@ impl Engine {
                 ));
             }
             _ => {}
+        }
+        if s.no_consent {
+            return Err(Fail::new(
+                "tiện ích Chrome chưa được bật: mở trang giới thiệu của tiện ích Voice bridge và bấm đồng ý",
+            ));
         }
         if s.tabs.is_empty() && !within(s.lost.as_ref(), Duration::from_secs(10)) {
             return Err(Fail::new(

@@ -5,7 +5,15 @@ const infos = new Map();   // host -> tình trạng trang gần nhất, gửi l�
 const recipes = chrome.storage.local.get(null); // nạp một lần: tra kho lúc bắt đầu lượt vừa chậm vừa làm lệnh sau vượt lên trước
 let ws, wait = 500;
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
-const hello = () => { send({ type: 'tabs', hosts: [...tabs.keys()], version, protocol: 1 }); infos.forEach(send); };
+
+// Cài từ Store thì phải bấm đồng ý ở welcome.html rồi mới có gì đi qua đây. Nạp tay để phát triển thì không hỏi.
+const CONSENT = 1; // tăng khi đổi cách dùng dữ liệu, để hỏi lại. Giống trong welcome.js
+let consent = false;
+const consentKnown = Promise.all([chrome.management.getSelf(), recipes]).then(([self, saved]) => { consent = self.installType === 'development' || saved.consent === CONSENT; });
+chrome.storage.onChanged.addListener(async changed => { if (!changed.consent) return; await consentKnown; consent = changed.consent.newValue === CONSENT; hello(); });
+chrome.runtime.onInstalled.addListener(async ({ reason }) => { await consentKnown; if (!consent && reason !== 'chrome_update') chrome.runtime.openOptionsPage(); });
+
+const hello = async () => { await consentKnown; send({ type: 'tabs', hosts: [...tabs.keys()], version, protocol: 1, consent }); if (consent) infos.forEach(send); };
 
 function connect() {
   if (ws && ws.readyState < 2) return;
@@ -17,6 +25,8 @@ function connect() {
     if (m.type === 'ping') return send({ type: 'pong' });
     if (m.type === 'reload') return chrome.runtime.reload(); // tệp trên đĩa đã đổi
     const known = await recipes, port = tabs.get(m.host);
+    await consentKnown; // ứng dụng bản cũ không biết hỏi trước, nên phải chặn cả ở đây
+    if (!consent) { if (m.id && m.type !== 'tick' && m.type !== 'pcm') { send({ type: 'error', id: m.id, error: 'chưa đồng ý ở trang giới thiệu của tiện ích' }); send({ type: 'clean', id: m.id, clean: true }); } return; }
     if (m.type === 'forget') { delete known[m.host]; await chrome.storage.local.remove(m.host); return send({ type: 'result', id: m.id, text: 'đã quên' }); }
     if (m.type === 'begin') m.recipe = known[m.host];
     try { port.postMessage(m); } catch { if (m.type !== 'tick' && m.type !== 'pcm') { send({ type: 'error', id: m.id, error: `mất kết nối tab ${m.host}`, retry: true }); send({ type: 'clean', id: m.id, clean: true }); } }
@@ -36,7 +46,7 @@ chrome.runtime.onConnect.addListener(port => {
     if (m.type === 'recipe') { (await recipes)[host] = m.recipe; return chrome.storage.local.set({ [host]: m.recipe }); }
     if (tabs.get(host) !== port) return; // tab cũ của cùng trang
     if (m.type === 'info') infos.set(host, { ...m, host });
-    send({ ...m, host });
+    if (consent) send({ ...m, host });
   });
 });
 chrome.alarms.create('reconnect', { periodInMinutes: 0.5 });

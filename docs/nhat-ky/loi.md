@@ -60,14 +60,14 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | L-24 | Trung bình | CI chưa dựng gói cài, chưa thử trên cửa sổ thật | `quality.yml` | S6 | Đã nhận |
 | L-25 | Cao | Bản Linux **không có cách báo có bản mới**, nên sửa từ khóa nút xong cũng không tới được người dùng | Kế hoạch cũ chỉ có tự cập nhật cho Windows | S6 | Đã nhận |
 | L-26 | Trung bình | Hyprland ngoài Omarchy: dán vào terminal nhiều khả năng hỏng, vì dùng `Ctrl+V` | `paste()` trong `hyprland.rs`. Chưa thử | — | Để sau |
-| L-27 | Trung bình | `rust:portable` **không kiểm vỏ Tauri**, nên mã ứng dụng có thể hỏng trên Windows, macOS mà không ai biết | Chạy thử 27/12/2026: Windows kiểm được từ Linux và đạt; macOS thì không, vì cần trình biên dịch của Apple | S1 | Đã nhận |
+| L-27 | Trung bình | `rust:portable` **không kiểm vỏ Tauri**, nên mã ứng dụng có thể hỏng trên Windows, macOS mà không ai biết | Chạy thử 27/12/2026: Windows kiểm được từ Linux và đạt; macOS thì không, vì cần trình biên dịch của Apple | S1 | Đã sửa (S1-OPS-03) |
 | L-28 | Thấp | Ghi chú đầu `src-tauri/src/lib.rs` còn nói phần nghe do `daemon.py` làm | Đọc mã | S2 | Đã nhận |
 
 ## S1 phát hiện
 
 | Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
 |---|---|---|---|---|---|
-| L-S1-01 | Cao | Extension **chưa hỏi người dùng đồng ý** trước khi dùng dữ liệu, Store có thể từ chối | [Google yêu cầu](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq/) nói rõ và xin đồng ý ngay trong giao diện của sản phẩm, trước khi thu hay xử lý dữ liệu; ghi trong trang giới thiệu là chưa đủ. Extension hiện không có giao diện nào | S1 | Đã nhận |
+| L-S1-01 | Cao | Extension **chưa hỏi người dùng đồng ý** trước khi dùng dữ liệu, Store có thể từ chối | [Google yêu cầu](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq/) nói rõ và xin đồng ý ngay trong giao diện của sản phẩm, trước khi thu hay xử lý dữ liệu; ghi trong trang giới thiệu là chưa đủ. Extension hiện không có giao diện nào | S1 | Đã sửa (0.25.0) |
 | L-S1-02 | Trung bình | Kế hoạch S3 ghi dán an toàn theo `paste_tx` của Handy, nhưng họ **không có phần này cho Linux** | `paste_tx/` chỉ có `windows.rs`, `macos.rs` (commit `cbde284e`) | S3 | Đã nhận |
 
 ## S2 phát hiện

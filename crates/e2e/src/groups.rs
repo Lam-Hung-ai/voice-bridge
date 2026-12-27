@@ -19,6 +19,7 @@ pub struct Group {
     /// `tên.tệp?tham số`, tham số giải thích ở `test/www/d.html`.
     pub pages: &'static [&'static str],
     pub autoplay: bool,
+    pub from_store: bool,
     /// Khác `Virtual` thì cần Hyprland đang chạy, nên phải gọi riêng.
     pub place: Place,
     pub test: fn(&mut Env, &Group) -> Res,
@@ -35,12 +36,13 @@ const fn group(
         about,
         pages,
         autoplay: true,
+        from_store: false,
         place: Place::Virtual,
         test,
     }
 }
 
-pub const GROUPS: [Group; 18] = [
+pub const GROUPS: [Group; 19] = [
     group("kieu_a", "MediaRecorder", &["a.a.html"], kind_a),
     group(
         "kieu_b",
@@ -104,6 +106,15 @@ pub const GROUPS: [Group; 18] = [
                 "w2.d.html?rec=mr&final=300",
             ],
             locked_audio,
+        )
+    },
+    Group {
+        from_store: true,
+        ..group(
+            "dong_y",
+            "Cài từ Store: chưa bấm đồng ý thì không có gì vào trang",
+            &["ok.d.html?rec=mr&final=300"],
+            consent,
         )
     },
     group(
@@ -955,6 +966,61 @@ fn locked_audio(e: &mut Env, _: &Group) -> Res {
         let title = format!("{name}: chưa hề có thao tác thật, nên bài thử có ý nghĩa");
         e.check(&title, touched == false, "");
     }
+    Ok(())
+}
+
+// ---------- dong_y ----------
+
+fn consent(e: &mut Env, _: &Group) -> Res {
+    let w = e.path("w.wav");
+    let want = sentence(6, &[], 4).write(&w)?.text;
+    let turn = ["file", &w, "ok.localhost"];
+    let shown = |id: &str| {
+        e.js(
+            "welcome",
+            &format!("!document.querySelector('#{id}').hidden"),
+        )
+    };
+    // Đợi extension xử lý xong cú bấm.
+    let click = |id: &str| -> Res {
+        e.js(
+            "welcome",
+            &format!("document.querySelector('#{id}').click()"),
+        )?;
+        pause(500);
+        Ok(())
+    };
+
+    e.check(
+        "cài xong thì tự mở trang xin đồng ý",
+        shown("agree")? == true && shown("withdraw")? == false,
+        "",
+    );
+    let untranslated = "[...document.querySelectorAll('[data-text]')].filter(x=>!x.textContent).map(x=>x.dataset.text).join()";
+    let missing = e.js("welcome", untranslated)?;
+    e.check("trang đó đủ chữ", missing == "", missing.to_string());
+
+    let refused = |name: &str| -> Res {
+        let r = e.cli.run(&turn)?;
+        let ok = r.out.is_empty() && r.err.contains("bấm đồng ý");
+        e.check(name, ok, format!("{} {}", r.out, r.err));
+        Ok(())
+    };
+    refused("chưa đồng ý: engine từ chối và chỉ cách bật")?;
+    // Ứng dụng bản cũ không biết xét điều này, nên chính extension cũng phải chặn.
+    let begin = r#"ws.onmessage({data:JSON.stringify({type:'begin',id:1,host:'ok.localhost',input:'page'})});0"#;
+    e.js("sw", begin)?;
+    pause(1500);
+    e.check(
+        "chưa đồng ý mà vẫn có lệnh bắt đầu: trang không bị đụng tới",
+        e.js("ok", IDLE)? == true,
+        "",
+    );
+
+    click("agree")?;
+    e.check_text("đồng ý xong: chạy ngay, đủ chữ", &e.cli.run(&turn)?, &want);
+    click("withdraw")?;
+    refused("rút lại đồng ý: dừng ngay")?;
     Ok(())
 }
 

@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Voice bridge</title>
+    <link rel="icon" href="icons/32.png" />
+    <link rel="stylesheet" href="welcome.css" />
+  </head>
+  <body>
+    <main>
+      <h1><img src="icons/128.png" alt="" width="64" height="64" />Voice bridge</h1>
+      <h2 data-text="what_title"></h2>
+      <p data-text="what"></p>
+      <h2 data-text="data_title"></h2>
+      <ul>
+        <li data-text="data_voice"></li>
+        <li data-text="data_us"></li>
+        <li data-text="data_scope"></li>
+        <li data-text="data_local"></li>
+      </ul>
+      <h2 data-text="risk_title"></h2>
+      <p data-text="risk"></p>
+      <p><a data-text="policy" href="https://github.com/Lam-Hung-ai/voice-bridge/blob/main/PRIVACY.md" target="_blank" rel="noreferrer"></a></p>
+      <p id="state" role="status"></p>
+      <button id="agree" type="button" data-text="agree" hidden></button>
+      <button id="withdraw" type="button" data-text="withdraw" hidden></button>
+    </main>
+    <script src="welcome.js"></script>
+  </body>
+</html>

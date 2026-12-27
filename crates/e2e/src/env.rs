@@ -234,6 +234,8 @@ pub struct Options<'a> {
     pub pages: &'a [String],
     /// Chrome mở khóa âm thanh sẵn, để không phải bấm vào trang.
     pub autoplay: bool,
+    /// Extension như thể cài từ Chrome Web Store: phải bấm đồng ý mới chạy.
+    pub from_store: bool,
     pub tail: Option<&'a str>,
     pub place: Place,
 }
@@ -326,7 +328,12 @@ impl<'a> Env<'a> {
             vars.push(unset("HYPRLAND_INSTANCE_SIGNATURE"));
         }
 
-        copy_extension(&suite.src.join("ext"), &root.join("ext"), port)?;
+        copy_extension(
+            &suite.src.join("ext"),
+            &root.join("ext"),
+            port,
+            options.from_store,
+        )?;
         std::fs::create_dir_all(root.join("p/Default"))?;
         // Tắt chế độ này thì tiện ích bị vô hiệu sau khi nạp lại.
         std::fs::write(
@@ -584,7 +591,7 @@ impl<'a> Env<'a> {
         }
     }
 
-    /// Chạy mã trong trang `name` (`sw`: trong service worker của extension) và lấy giá trị về.
+    /// Chạy mã trong trang `name` (`sw`: service worker của extension, `welcome`: trang xin đồng ý) và lấy giá trị về.
     pub fn js(&self, name: &str, code: &str) -> Res<Value> {
         let mut socket = self.devtools_of(name, code)?;
         let Message::Text(answer) = socket.read()? else {
@@ -622,10 +629,10 @@ impl<'a> Env<'a> {
         let targets = self.devtools_http("GET", "/json")?;
         let target = targets.as_array().into_iter().flatten().find(|t| {
             let url = t["url"].as_str().unwrap_or_default();
-            if name == "sw" {
-                t["type"] == "service_worker" && url.contains(EXTENSION)
-            } else {
-                url.contains(&host)
+            match name {
+                "sw" => t["type"] == "service_worker" && url.contains(EXTENSION),
+                "welcome" => url.ends_with(&format!("{EXTENSION}/welcome.html")),
+                _ => url.contains(&host),
             }
         });
         let url = target.and_then(|t| t["webSocketDebuggerUrl"].as_str());
@@ -714,7 +721,7 @@ fn copy_dir(from: &Path, to: &Path) -> Res {
 }
 
 /// Extension của mã đang thử, thêm quyền chạy trên trang giả và đổi sang cổng của nhóm này.
-fn copy_extension(from: &Path, to: &Path, port: u16) -> Res {
+fn copy_extension(from: &Path, to: &Path, port: u16, from_store: bool) -> Res {
     copy_dir(from, to)?;
     let path = to.join("manifest.json");
     let mut manifest: Value = serde_json::from_slice(&std::fs::read(&path)?)?;
@@ -739,6 +746,18 @@ fn copy_extension(from: &Path, to: &Path, port: u16) -> Res {
         return Err("không thấy cổng 8766 trong background.js để đổi".into());
     }
     std::fs::write(&path, code.replace("8766", &port.to_string()))?;
+    if from_store {
+        // Bản nạp tay không hỏi đồng ý; đổi chữ này thì nó tưởng mình được cài theo cách khác.
+        const BY_HAND: &str = "installType === 'development'";
+        for name in ["background.js", "welcome.js"] {
+            let path = to.join(name);
+            let code = std::fs::read_to_string(&path)?;
+            if !code.contains(BY_HAND) {
+                return Err(format!("không thấy chỗ xét cách cài trong {name} để đổi").into());
+            }
+            std::fs::write(&path, code.replace(BY_HAND, "installType === 'khac'"))?;
+        }
+    }
     std::fs::set_permissions(to, std::fs::Permissions::from_mode(0o700))?;
     Ok(())
 }
