@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use voice_bridge_core::shortcut::Shortcut;
 
 /// Tăng khi đổi nghĩa của một khóa đã có. Thêm khóa mới thì không cần.
@@ -18,6 +18,7 @@ pub struct Settings {
     pub language: Language,
     /// Phím nói, ví dụ `F9` hoặc `Ctrl+Alt+Space`.
     pub talk_key: String,
+    pub keep_history: KeepHistory,
     /// Khóa của bản mới hơn, hoặc người dùng tự thêm. Giữ nguyên khi ghi lại, để lùi về bản cũ không mất gì.
     #[serde(flatten)]
     unknown: Map<String, Value>,
@@ -29,6 +30,7 @@ impl Default for Settings {
             version: VERSION,
             language: Language::System,
             talk_key: DEFAULT_TALK_KEY.to_owned(),
+            keep_history: KeepHistory::default(),
             unknown: Map::new(),
         }
     }
@@ -44,6 +46,31 @@ impl Settings {
                 DEFAULT_TALK_KEY.parse()
             })
             .ok()
+    }
+}
+
+/// Giữ chữ đã nói trên máy bao lâu. Âm thanh chỉ giữ một ngày, trừ khi chọn không lưu gì.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum KeepHistory {
+    /// Không ghi gì ra đĩa, kể cả tạm, nên cũng không khôi phục được câu đang nói dở.
+    Nothing,
+    OneDay,
+    #[default]
+    FourteenDays,
+    Forever,
+}
+
+impl KeepHistory {
+    /// `None`: không bao giờ hết hạn.
+    pub fn limit(self) -> Option<Duration> {
+        const DAY: Duration = Duration::from_secs(24 * 3600);
+        match self {
+            Self::Nothing => Some(Duration::ZERO),
+            Self::OneDay => Some(DAY),
+            Self::FourteenDays => Some(DAY * 14),
+            Self::Forever => None,
+        }
     }
 }
 

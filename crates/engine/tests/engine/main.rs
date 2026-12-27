@@ -7,5 +7,6 @@
 )]
 
 mod bench;
+mod history;
 mod host;
 mod watch;

@@ -5,14 +5,16 @@
 
 mod capture;
 mod drive;
+mod memory;
 mod pages;
 mod report;
 
 use crate::Object;
 use crate::config::Config;
 use crate::desktop::ChatWindows;
+use crate::history::{EntryId, History};
 use crate::state::{EngineState, FinishedTurn, Overlay, TalkKeyState};
-use crate::turn::{Attempt, Fail, Mode, Turn, object};
+use crate::turn::{Attempt, Entry, Fail, Mode, Turn, object};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -72,6 +74,7 @@ pub struct Shown {
 
 pub struct Engine {
     pub config: Config,
+    pub history: History,
     windows: Arc<dyn ChatWindows>,
     state: RefCell<State>,
     /// Một lượt điều khiển trang tại một thời điểm; lượt sau vẫn đang được thu.
@@ -108,6 +111,7 @@ impl Engine {
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_millis() as u64);
         Self {
+            history: History::start(config.history_dir(), config.keep_history),
             config,
             windows,
             state: RefCell::new(State {
@@ -143,17 +147,18 @@ impl Engine {
         self.state.borrow_mut().release(t);
     }
 
-    /// Nhận dạng lại một câu đã thu.
-    pub fn again(self: &Rc<Self>, old: &Turn, site: Option<&str>) -> Result<Rc<Turn>, Fail> {
-        let plan = self.plan(site)?;
-        let t = self.new_turn(plan, None, Mode::Dictate, Rc::clone(&old.recording));
-        t.end();
-        spawn_local(Rc::clone(self).drive(Rc::clone(&t)));
-        Ok(t)
-    }
-
     fn begin(self: &Rc<Self>, plan: Vec<String>, file: Option<PathBuf>, mode: Mode) -> Rc<Turn> {
-        let t = self.new_turn(plan, file, mode, Rc::default());
+        let spoken = file.is_none() && mode == Mode::Dictate;
+        let entry = |id| {
+            spoken.then(|| Entry {
+                id,
+                spoken_at: SystemTime::now(),
+            })
+        };
+        let t = self.new_turn(plan, file, mode, Rc::default(), entry);
+        if let Some(entry) = t.entry {
+            self.history.begin(entry.id, entry.spoken_at);
+        }
         // Ghi nhận lượt ngay, trước mọi bước chờ: lệnh dừng tới sát sau vẫn thấy lượt để dừng.
         self.state.borrow_mut().recording = Some(Rc::clone(&t));
         spawn_local(Rc::clone(self).capture(Rc::clone(&t)));
@@ -167,11 +172,13 @@ impl Engine {
         file: Option<PathBuf>,
         mode: Mode,
         recording: Rc<RefCell<Recording>>,
+        entry: impl FnOnce(EntryId) -> Option<Entry>,
     ) -> Rc<Turn> {
         let mut s = self.state.borrow_mut();
         s.seq += 1;
-        let changed = Rc::clone(&self.changed);
-        let t = Rc::new(Turn::new(s.seq, changed, plan, file, mode, recording));
+        let (id, changed) = (s.seq, Rc::clone(&self.changed));
+        let t = Turn::new(id, entry(id), changed, plan, file, mode, recording);
+        let t = Rc::new(t);
         s.last_turn = Some(Rc::clone(&t));
         s.unfinished.push(Rc::clone(&t));
         self.changed.notify_one();
@@ -224,6 +231,17 @@ impl Engine {
                         Fail::new(ErrorCode::NothingToRetry, "chưa có lượt nào để phát lại")
                     })?;
                 Ok(self.again(&old, site)?.result().await)
+            }
+            "history" => {
+                let page = self.history.page(c.get("before").and_then(Value::as_u64));
+                let mut reply = object(json!(page.await?));
+                reply.insert("type".into(), json!("history"));
+                Ok(reply)
+            }
+            "retryEntry" => {
+                let id = c.get("entry").and_then(Value::as_u64);
+                let id = id.ok_or_else(|| Fail::new(ErrorCode::BadCommand, "thiếu mã của câu"))?;
+                Ok(self.retry_entry(id, site).await?.result().await)
             }
             op @ ("inspect" | "forget") => self.ask_page(op, site).await,
             "key" => {

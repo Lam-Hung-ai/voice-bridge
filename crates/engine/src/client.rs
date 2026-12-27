@@ -2,6 +2,7 @@
 
 use crate::config;
 use crate::dictation::Command;
+use crate::history::{EntryId, HistoryPage};
 use crate::state::EngineState;
 use crate::turn::Fail;
 use interprocess::local_socket::tokio::{Stream, prelude::*};
@@ -13,7 +14,10 @@ use thiserror::Error;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use voice_bridge_core::error_code::ErrorCode;
 
+/// Một dòng lệnh hoặc một trạng thái.
 pub(crate) const MAX_LINE: u64 = 1 << 20;
+/// Một câu trả lời. Dài nhất là trang lịch sử có bản nháp, mà bản nháp không thể dài hơn tin WebSocket đã chở nó: 64 MB.
+const MAX_REPLY: u64 = 128 << 20;
 
 #[derive(Debug, Error)]
 pub enum ClientError {
@@ -83,6 +87,19 @@ impl Client {
         self.send(&request).await.map(drop)
     }
 
+    /// Một trang lịch sử, mới nhất trước. `before`: câu cuối của trang trước.
+    pub async fn history(&self, before: Option<EntryId>) -> Result<HistoryPage, Fail> {
+        let request = json!({"op": "history", "before": before});
+        let page = serde_json::from_value(self.send(&request).await?);
+        Ok(page.map_err(ClientError::from)?)
+    }
+
+    /// Nhận dạng lại một câu trong lịch sử. Xong là khi câu đó đã có chữ, hoặc hỏng hẳn.
+    pub async fn retry_entry(&self, entry: EntryId, site: Option<&str>) -> Result<Value, Fail> {
+        let request = json!({"op": "retryEntry", "entry": entry, "site": site});
+        self.send(&request).await
+    }
+
     async fn send(&self, request: &Value) -> Result<Value, Fail> {
         let reply = call(&self.endpoint, request).await?;
         if reply["type"] == "error" {
@@ -119,7 +136,7 @@ pub async fn call(endpoint: &Path, request: &Value) -> Result<Value, ClientError
         .write_all(format!("{request}\n").as_bytes())
         .await?;
     let mut line = String::new();
-    BufReader::new((&stream).take(MAX_LINE))
+    BufReader::new((&stream).take(MAX_REPLY))
         .read_line(&mut line)
         .await?;
     Ok(serde_json::from_str(&line)?)

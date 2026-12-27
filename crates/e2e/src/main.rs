@@ -2,6 +2,7 @@
 
 mod env;
 mod groups;
+mod history;
 mod keys;
 mod latency;
 mod nested;

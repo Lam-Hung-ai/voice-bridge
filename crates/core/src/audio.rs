@@ -21,6 +21,17 @@ const RECENT: usize = 250;
 
 pub type Frame = [i16; FRAME_SAMPLES];
 
+/// Dạng gửi cho trang và ghi ra đĩa: PCM 16 bit, byte thấp trước.
+pub fn bytes_of(frame: &Frame) -> Vec<u8> {
+    frame.iter().flat_map(|s| s.to_le_bytes()).collect()
+}
+
+/// Đọc lại những gì [`bytes_of`] ghi. Phần lẻ ở cuối, chưa đủ một khung, thì bỏ.
+pub fn frames_in(bytes: &[u8]) -> impl Iterator<Item = Frame> {
+    let frames = bytes.as_chunks::<{ FRAME_SAMPLES * 2 }>().0.iter();
+    frames.map(|f| std::array::from_fn(|i| i16::from_le_bytes([f[2 * i], f[2 * i + 1]])))
+}
+
 #[derive(Default)]
 struct HighPass {
     x1: f64,
@@ -129,6 +140,10 @@ impl Recording {
         self.frames.get(i)
     }
 
+    pub fn frames(&self) -> &[Frame] {
+        &self.frames
+    }
+
     /// Có khung nào trong khoảng này đủ to không. Khoảng vượt quá bản thu thì cắt bớt.
     pub fn loud(&self, from: usize, to: usize) -> bool {
         let to = to.min(self.levels.len());
@@ -208,7 +223,16 @@ mod tests {
     use super::*;
 
     fn tone(a: i16) -> Frame {
-        std::array::from_fn(|i| if i % 80 < 40 { a } else { -a })
+        std::array::from_fn(|i| if i % 80 < 40 { a } else { a.saturating_neg() })
+    }
+
+    #[test]
+    fn frames_survive_being_written_as_bytes() {
+        let frames = [tone(0), tone(-32_768), tone(32_767), tone(1234)];
+        let mut bytes: Vec<u8> = frames.iter().flat_map(bytes_of).collect();
+        assert_eq!(frames_in(&bytes).collect::<Vec<_>>(), frames);
+        bytes.truncate(bytes.len() - 1); // đang ghi dở thì mất điện
+        assert_eq!(frames_in(&bytes).collect::<Vec<_>>(), frames[..3]);
     }
 
     #[test]

@@ -34,6 +34,10 @@ impl Engine {
         if t.file.is_some() {
             self.state.borrow_mut().release(&t);
         }
+        if let Some(entry) = t.entry {
+            self.history.end_audio(entry.id);
+        }
+        self.remember(&t).await;
     }
 
     async fn record(&self, t: &Turn) -> Result<(), Fail> {
@@ -42,20 +46,23 @@ impl Engine {
             None => Source::Mic(Box::new(Mic::open().await?)),
         };
         t.ready.send_replace(true);
-        let result = Self::take_frames(&mut source, t).await;
+        let result = self.take_frames(&mut source, t).await;
         if let Source::Mic(mic) = source {
             mic.close().await;
         }
         result
     }
 
-    async fn take_frames(source: &mut Source, t: &Turn) -> Result<(), Fail> {
+    async fn take_frames(&self, source: &mut Source, t: &Turn) -> Result<(), Fail> {
         loop {
             let frame = source.next(t).await?;
             if t.first_frame_at.get().is_none() {
                 t.first_frame_at.set(Some(Instant::now()));
             }
             t.recording.borrow_mut().push(&frame);
+            if let Some(entry) = t.entry {
+                self.history.audio(entry.id, &frame); // ghi ngay, để tắt đột ngột cũng không mất
+            }
             if t.cancelled.get() {
                 return Ok(());
             }

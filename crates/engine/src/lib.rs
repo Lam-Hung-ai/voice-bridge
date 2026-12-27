@@ -10,6 +10,7 @@ pub mod config;
 pub mod desktop;
 pub mod dictation;
 mod engine;
+pub mod history;
 pub mod host;
 mod mic;
 mod notifier;

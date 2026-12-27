@@ -3,10 +3,12 @@
 use super::*;
 use crate::config::Config;
 use crate::desktop::{ChatWindow, ChatWindows, Result as Done};
+use crate::history::{EntryContent, HistoryEntry};
 use crate::mic::fake::{Sound, open_now, play};
+use crate::settings::KeepHistory;
 use crate::state::{EngineState, Outcome};
 use serde_json::json;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex as SyncMutex;
 use tokio::sync::watch;
 use tokio::task::LocalSet;
@@ -99,6 +101,8 @@ struct Bench {
     states: watch::Receiver<EngineState>,
     /// Trang trả lỗi thay vì chữ.
     page_fails: Rc<Cell<bool>>,
+    /// Nơi để dữ liệu của engine này.
+    data: PathBuf,
 }
 
 /// Trang chat giả: mở micro ngay, hết tiếng thì trả chữ.
@@ -146,9 +150,14 @@ fn chat_page(engine: &Rc<Engine>) -> Rc<Cell<bool>> {
 /// Chạy một bài thử với mọi thứ đã sẵn sàng. Bài thử nào xong cũng phải để micro đóng.
 async fn on_bench(test: impl AsyncFnOnce(&mut Bench)) {
     let dir = tempfile::tempdir().unwrap();
+    on_bench_with(dir.path(), KeepHistory::FourteenDays, test).await;
+}
+
+async fn on_bench_with(data: &Path, keep: KeepHistory, test: impl AsyncFnOnce(&mut Bench)) {
     let config = Config {
-        endpoint: dir.path().join("s"),
-        stats: dir.path().join("stats"),
+        endpoint: data.join("s"),
+        stats: data.join("stats"),
+        keep_history: Some(keep),
         extension_dir: None::<PathBuf>,
         trail_ms: Some(0),
         talk_key: Some("F9".parse().unwrap()),
@@ -169,6 +178,7 @@ async fn on_bench(test: impl AsyncFnOnce(&mut Bench)) {
             desk,
             states,
             page_fails,
+            data: data.to_owned(),
         };
         bench
             .until(|s| {
@@ -198,6 +208,31 @@ impl Bench {
 
     fn release(&self) {
         self.tell(UserEvent::Release { at: Instant::now() });
+    }
+
+    fn engine(&self) -> Rc<Engine> {
+        Rc::clone(&self.dictation.engine)
+    }
+
+    async fn history(&self) -> Vec<HistoryEntry> {
+        self.engine().history.page(None).await.unwrap().entries
+    }
+
+    /// Nội dung mọi tệp engine để lại trên đĩa.
+    fn on_disk(&self) -> Vec<u8> {
+        fn read(path: &Path, into: &mut Vec<u8>) {
+            for entry in std::fs::read_dir(path).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    read(&path, into);
+                } else if path.is_file() {
+                    into.extend(std::fs::read(path).unwrap());
+                }
+            }
+        }
+        let mut bytes = Vec::new();
+        read(&self.data, &mut bytes);
+        bytes
     }
 
     async fn until(&mut self, wanted: impl Fn(&EngineState) -> bool) -> EngineState {
@@ -517,4 +552,194 @@ fn every_command_has_one_name() {
         assert_eq!(command.name(), name);
     }
     assert_eq!(Command::parse("quit"), None);
+}
+
+// ---------- lịch sử ----------
+
+fn said() -> EntryContent {
+    EntryContent::Spoken {
+        text: SAID.into(),
+        host: "x".into(),
+        maybe_incomplete: false,
+    }
+}
+
+#[tokio::test]
+async fn every_sentence_is_kept_and_nothing_else() {
+    on_bench(async |b| {
+        b.press(); // chạm nhầm
+        b.release();
+        b.overlay(notice(Notice::HoldToTalk)).await;
+        b.overlay(Overlay::Hidden).await;
+        play(Sound::Silence);
+        b.speak().await;
+        b.until(|s| s.last_turn.is_some()).await;
+        play(Sound::Speech);
+        b.speak().await;
+        b.words_were(Place::Pasted).await;
+        let state = b.until(|s| s.history.as_ref().is_some_and(|h| h.revision > 0));
+        assert!(!state.await.history.unwrap().failing);
+        let kept = b.history().await;
+        assert_eq!(kept.len(), 1, "{kept:?}");
+        assert_eq!(kept[0].content, said());
+        assert!(kept[0].audio_seconds.is_some_and(|s| s > 0.4));
+        let left = b.data.join("history/audio");
+        assert_eq!(std::fs::read_dir(left).unwrap().count(), 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_cancelled_sentence_is_kept_only_when_taken_back() {
+    on_bench(async |b| {
+        b.press();
+        b.overlay(LISTENING).await;
+        ms(450).await;
+        b.tell(UserEvent::Cancel { at: Instant::now() });
+        b.overlay(Overlay::Cancelled).await;
+        b.microphone_closes().await;
+        ms(50).await;
+        assert!(b.history().await.is_empty());
+        b.dictation.command(Command::Again);
+        b.words_were(Place::Pasted).await;
+        let kept = b.history().await;
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].content, said());
+        assert!(kept[0].audio_seconds.is_some());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_failed_sentence_is_one_entry_however_often_it_is_retried() {
+    on_bench(async |b| {
+        b.page_fails.set(true);
+        b.speak().await;
+        let failed = Overlay::Failed {
+            code: "PAGE_NOT_READY".into(),
+            can_retry: true,
+        };
+        b.overlay(failed.clone()).await;
+        b.dictation.command(Command::Again);
+        b.overlay(Overlay::Processing).await;
+        b.overlay(failed).await;
+        ms(30).await;
+        let kept = b.history().await;
+        assert_eq!(kept.len(), 1);
+        let code = "PAGE_NOT_READY".into();
+        assert_eq!(kept[0].content, EntryContent::Failed { code });
+
+        // Thử lại từ màn hình lịch sử: có chữ để sao chép, không dán vào cửa sổ đang mở.
+        b.page_fails.set(false);
+        let retry = |id: u64| crate::turn::object(json!({"op": "retryEntry", "entry": id}));
+        let engine = b.engine();
+        let (first, second) = tokio::join!(
+            engine.command(retry(kept[0].id)),
+            engine.command(retry(kept[0].id))
+        );
+        let texts = [first, second].map(|r| r.map(|r| r["text"].clone()).map_err(|e| e.code));
+        assert!(texts.contains(&Ok(json!(SAID))), "{texts:?}");
+        assert!(texts.contains(&Err(ErrorCode::Busy)), "{texts:?}");
+        ms(30).await;
+        assert_eq!(b.history().await[0].content, said());
+        assert!(b.pasted().is_empty() && b.copied().is_empty());
+        let gone = engine.command(retry(1)).await.unwrap_err();
+        assert_eq!(gone.code, ErrorCode::RecordingGone);
+    })
+    .await;
+}
+
+/// L-02. Ứng dụng bị giết khi người dùng đang nói.
+#[tokio::test]
+async fn a_sentence_cut_short_by_a_crash_can_be_recovered_after_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let keep = KeepHistory::FourteenDays;
+    on_bench_with(dir.path(), keep, async |b| {
+        b.speak().await;
+        b.words_were(Place::Pasted).await;
+        b.press();
+        b.overlay(LISTENING).await;
+        ms(600).await;
+        b.engine().history.flush().await;
+        // Chụp lại đĩa đúng lúc này, như khi tiến trình bị giết.
+        copy_all(
+            &dir.path().join("history"),
+            &dir.path().join("crash/history"),
+        );
+        b.release();
+    })
+    .await;
+    on_bench_with(&dir.path().join("crash"), keep, async |b| {
+        b.overlay(Overlay::Interrupted).await;
+        assert_eq!(b.history().await[0].content, EntryContent::Interrupted);
+        b.dictation.command(Command::Cancel); // để sau
+        b.overlay(Overlay::Hidden).await;
+        b.dictation.command(Command::Again);
+        b.overlay(notice(Notice::Copied)).await;
+        // Lúc này người dùng có thể đang ở cửa sổ khác hẳn, nên không dán.
+        b.words_were(Place::Copied).await;
+        let kept = b.history().await;
+        assert_eq!(kept.len(), 2);
+        assert!(kept.iter().all(|e| e.content == said()), "{kept:?}");
+    })
+    .await;
+}
+
+fn copy_all(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let path = entry.unwrap().path();
+        let target = to.join(path.file_name().unwrap());
+        if path.is_dir() {
+            copy_all(&path, &target);
+        } else {
+            std::fs::copy(&path, &target).unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn keeping_nothing_leaves_no_trace_of_what_was_said() {
+    let dir = tempfile::tempdir().unwrap();
+    on_bench_with(dir.path(), KeepHistory::Nothing, async |b| {
+        b.press();
+        b.overlay(LISTENING).await;
+        ms(300).await;
+        assert!(
+            !b.data.join("history").exists(),
+            "đang nói cũng không ghi tạm"
+        );
+        ms(200).await;
+        b.release();
+        b.words_were(Place::Pasted).await;
+        b.overlay(Overlay::Hidden).await; // không báo lỗi gì
+        assert!(!b.data.join("history").exists());
+        let disk = b.on_disk();
+        assert!(!disk.is_empty(), "số đo thì vẫn ghi");
+        let words = SAID.as_bytes();
+        assert!(!disk.windows(words.len()).any(|w| w == words));
+        let page = b.engine().history.page(None).await;
+        assert_eq!(page.unwrap_err().code, ErrorCode::HistoryUnavailable);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn when_the_history_cannot_be_written_the_words_still_arrive() {
+    let dir = tempfile::tempdir().unwrap();
+    let blocked = dir.path().join("history");
+    std::fs::write(&blocked, "không phải thư mục").unwrap();
+    on_bench_with(dir.path(), KeepHistory::FourteenDays, async |b| {
+        b.speak().await;
+        b.words_were(Place::Pasted).await;
+        b.overlay(notice(Notice::NotSaved)).await;
+        assert!(b.until(|_| true).await.history.unwrap().failing);
+
+        std::fs::remove_file(&blocked).unwrap(); // sửa xong thì câu sau lưu được ngay
+        b.speak().await;
+        b.until(|s| s.history.as_ref().is_some_and(|h| !h.failing))
+            .await;
+        assert_eq!(b.history().await[0].content, said());
+    })
+    .await;
 }

@@ -5,8 +5,6 @@ use crate::groups::{Group, ends_like, plug_microphone, say_aloud};
 use crate::nested::{self, active, configure, focus, window};
 use crate::{Res, pause};
 use serde_json::{Value, json};
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
@@ -41,11 +39,7 @@ impl Desk<'_, '_> {
     }
 
     fn state(&self) -> Res<Value> {
-        let mut socket = UnixStream::connect(self.e.socket())?;
-        socket.write_all(b"{\"op\":\"watch\"}\n")?;
-        let mut line = String::new();
-        BufReader::new(socket).read_line(&mut line)?;
-        Ok(serde_json::from_str(&line)?)
+        self.e.ask(&json!({"op": "watch"}))
     }
 
     fn until(&self, what: &str, wanted: impl Fn(&Value) -> bool) -> Res<Value> {
@@ -419,6 +413,9 @@ fn a_killed_engine_gives_everything_back(d: &Desk) -> Res {
     let e = d.e;
     d.keys("-P F9 -s 60 -p F9 -s 90 -P F9 -s 60 -p F9")?;
     d.until("nói rảnh tay", overlay("listening"))?;
+    let mut said = say_aloud(e, 5, 63)?;
+    said.finish()?;
+    pause(300); // từ cuối còn nằm trong bộ đệm của PipeWire, chưa tới engine
     e.stop_daemon("-KILL")?;
     let open = || {
         e.cli
@@ -453,6 +450,22 @@ fn a_killed_engine_gives_everything_back(d: &Desk) -> Res {
     e.wait_tabs()?;
     let again = d.until("phím nói sẵn sàng", key_is("ready"));
     e.check("bật lại engine thì F9 dùng được ngay", again.is_ok(), "");
+    d.until("hỏi khôi phục", overlay("interrupted"))?;
+    if e.suite.in_app {
+        pause(300);
+        let (x, y, w, h) = shown_at(d).ok_or("không thấy khung nổi")?;
+        click(d, x + w - 95, y + h / 2)?; // nút "Khôi phục", ngay bên trái nút ✕
+    } else {
+        e.cli.run(&["again"])?;
+    }
+    let copied = json!({"kind": "notice", "notice": "copied"});
+    d.until("báo chữ ở clipboard", |s| s["overlay"] == copied)?;
+    let (got, now) = (d.received(300)?, d.clipboard("text/plain")?);
+    e.check(
+        "hỏi khôi phục câu đang nói dở: chữ nằm ở clipboard, không dán bừa",
+        got.is_empty() && ends_like(&said.text, now.trim_end()),
+        format!("{got:?} {now:?} | {}", said.text),
+    );
     e.stop_daemon("-TERM")?;
     let binds = e.cli.tool("hyprctl", &["binds", "-j"])?;
     e.check(

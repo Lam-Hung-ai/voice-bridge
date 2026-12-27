@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::task::spawn_local;
 use tokio::time::{sleep, timeout};
-use voice_bridge_core::audio::{FRAME_MS, FRAME_SAMPLES, Frame};
+use voice_bridge_core::audio::{FRAME_MS, FRAME_SAMPLES, Frame, bytes_of};
 use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_core::pacer::{Pacer, Progress};
 use voice_bridge_core::sources::trail_ms;
@@ -426,7 +426,8 @@ impl Engine {
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
         let row = json!({"time": now, "host": host, "recordedSeconds": r["recordedSeconds"], "segments": r["segments"],
-            "charsPerSecond": r["charsPerSecond"], "noiseVoiceLevels": r["noiseVoiceLevels"], "settledBy": r.get("settledBy"), "ms": r["ms"]});
+            "charsPerSecond": r["charsPerSecond"], "noiseVoiceLevels": r["noiseVoiceLevels"], "settledBy": r.get("settledBy"),
+            "gaps": r.get("gaps"), "ms": r["ms"]});
         if let Err(e) = private_append(&self.config.stats).and_then(|mut f| writeln!(f, "{row}")) {
             log::warn!("không ghi được số đo: {e}");
         }
@@ -472,11 +473,5 @@ fn cancelled() -> Fail {
 }
 
 fn encode(frame: Option<&Frame>) -> String {
-    let silence = [0; FRAME_SAMPLES];
-    let bytes: Vec<u8> = frame
-        .unwrap_or(&silence)
-        .iter()
-        .flat_map(|s| s.to_le_bytes())
-        .collect();
-    BASE64.encode(bytes)
+    BASE64.encode(bytes_of(frame.unwrap_or(&[0; FRAME_SAMPLES])))
 }

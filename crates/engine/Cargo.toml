@@ -17,6 +17,7 @@ base64 = "0.22.1"
 futures-util = { version = "0.3.31", default-features = false, features = ["sink", "std"] }
 interprocess = { version = "2.4.11", features = ["tokio"] }
 log = "0.4.35"
+rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] } # kho lịch sử; đóng kèm SQLite để cả ba hệ dùng cùng một bản
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true # ghi cài đặt: ra tệp tạm rồi đổi tên, đúng trên cả ba hệ

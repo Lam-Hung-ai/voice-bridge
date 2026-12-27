@@ -32,6 +32,11 @@ fn tell(desktop: &dyn UserDesktop, overlay: &Overlay) -> Result<()> {
         Overlay::Processing => ("Đang chuyển thành chữ", String::new(), 0),
         Overlay::OpeningPage { host } => ("Đang mở trang", host.clone(), 0),
         Overlay::Cancelled => ("Đã hủy", "Lấy lại: `vbctl again`.".into(), 5000),
+        Overlay::Interrupted => (
+            "Còn một câu nói dở",
+            "Lần trước tắt giữa chừng. Lấy lại: `vbctl again`.".into(),
+            20_000,
+        ),
         Overlay::Failed { code, can_retry } => {
             let retry = if *can_retry {
                 "\nThử lại: `vbctl again`, không phải nói lại."
@@ -50,6 +55,11 @@ fn tell(desktop: &dyn UserDesktop, overlay: &Overlay) -> Result<()> {
             Notice::MaybeIncomplete => (
                 "Có thể thiếu chữ",
                 "Trang trả về ít chữ hơn bình thường.".into(),
+                5000,
+            ),
+            Notice::NotSaved => (
+                "Câu này không được lưu",
+                "Không ghi được vào lịch sử, xem nhật ký của engine.".into(),
                 5000,
             ),
         },

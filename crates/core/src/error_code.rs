@@ -54,6 +54,11 @@ codes! {
     PageReturnedNothing = "PAGE_RETURNED_NOTHING",
     PageTextIncomplete = "PAGE_TEXT_INCOMPLETE",
     PageFailed = "PAGE_FAILED",
+    // ---------- lịch sử ----------
+    /// Kho lịch sử không đọc được, hoặc người dùng chọn không lưu.
+    HistoryUnavailable = "HISTORY_UNAVAILABLE",
+    /// Câu này hoặc bản thu của nó đã quá hạn và bị xóa.
+    RecordingGone = "RECORDING_GONE",
     // ---------- khác ----------
     Unsupported = "UNSUPPORTED",
     DesktopFailed = "DESKTOP_FAILED",

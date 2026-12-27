@@ -1,6 +1,7 @@
 //! Các nhóm thử. Tên từng phép kiểm giữ đúng như `test/run.py`, để đối chiếu hai bộ thử với nhau.
 
 use crate::env::{EXTENSION, Env, Place, Reply, head, join, tail, wait};
+use crate::history;
 use crate::keys;
 use crate::latency;
 use crate::paste;
@@ -43,7 +44,7 @@ const fn group(
     }
 }
 
-pub const GROUPS: [Group; 20] = [
+pub const GROUPS: [Group; 21] = [
     group(
         "media_recorder",
         "MediaRecorder",
@@ -123,6 +124,12 @@ pub const GROUPS: [Group; 20] = [
             consent,
         )
     },
+    group(
+        "history",
+        "Không mất câu: engine bị giết, Chrome tắt, và chọn không lưu gì",
+        &["ok.d.html?rec=mr&final=300"],
+        history::keeping,
+    ),
     group(
         "endurance",
         "Lượt ngắn liên tiếp, rò rỉ bộ nhớ và tệp mở",
@@ -426,7 +433,7 @@ fn interruptions(e: &mut Env, _: &Group) -> Res {
 }
 
 /// Ba từ liền nhau của câu đã nói mà có trong nhật ký hay số đo là đã lộ nội dung.
-fn nothing_spoken_is_kept(e: &Env, spoken: &[&str]) -> Res {
+pub fn nothing_spoken_is_kept(e: &Env, spoken: &[&str]) -> Res {
     let mut kept = e.shared.log_of("daemon");
     let stats = std::fs::read_to_string(e.path("stats"))?;
     let turns = stats.lines().count();
@@ -839,7 +846,7 @@ pub struct Speaking {
     lag: f64,
 }
 
-fn speak(e: &Env, words: usize, seed: u64) -> Res<Speaking> {
+pub fn speak(e: &Env, words: usize, seed: u64) -> Res<Speaking> {
     let begun = Instant::now();
     e.cli.run(&["start"])?;
     let lag = seconds(begun) * 1000.0;

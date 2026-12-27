@@ -2,11 +2,12 @@
 
 use crate::Object;
 use crate::desktop::DesktopError;
+use crate::history::EntryId;
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 use thiserror::Error;
 use tokio::sync::{Notify, watch};
 use voice_bridge_core::audio::Recording;
@@ -76,8 +77,17 @@ pub enum Mode {
     Trace,
 }
 
+/// Chỗ của một lượt trong lịch sử.
+#[derive(Clone, Copy)]
+pub struct Entry {
+    pub id: EntryId,
+    pub spoken_at: SystemTime,
+}
+
 pub struct Turn {
     pub id: u64,
+    /// `None`: lượt để thử hoặc chẩn đoán, không ghi vào lịch sử.
+    pub entry: Option<Entry>,
     /// Đánh thức nơi báo trạng thái cho giao diện.
     changed: Rc<Notify>,
     pub plan: Vec<String>,
@@ -96,11 +106,14 @@ pub struct Turn {
     pub ready: watch::Sender<bool>,
     stopped: watch::Sender<bool>,
     result: watch::Sender<Option<Object>>,
+    /// Kho lịch sử đã trả lời: `false` là đáng lẽ phải lưu mà không lưu được.
+    pub saved: watch::Sender<Option<bool>>,
 }
 
 impl Turn {
     pub fn new(
         id: u64,
+        entry: Option<Entry>,
         changed: Rc<Notify>,
         plan: Vec<String>,
         file: Option<PathBuf>,
@@ -109,6 +122,7 @@ impl Turn {
     ) -> Self {
         Self {
             id,
+            entry,
             changed,
             plan,
             file,
@@ -124,6 +138,7 @@ impl Turn {
             ready: watch::Sender::new(false),
             stopped: watch::Sender::new(false),
             result: watch::Sender::new(None),
+            saved: watch::Sender::new(None),
         }
     }
 
@@ -194,6 +209,13 @@ impl Turn {
     /// Đã ngừng thu, do người dùng hay do tự hết.
     pub async fn wait_stopped(&self) {
         let _ = self.stopped.subscribe().wait_for(|s| *s).await;
+    }
+
+    pub async fn wait_saved(&self) -> bool {
+        let mut rx = self.saved.subscribe();
+        rx.wait_for(Option::is_some)
+            .await
+            .is_ok_and(|saved| *saved == Some(true))
     }
 
     pub async fn wait_ready(&self) {
