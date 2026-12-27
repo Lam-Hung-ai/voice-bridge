@@ -32,6 +32,7 @@ Mã dùng chung hoàn toàn; `rusqlite` đóng kèm SQLite. Phần khác nhau ch
 ## Xong khi
 - Qua tiêu chí "mất câu" ở [08](../08-muc-tieu-ung-dung-desktop.md), mục 7: trang lỗi, mất mạng, tắt Chrome, giết ứng dụng giữa lượt, đĩa đầy.
 - Nội dung nói chỉ nằm trong kho lịch sử, không ở nhật ký hay số đo.
+- `PRIVACY.md` đã ghi việc lưu chữ và âm thanh trên máy. Hiện tệp này nói là không ghi ra đĩa.
 
 ## Giao cho sprint khác
 - **S3:** lệnh thử lại một câu theo mã.
