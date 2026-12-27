@@ -1,6 +1,6 @@
 //! Lịch sử đi trọn đường: từ tin của extension, qua đĩa, tới bên đọc.
 
-use crate::bench::{Bench, until};
+use crate::bench::{Bench, TOKEN, until};
 use serde_json::json;
 use tokio::task::LocalSet;
 use voice_bridge_engine::client::Client;
@@ -16,8 +16,12 @@ async fn a_draft_as_long_as_a_document_can_still_be_read_back() {
     assert!(document.len() > 3 << 20);
     let test = async {
         let mut states = bench.watch().await;
-        let draft = |text: &str| json!({"type": "draft", "host": "claude.ai", "text": text});
-        let _extension = bench.extension(&[draft("ngắn"), draft(&document)]).await;
+        let draft =
+            |text: &str| json!({"type": "draft", "host": "claude.ai", "tab": TOKEN, "text": text});
+        let tabs = json!({"type": "tabs", "tabs": [{"host": "claude.ai", "token": TOKEN}], "version": "1", "protocol": 2});
+        let _extension = bench
+            .extension(&[tabs, draft("ngắn"), draft(&document)])
+            .await;
         let both = |s: &voice_bridge_engine::state::EngineState| {
             s.history.as_ref().is_some_and(|h| h.revision == 2)
         };

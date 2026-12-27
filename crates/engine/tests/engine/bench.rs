@@ -1,7 +1,7 @@
 //! Engine thật ở một chỗ riêng: socket, cổng và thư mục dữ liệu không đụng tới bản đang dùng trên máy.
 
 use futures_util::SinkExt;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::time::Duration;
 use tokio::net::TcpListener;
@@ -13,6 +13,9 @@ use voice_bridge_engine::client::{ClientError, StateStream, call, watch};
 use voice_bridge_engine::config::Config;
 use voice_bridge_engine::serve;
 use voice_bridge_engine::state::EngineState;
+
+/// Mã ghép cặp của trang claude.ai, như thể engine đã mở nó.
+pub const TOKEN: &str = "mã thử";
 
 pub struct Bench {
     pub config: Config,
@@ -36,6 +39,8 @@ impl Bench {
             stats: dir.path().join("turns.jsonl"),
             ..Config::from_env()
         };
+        let opened = json!({"claude.ai": {"window": "0x1", "token": TOKEN}});
+        std::fs::write(config.pages_file(), opened.to_string()).unwrap();
         Self { config, _dir: dir }
     }
 

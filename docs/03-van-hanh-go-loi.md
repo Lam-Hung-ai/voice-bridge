@@ -67,15 +67,17 @@ Không ra chữ
 | Thông báo | Nguyên nhân thường gặp | Xử lý |
 |---|---|---|
 | `tiện ích chưa kết nối` | Chưa nạp, Developer mode bị tắt, Chrome chưa mở | Kiểm tra `chrome://extensions` |
-| `chưa mở tab …` | Chưa `open`, hoặc bị chuyển tới trang đăng nhập | `open <trang>`; đăng nhập trong cửa sổ đó (`WEBSTT_VISIBLE=1`) |
-| `không chắc nút mic nào. Các nút: …` | Trang đổi giao diện hoặc ngôn ngữ | Xem danh sách nút, thêm từ vào `DICT`/`STOPS`/`DONE`, hoặc `learn <trang>` |
+| `chưa mở tab …` | Chưa `open` | `open <trang>` |
+| `trang chat đang đòi đăng nhập` | Chưa đăng nhập, hoặc đăng nhập đã hết hạn | Nút "Đăng nhập" ở dòng của trang đó trong ứng dụng, hoặc `WEBSTT_VISIBLE=1 vbctl open <trang>` |
+| `bỏ qua một trang không phải do ứng dụng mở` | Tab có `#webstt` nhưng do người mở tay, hoặc do engine bản trước mở | Đóng tab đó rồi `vbctl open <trang>`. Engine chỉ nhận trang mang đúng mã nó vừa sinh ra |
+| `không chắc nút mic nào. Các nút: …` | Trang đổi giao diện hoặc ngôn ngữ | Xem danh sách nút, thử nhãn mới bằng `VOICE_BRIDGE_WORDS`, được thì thêm vào `crates/core/src/words.rs`; hoặc `learn <trang>` |
 | `đã bấm nhưng trang không mở micro` | Cửa sổ không được vẽ, hộp thoại che, chưa cấp quyền | Xem `framesPerSecond` trong `inspect`; cân nhắc xếp trang vào loại cần được vẽ (`NEEDS_FRAMES`) |
 | `không thấy ô nhập` | Hết đăng nhập, hộp thoại che | Mở cửa sổ ra xem |
 | `trang không trả chữ nào` | Nói quá nhỏ, máy chủ trang trả trống | Thường tự chuyển trang |
 | `nghi thiếu chữ` | Trang trả cụt, hay gặp ở Gemini | Tự chuyển trang |
 | `không có micro nào đang cắm` | Cổng báo chưa cắm | `pactl list sources` |
 | `không mở được micro` | PipeWire lỗi | `systemctl --user restart pipewire wireplumber` |
-| `tiện ích Chrome quá cũ so với ứng dụng` | Extension và engine lệch giao thức | Nạp lại extension ở `chrome://extensions` |
+| `tiện ích Chrome quá cũ so với ứng dụng` | Extension và engine lệch giao thức | Nạp lại extension ở `chrome://extensions`. Lên 0.28.0 từ bản cũ: chạy `vbctl close` bằng bản cũ **trước**, vì engine mới không nhận các cửa sổ cũ và cũng không đóng chúng |
 | `ứng dụng quá cũ so với tiện ích Chrome` | Extension đã tự cập nhật, ứng dụng thì chưa | Cập nhật ứng dụng; khi phát triển thì `Ctrl+C` rồi `./start.sh` |
 | `không nối được vào micro ảo` (chỉ bản Python) | PipeWire lỗi | Như trên |
 | `webstt đang chạy rồi` | Đã có server khác | Dùng cái đang chạy hoặc tắt nó |

@@ -87,7 +87,7 @@ test.each<[EngineState["sources"][number]["status"], EngineState["extension"]]>(
 });
 
 test("chỉ có trang cần đăng nhập thì không bảo giữ phím", async () => {
-  show(() => running({ sources: [{ host: "claude.ai", status: "noDictation" }] }));
+  show(() => running({ sources: [{ host: "claude.ai", status: "needsSignIn" }] }));
   await screen.findByRole("region");
   await act(async () => Promise.resolve());
   expect(screen.queryByText(text.ready("F9"))).toBeNull();

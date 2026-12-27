@@ -203,6 +203,30 @@ pub fn join(job: JoinHandle<Res<Reply>>) -> Res<Reply> {
     job.join().map_err(|_| "luồng gọi lệnh bị hỏng")?
 }
 
+/// Một tab mở thêm.
+pub struct Tab {
+    id: String,
+    devtools: String,
+}
+
+fn read_answer(mut socket: tungstenite::WebSocket<TcpStream>, page: &str) -> Res<Value> {
+    let Message::Text(answer) = socket.read()? else {
+        return Err("DevTools trả lời lạ".into());
+    };
+    let answer: Value = serde_json::from_str(&answer)?;
+    let result = &answer["result"];
+    if result["exceptionDetails"].is_null() {
+        Ok(result["result"]["value"].clone())
+    } else {
+        Err(format!("mã trong trang {page} bị lỗi: {}", result["result"]).into())
+    }
+}
+
+/// Mã ghép cặp của một trang giả.
+fn token_of(name: &str) -> String {
+    format!("e2e-{name}")
+}
+
 fn signal(kind: &str, target: &str) {
     let _ = Command::new("kill")
         .args([kind, "--", target])
@@ -342,7 +366,7 @@ impl<'a> Env<'a> {
         let dir = tempfile::Builder::new().prefix("webstt-").tempdir()?;
         let root = dir.path().to_path_buf();
         let slot = options.slot;
-        // Mỗi loại một dải riêng, đủ cho 40 nhóm: hai lần chạy (thường và `--src`) không đụng nhau.
+        // Mỗi loại một dải riêng, đủ cho 50 nhóm: hai lần chạy (thường và `--src`) không đụng nhau.
         let (port, web, devtools) = (18_800 + slot, 18_900 + 2 * slot, 19_000 + slot);
         let display = format!(":{}", 130 + slot);
         let shared = Arc::new(Shared {
@@ -513,13 +537,52 @@ impl<'a> Env<'a> {
             }
             pause(100);
         }
+        self.pair_pages()?;
         // Lần lượt từng trang: engine thử trang theo thứ tự nối, nên thứ tự phải cố định.
-        for (i, (_, url)) in self.pages.iter().enumerate() {
-            let url = escape(&format!("{url}#webstt"));
-            self.devtools_http("PUT", &format!("/json/new?{url}"))?;
+        for (i, (name, url)) in self.pages.iter().enumerate() {
+            self.open_tab(&format!("{url}#webstt={}", token_of(name)))?;
             self.wait_for(&self.pages[..=i])?;
         }
         Ok(())
+    }
+
+    /// Ghi mã ghép cặp của các trang giả, như thể engine đã tự mở chúng.
+    fn pair_pages(&self) -> Res {
+        let pages = self.pages.iter().map(|(name, _)| {
+            let opened = json!({"window": "", "token": token_of(name)});
+            (format!("{name}.localhost"), opened)
+        });
+        let pages: serde_json::Map<String, Value> = pages.collect();
+        let file = format!("{}.pages", self.socket());
+        Ok(std::fs::write(file, Value::Object(pages).to_string())?)
+    }
+
+    /// Mở một tab qua DevTools.
+    pub fn open_tab(&self, url: &str) -> Res<Tab> {
+        let tab = self.devtools_http("PUT", &format!("/json/new?{}", escape(url)))?;
+        let field = |name: &str| tab[name].as_str().map(str::to_owned);
+        Ok(Tab {
+            id: field("id").ok_or("DevTools không cho mã của tab")?,
+            devtools: field("webSocketDebuggerUrl").ok_or("DevTools không cho địa chỉ của tab")?,
+        })
+    }
+
+    pub fn close_tab(&self, tab: &Tab) -> Res {
+        let mut stream = TcpStream::connect(("127.0.0.1", self.devtools))?;
+        let host = format!("127.0.0.1:{}", self.devtools);
+        write!(
+            stream,
+            "GET /json/close/{} HTTP/1.1\r\nhost: {host}\r\nconnection: close\r\n\r\n",
+            tab.id
+        )?;
+        stream.set_read_timeout(Some(Duration::from_secs(3)))?;
+        BufReader::new(stream).read_line(&mut String::new())?;
+        Ok(())
+    }
+
+    /// Như `js`, cho đúng một tab: hai tab có thể cùng tên miền.
+    pub fn js_in(&self, tab: &Tab, code: &str) -> Res<Value> {
+        read_answer(self.evaluate(&tab.devtools, code)?, &tab.id)
     }
 
     fn browser_alive(&self) -> Res {
@@ -729,17 +792,7 @@ impl<'a> Env<'a> {
 
     /// Chạy mã trong trang `name` (`sw`: service worker của extension, `welcome`: trang xin đồng ý) và lấy giá trị về.
     pub fn js(&self, name: &str, code: &str) -> Res<Value> {
-        let mut socket = self.devtools_of(name, code)?;
-        let Message::Text(answer) = socket.read()? else {
-            return Err("DevTools trả lời lạ".into());
-        };
-        let answer: Value = serde_json::from_str(&answer)?;
-        let result = &answer["result"];
-        if result["exceptionDetails"].is_null() {
-            Ok(result["result"]["value"].clone())
-        } else {
-            Err(format!("mã trong trang {name} bị lỗi: {}", result["result"]).into())
-        }
+        read_answer(self.devtools_of(name, code)?, name)
     }
 
     /// Như `js`, cho mã làm trang tải lại: trang có thể không kịp trả lời.
@@ -749,12 +802,34 @@ impl<'a> Env<'a> {
     }
 
     fn devtools_of(&self, name: &str, code: &str) -> Res<tungstenite::WebSocket<TcpStream>> {
+        self.evaluate(&self.target(name)?, code)
+    }
+
+    fn evaluate(&self, url: &str, code: &str) -> Res<tungstenite::WebSocket<TcpStream>> {
+        let params = json!({"expression": code, "returnByValue": true});
+        self.command(url, "Runtime.evaluate", &params)
+    }
+
+    /// Gõ chữ vào ô đang có con trỏ, bằng phím mà trang thấy là phím thật.
+    pub fn type_for_real(&self, name: &str, text: &str) -> Res {
         let url = self.target(name)?;
+        for c in text.chars() {
+            let key = json!({"type": "keyDown", "text": c.to_string(), "key": c.to_string()});
+            self.command(&url, "Input.dispatchKeyEvent", &key)?.read()?;
+        }
+        Ok(())
+    }
+
+    fn command(
+        &self,
+        url: &str,
+        method: &str,
+        params: &Value,
+    ) -> Res<tungstenite::WebSocket<TcpStream>> {
         let stream = TcpStream::connect(("127.0.0.1", self.devtools))?;
         stream.set_read_timeout(Some(Duration::from_secs(3)))?;
         let (mut socket, _) = tungstenite::client(url, stream).map_err(|e| e.to_string())?;
-        let ask = json!({"id": 1, "method": "Runtime.evaluate",
-            "params": {"expression": code, "returnByValue": true}});
+        let ask = json!({"id": 1, "method": method, "params": params});
         socket.send(Message::text(ask.to_string()))?;
         Ok(socket)
     }

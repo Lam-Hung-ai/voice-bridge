@@ -38,7 +38,15 @@ export const engineStateSchema = z.strictObject({
   sources: z.array(
     z.strictObject({
       host: z.string(),
-      status: z.enum(["closed", "opening", "noExtension", "ready", "noDictation", "failing"]),
+      status: z.enum([
+        "closed",
+        "opening",
+        "noExtension",
+        "ready",
+        "needsSignIn",
+        "noDictation",
+        "failing",
+      ]),
     }),
   ),
   recording: z

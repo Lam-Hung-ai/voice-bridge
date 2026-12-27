@@ -29,8 +29,9 @@ Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đ�
 | `start.sh` | Dựng `vbctl`, mở tmux hai tab `server`, `test` | |
 | `ext/manifest.json` | MV3. `key` cố định nên ID luôn là `amhcioodpgpempepjkchdoaodfhaedjg` | Chrome |
 | `ext/background.js` | Service worker: định tuyến, kho công thức | Chrome |
-| `ext/bridge.js` | Content script, isolated world | Tab `#webstt` |
-| `ext/page.js` | Content script, **MAIN world**, `document_start` | Tab `#webstt` |
+| `ext/bridge.js` | Content script, isolated world: đọc mã ghép cặp, chuyển tin | Tab ứng dụng mở |
+| `ext/page.js` | Content script, **MAIN world**, `document_start` | Tab ứng dụng mở |
+| `crates/core/src/words.rs` | Từ khóa nhận nút gửi thêm cho extension | Trong engine |
 | `crates/e2e/` | Kiểm thử cả đường ống trên trang mô phỏng: `cargo e2e` | |
 | `test/www/` | Các trang mô phỏng | Chromium |
 | `daemon.py`, `webstt.py` | **Dự phòng, để đối chiếu.** Server và máy khách bản đầu tiên | `uv run --script`; `/usr/bin/python3 -IS` |
@@ -83,6 +84,7 @@ Hai cờ: `stopping` (đã nhả phím và lấy hết phần kẹt trong bộ �
 - Linux: `pw-record` với `node.dont-fallback` và `node.dont-reconnect`, để rút micro thì báo lỗi thay vì âm thầm đổi thiết bị. Windows và macOS: `handy-recorder`, chưa chạy thử.
 - `file`: giải mã hết rồi phát ra **đúng nhịp thời gian thực**; hết file coi như nhả phím.
 - Sau khi nhả phím: bỏ qua 2 khung (còn nằm trong bộ đệm), rồi dừng khi đã im 120 ms (`HANG`) hoặc quá 300 ms (`AFTER_RELEASE`). Dứt lời từ trước khi nhả thì chỉ mất khoảng 60 ms; số thật nằm ở `thu_them`.
+- Hủy thì lấy nốt 60 ms còn trong bộ đệm rồi dừng, để hoàn tác không cụt từ cuối.
 - Lệnh dừng tới trước lệnh bắt đầu trong vòng 150 ms (`STRAY_STOP`) là một cú chạm quá nhanh: micro không bị bỏ mở.
 
 ### `Pacer`: đưa vào trang đúng nhịp
@@ -108,7 +110,7 @@ Trong trang:
   - `prime()`: trang vừa gọi `createMediaStreamSource` thì gửi một khối im lặng để mở khóa. `untilHearing()` đợi trang đọc được ba nhịp (tối đa 300 ms) rồi mới báo `mic open`. Trang có WebSocket thường đã đọc xong từ trước, nên không chờ thêm.
   - `idle()`: chưa có tiếng nói thì im lặng vẫn chảy đều, như micro thật. Lúc dừng thì đưa im lặng tới ngay (`stopMic()` đưa ba khối, rồi mỗi nhịp một khối), vì Claude phải nhận thêm vài khối mới đóng micro.
   - `flush()`: gom 3 khung thành khối 60 ms, và không ghi trước quá 240 ms (`ROOM`). Trang bị đứng rồi nhận dồn thì phần dư đợi ở `feed.queue`, nhịp sau ghi tiếp. Cỡ khối không đổi giữa chừng được.
-  - Hụt tiếng: nạp lại đệm, rồi ghi tiếp phần đang đợi. Không bỏ khung nào.
+  - Hụt tiếng: nạp lại đệm, rồi ghi tiếp phần đang đợi. Không bỏ khung nào. Tiếng đang dồn ngay phía sau cũng là đệm, nên chỉ chèn phần im lặng còn thiếu; biết dồn bao nhiêu nhờ `t`.
 - Số đo thêm: `pageBufferMs` (đệm thấp nhất, cao nhất), `targetBufferMs`, `quietGaps` (hụt lúc im lặng, vô hại).
 
 ### Bản Python dự phòng: micro ảo
@@ -213,7 +215,7 @@ Mẫu trả lời của `status`: `tests/contract/status.json`. Khóa trong kế
 - Không có nội dung nói, chỉ có số ký tự. Chữ chỉ đi qua lệnh `history`, và trong ứng dụng chỉ cửa sổ chính được gọi lệnh đó.
 - `recording` và `processing` có thể cùng lúc: nói câu sau khi câu trước chưa xong.
 - `overlay` là thứ khung nổi phải hiện: `hidden`, `listening`, `processing`, `openingPage`, `cancelled`, `interrupted`, `failed`, `notice`. Engine quyết cả việc bao giờ hết hiện; giao diện chỉ vẽ.
-- `sources`: nguồn đã chọn theo thứ tự người dùng xếp, rồi tới trang khác đang mở. `status`: `closed`, `opening`, `noExtension`, `ready`, `noDictation`, `failing`.
+- `sources`: nguồn đã chọn theo thứ tự người dùng xếp, rồi tới trang khác đang mở. `status`: `closed`, `opening`, `noExtension`, `ready`, `needsSignIn`, `noDictation`, `failing`. `needsSignIn` là trang đang đòi đăng nhập; `noDictation` là đã vào được trang mà không thấy nút đọc chính tả.
 - `talkKey` cho biết phím nói dùng được chưa, và ai đang giữ nó (`taken`). `null`: engine này không nghe phím.
 - `history` cho biết đang giữ bao lâu (`keep`), có ghi được không (`failing`), và danh sách đã đổi chưa (`revision` khác trước thì đọc lại).
 
@@ -230,15 +232,25 @@ Giao diện nhận `EngineView`, một trong ba dạng: `starting`, `running {st
 ### Server ↔ extension: WebSocket
 Mỗi profile Chrome có extension là **một kết nối riêng**. `State.owner[host]` cho biết kết nối nào giữ tab đó; lệnh chỉ gửi tới kết nối ấy.
 
+**Ghép cặp (protocol 2).** Mỗi cửa sổ chat có một mã ngẫu nhiên 128 bit, để engine biết đúng là cửa sổ nó đã mở, không phải cùng trang ở profile khác, cũng không phải chương trình khác giả làm extension:
+1. `ChatPages` sinh mã, ghi vào tệp `.pages`, rồi mở trang với `#webstt=<mã>`. Ghi trước khi mở, vì trang có thể nối về trước cả lúc cửa sổ hiện.
+2. `bridge.js` đọc mã, xóa nó khỏi địa chỉ, giữ trong `sessionStorage`, và gửi lại trong `tabs`.
+3. Engine chỉ nhận trang có mã khớp (`admits()`). Trang lạ thì bỏ qua và ghi một dòng nhật ký. Từ đó chỉ nghe đúng kết nối đang giữ trang, và chỉ gửi tới đúng mã đó.
+4. Trang có thể xóa sạch `sessionStorage` (Claude làm vậy khi hết đăng nhập). `background.js` nhớ tab nào là của ứng dụng trong `storage.session`, nên trao lại mã khi tab tải xong mà không nối về.
+
+Cái này **không** chặn được người dùng khác trên cùng máy: họ đọc được dòng lệnh của trình duyệt, trong đó có địa chỉ mở trang.
+
 | Chiều | Tin | Ý nghĩa |
 |---|---|---|
+| → | `words {words}` | Từ khóa nhận nút, gửi ngay khi nối. Tên: `dictate`, `stop`, `done`, `cancel`, `send`, `voiceChat` |
 | → | `begin {id, host, input, learn, trace}` | Bắt đầu. `input`: `page` là bơm trong trang. `background.js` gắn thêm `recipe` |
 | → | `tick {id, host, want, next}` | Trạng thái mong muốn. `next`: có lượt khác đang chờ, dọn nhanh |
-| → | `pcm {id, host, n, first, waiting, d}` | Một khung âm thanh, chỉ khi `input=page`. `waiting`: còn bao nhiêu ms chờ gửi ngay sau (bản Python không gửi) |
+| → | `pcm {id, host, n, first, waiting, t, d}` | Một khung âm thanh, chỉ khi `input=page`. `waiting`: còn bao nhiêu ms chờ gửi ngay sau. `t`: đồng hồ của lượt lúc gửi, để trang biết khung này tới muộn bao nhiêu. Bản Python không gửi hai trường này |
 | → | `inspect`, `forget`, `focus` | Chẩn đoán |
+| → | `probe`, `refresh` | Xem lại tình trạng trang; tải lại trang đã mở quá lâu |
 | → | `ping` mỗi 15 giây, `reload` | Giữ service worker thức; nạp mã mới |
-| ← | `tabs {hosts, version, protocol, consent}` | Danh sách tab. Engine chỉ đòi khớp `protocol`, không đòi trùng `version`. Lệch thì từ chối lượt nói và nói rõ bên nào phải cập nhật. `consent: false`: cài từ Store mà người dùng chưa đồng ý, engine cũng từ chối |
-| ← | `info {host, ready, start, mic, active, visible}` | Tình trạng trang |
+| ← | `tabs {tabs: [{host, token}], hosts, version, protocol, consent}` | Danh sách tab. `hosts` chỉ để bản Python dùng. Engine chỉ đòi khớp `protocol`, không đòi trùng `version`. Lệch thì từ chối lượt nói và nói rõ bên nào phải cập nhật. `consent: false`: cài từ Store mà người dùng chưa đồng ý, engine cũng từ chối |
+| ← | `info {host, ready, start, signIn, mic, active, visible}` | Tình trạng trang. `signIn`: chưa dùng được và đang đòi đăng nhập |
 | ← | `mic {id, open}` | Trang bắt đầu nghe, hoặc tự đóng giữa lượt |
 | ← | `result {id, text, ms, api, uses}` / `error {id, code, error, retry}` | Kết quả |
 | ← | `late {id, text}` | Trang ra thêm chữ sau khi đã trả |
@@ -247,11 +259,13 @@ Mỗi profile Chrome có extension là **một kết nối riêng**. `State.owne
 | ← | `need {id, key}` | Xin một phím thật |
 | ← | `draft`, `gone`, `state`, `trace`, `learned` | Sao lưu nháp, mất tab, nhật ký |
 
+Tin nào nói về một trang cũng kèm `tab`, là mã ghép cặp của cửa sổ đó, ở cả hai chiều.
+
 Trong tab, `bridge.js` và `page.js` trao đổi bằng `postMessage({webstt: 'in'|'out', m})`.
 
 ## 5. Trong trang (`ext/page.js`)
 
-Không có dòng nào riêng cho từng trang. Thoát ngay nếu tab không có `#webstt` hoặc `sessionStorage.webstt`.
+Không có dòng nào riêng cho từng trang. Thoát ngay nếu tab không có `#webstt` hoặc `sessionStorage.webstt`, tức là không do ứng dụng mở.
 
 ### Nền
 - **Khung hình**: bọc `requestAnimationFrame`; không có khung thật thì tự gọi sau 32 ms (đang có lượt) hoặc 250 ms (rảnh).
@@ -267,7 +281,13 @@ Không có dòng nào riêng cho từng trang. Thoát ngay nếu tab không có 
 | `stopBtn()` | Theo thứ tự: công thức → nhãn "đọc chính tả + xong" → "đọc chính tả + dừng" → chính nút bắt đầu → nút "dừng" mới xuất hiện → nút "xong" mới xuất hiện, **chỉ khi ô nhập trống** |
 | `resting()` | Trang đã nghỉ: nút bắt đầu hiện lại, không khóa, cùng nhãn. **Không so `id`** |
 
-Bộ từ nhận nhãn: `DICT`, `VOICE`, `CANCELS`, `SENDS`, `DONE`, `STOPS` (Việt, Anh, một phần Trung). Giao diện ngôn ngữ khác thì bổ sung ở đây hoặc dùng `learn`.
+Bộ từ nhận nhãn có hai lớp:
+- **Có sẵn trong extension:** `DICT`, `VOICE`, `DONE`, `STOPS` (Việt, Anh, một phần Trung); `CANCELS` và `SENDS` là chốt chặn nên có thêm chín ngôn ngữ nữa.
+- **Ứng dụng gửi thêm** (`crates/core/src/words.rs`): trang đổi nhãn nút thì chỉ cần bản ứng dụng mới, không phải đợi Store duyệt. Chỉ là chữ, so nguyên văn, tối đa 60 từ mỗi loại, từ quá ngắn thì bỏ.
+
+**Từ sai chỉ được làm mất nút, không được làm bấm nhầm.** Từ thêm để bấm (`dictate`, `stop`, `done`) không bao giờ thắng `SENDS` và `CANCELS` có sẵn; từ thêm để tránh (`cancel`, `send`, `voiceChat`) chỉ làm chặt hơn. Thử nhãn mới trên trang thật mà không dựng lại: `VOICE_BRIDGE_WORDS`. Vẫn không được thì dùng `learn`.
+
+`asksToSignIn()`: đang ở địa chỉ đăng nhập, hoặc có nút đăng nhập. Chỉ xét khi trang chưa dùng được, và báo sớm sau 4 giây.
 
 ### Micro
 `getUserMedia` của tab trả về track do `pageMic()` tạo, `play()` xếp lịch từng khung vào đó. Với bản Python dự phòng (`input` khác `page`), nó được đổi sang thiết bị tên `webstt` (`deviceId: exact`), tắt khử vọng và lọc ồn. Gọi ngoài lượt thì track bị dừng ngay. Các hook khác chỉ để **quan sát**:
@@ -288,7 +308,7 @@ Bộ từ nhận nhãn: `DICT`, `VOICE`, `CANCELS`, `SENDS`, `DONE`, `STOPS` (Vi
 5. `stopMic()`: bấm dừng. Micro không đóng sau 1,2 giây thì thử phím thật, sau 2,5 giây nữa thì đóng hộ.
 6. `harvest()`: chờ chữ xong (bên dưới) → `result`.
 7. Theo dõi thêm 900 ms → `late` nếu có, `recipe` mới.
-8. `run()` luôn dọn: đóng track, xóa ô nhập, báo `clean`. Kẹt thì tải lại trang, tối đa một lần mỗi 20 giây.
+8. `run()` luôn dọn: đóng track, xóa ô nhập, báo `clean`. Câu đã hủy thì đợi thêm 400 ms xem trang còn trả nốt chữ không, và trông thêm 10 giây sau đó (`sweep()`). Chữ hiện ra trong lúc này là của câu đã hủy nên không gửi đi lưu (`dropped`), trừ khi người dùng vừa thật sự gõ hay bấm vào trang. Kẹt thì tải lại trang, tối đa một lần mỗi 20 giây.
 
 ### Khi nào chữ đã xong: `harvest()`
 Luôn cần **trang đã nghỉ** (`resting`), rồi:
@@ -328,7 +348,7 @@ Thang có kiểm tra: chọn hết + `execCommand('delete')` → `beforeinput de
 
 - Nối lại WebSocket: 0,5 giây, tăng dần tới 5 giây; báo thức mỗi 30 giây phòng khi service worker ngủ.
 - Công thức nạp **một lần** vào bộ nhớ. Đọc kho lúc `begin` sẽ làm lệnh sau vượt lên trước.
-- Một tên miền chỉ giữ tab mới nhất.
+- Khóa của mỗi tab là mã ghép cặp, nên cùng một trang mở ở hai cửa sổ không lẫn nhau. Tin có mã mà không thấy tab đó thì thôi, không gửi sang cửa sổ khác. Bản Python chỉ gửi tên miền: lấy tab nối sau cùng.
 - **Tự nạp mã mới**: server so `version` với `ext/manifest.json`; khác thì gửi `reload` → `chrome.runtime.reload()` → `bridge.js` thấy ngữ cảnh mất, đợi 2,5 giây rồi tải lại tab. Cần Developer mode bật.
 
 ## 7. Máy khách và Hyprland
@@ -415,6 +435,7 @@ remember() ─ chữ hoặc mã lỗi ─▶    〃    ─▶        〃        
 | Phím | Chạm: giữ dưới / lần hai trong | 300 / 500 ms |
 | | Đợi sau khi nhả; nhấn lại sát hơn là rung | 50; 30 ms |
 | | Lời nhắn trên khung nổi: nhắc giữ phím / đã hủy, đã chép, không lưu được / lỗi / hỏi khôi phục | 3 / 5 / 8 / 20 giây |
+| Trang chat | Tải lại khi đã mở quá / không ai nói trong | 12 giờ / 10 phút. Xem lại mỗi 5 phút, mỗi lần một trang |
 | Trang | Tìm ô nhập / nút bắt đầu / nút dừng | 5 / 3 / 1,5 giây |
 | | Trang phải xin micro sau khi bấm; micro phải mở | 1,5; 6 giây |
 | | Đợi trang thật sự nghe: thường / WebRTC / đã biết là không có dấu hiệu | 700 / 3000 / 120 ms |
@@ -426,7 +447,7 @@ remember() ─ chữ hoặc mã lỗi ─▶    〃    ─▶        〃        
 | Đường dẫn | Nội dung |
 |---|---|
 | `$XDG_RUNTIME_DIR/webstt.sock` | Socket lệnh. Thiếu biến này thì dùng `/run/user/<uid>` |
-| `….sock.lock` / `.windows` / `.nid` | Khóa một phiên bản / địa chỉ cửa sổ / ID thông báo |
+| `….sock.lock` / `.pages` / `.nid` | Khóa một phiên bản / cửa sổ chat đang mở và mã ghép cặp, tệp 0600 (Windows: `chat-pages.json` cạnh tệp số đo) / ID thông báo |
 | `~/.config/voice-bridge/settings.json` | Cài đặt: `language` (`system`, `vi`, `en`), `talkKey` (mặc định `F9`, ví dụ `Ctrl+Alt+Space`), `keepHistory` (`nothing`, `oneDay`, `fourteenDays` là mặc định, `forever`) |
 | `~/.local/state/voice-bridge/turns.jsonl` | Số đo từng lượt, **không có nội dung nói** |
 | `~/.local/state/voice-bridge/logs/` | Nhật ký của ứng dụng desktop, tối đa 4 tệp, mỗi tệp 1 MB. **Không có nội dung nói.** `vbctl serve` in ra màn hình, không ghi tệp |
@@ -448,6 +469,7 @@ remember() ─ chữ hoặc mã lỗi ─▶    〃    ─▶        〃        
 | `WEBSTT_INPUT` | Chỉ bản Python: `pipewire` (mặc định) hoặc `page` (mục 2) |
 | `WEBSTT_TAIL`, `WEBSTT_TRAIL` | Dò thông số im lặng cuối |
 | `VOICE_BRIDGE_SITES` | Thay cho nguồn trong cài đặt: tên trang, cách nhau bằng dấu cách, mở bằng `WEBSTT_BROWSER` và `WEBSTT_PROFILE`. Để rỗng là không tự mở trang nào |
+| `VOICE_BRIDGE_WORDS` | JSON thay cho danh sách từ khóa trong ứng dụng, ví dụ `{"dictate":["diktat"]}`. Để thử nhãn mới trên trang thật |
 | `VOICE_BRIDGE_TALK_KEY` | Thay cho `talkKey` trong cài đặt. Để rỗng là không nghe phím nào; bài thử luôn đặt, để không giành phím của máy thật |
 | `VOICE_BRIDGE_SETTINGS`, `VOICE_BRIDGE_LOGS` | Đổi chỗ tệp cài đặt, thư mục nhật ký. Dùng cho kiểm thử |
 
@@ -471,14 +493,16 @@ Trang mô phỏng (`test/www/d.html`) nhận tham số trên URL để giả t�
 | `interruptions` | Trang tự ngắt, tab tải lại, micro ảo bị xóa, hủy liên tục, hai lượt gối nhau, server thứ hai; câu đã nói không có trong nhật ký hay số đo |
 | `broken_pages` | Nút hỏng và chuyển trang, trang chỉ nhận cú bấm thật, chữ về muộn |
 | `end_signal` | Học tin báo hết chữ, mạng chậm, trang thôi gửi tin đó, chữ đến sau cả tin đó |
-| `restarts` | Server chết, tự nạp mã mới, hai profile, `Ctrl+C` giữa lượt; engine bị giết giữa lượt thì micro tự đóng |
+| `restarts` | Server chết, tự nạp mã mới, hai profile, `Ctrl+C` giữa lượt; engine bị giết giữa lượt thì micro tự đóng; cùng trang mở thêm ở cửa sổ khác thì lệnh vẫn tới đúng cửa sổ của ta; trang xóa `sessionStorage` thì nhận lại được |
+| `words` | Từ khóa từ ứng dụng: nút tiếng Đức chỉ bấm được khi có từ khóa; từ khóa cố tình sai không làm bấm nút gửi hay nút hủy; trang đòi đăng nhập thì báo đúng. Không có ở bộ Python |
 | `locked_audio` | Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang; đường bơm hỏng thì báo ngay |
-| `mic` | `start`/`stop` với micro giả, rút micro giữa lượt |
+| `mic` | `start`/`stop` với micro giả, rút micro giữa lượt. Câu đã hủy: không để lại chữ ở đâu, lấy lại thì còn đủ từ cuối; chữ người dùng gõ dở thì vẫn được giữ |
 | `consent` | Extension như cài từ Store: chưa bấm đồng ý thì engine từ chối và trang không bị đụng tới; đồng ý thì chạy ngay; rút lại thì dừng ngay. Không có ở bộ Python |
 | `history` | Engine bị giết, bị tắt khi đang nói rồi khôi phục; Chrome tắt giữa câu rồi thử lại từ đĩa; chọn không lưu thì không có gì trên đĩa. Không có ở bộ Python |
 | `first_turn` | Mở lại Chromium trước mỗi câu: câu đầu tiên phải đủ chữ. Không có ở bộ Python |
 | `endurance` | 24 lượt liên tiếp, rò rỉ bộ nhớ và tệp mở |
 | `stalls` | Trang bị đứng 130 ms mỗi 0,7 giây: đệm tự dày lên, không mất từ. Mới, không có ở bộ Python. Bắt được ngay cả khi thiếu bước mở khóa hay khối quá nhỏ |
+| `long_stall` | Trang đứng lâu hơn cả lớp đệm, giữa câu: chỗ hở trong từ phải ngắn. Không có ở bộ Python |
 | `claude` `grok` `chatgpt` `gemini` | Độ trễ, với độ trễ mô phỏng theo số đo thật. `tên@N` đặt `TAIL=N` |
 | `hyprland` | Cửa sổ ẩn trên Hyprland **thật**. Không chạy mặc định, phải gọi riêng |
 | `paste` | Dán chữ và clipboard, trong một Hyprland riêng ở workspace ẩn: ứng dụng đọc chậm tới 1,5 giây, có trình lịch sử clipboard chạy cùng, không ô nào nhận chữ. Không chạy mặc định vì cần Hyprland và cấu hình dán của Omarchy |

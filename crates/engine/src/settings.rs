@@ -192,13 +192,22 @@ pub fn load(path: &Path) -> io::Result<Loaded> {
     Ok(default(Some(copy)))
 }
 
-/// Ghi ra tệp tạm rồi đổi tên: mất điện giữa chừng thì còn nguyên bản cũ.
 pub fn save(path: &Path, settings: &Settings) -> io::Result<()> {
+    private_replace(path, |file| {
+        serde_json::to_writer_pretty(&mut *file, settings)?;
+        file.write_all(b"\n")
+    })
+}
+
+/// Ghi ra tệp tạm rồi đổi tên: mất điện giữa chừng thì còn nguyên bản cũ. Chỉ chủ tài khoản đọc được.
+pub(crate) fn private_replace(
+    path: &Path,
+    write: impl FnOnce(&mut std::fs::File) -> io::Result<()>,
+) -> io::Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(dir)?;
-    let mut file = tempfile::NamedTempFile::new_in(dir)?; // chỉ chủ tài khoản đọc được
-    serde_json::to_writer_pretty(&mut file, settings)?;
-    file.write_all(b"\n")?;
+    let mut file = tempfile::NamedTempFile::new_in(dir)?;
+    write(file.as_file_mut())?;
     file.as_file().sync_all()?;
     file.persist(path)?;
     Ok(())

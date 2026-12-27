@@ -180,15 +180,17 @@ test("mỗi nguồn nói rõ tình trạng; cần đăng nhập thì có nút đ
     setUp: true,
     states: [
       { host: "claude.ai", status: "ready" },
-      { host: "grok.com", status: "noDictation" },
+      { host: "grok.com", status: "needsSignIn" },
       { host: "x.localhost", status: "opening" },
     ],
   });
   const list = await sourceList();
   expect(await within(list).findByText(text.sources.status.ready)).toBeVisible();
   expect(names(list)).toEqual(["Claude", "Grok", "x.localhost"]);
+  expect(within(list).getByText(text.sources.status.needsSignIn)).toBeVisible();
   await user.click(within(list).getByRole("button", { name: text.sources.signIn }));
   expect(shown).toEqual([{ host: "grok.com" }]);
+  expect(within(list).queryByRole("button", { name: text.sources.look })).toBeNull();
 });
 
 test("tài khoản đã chọn không còn trên máy thì vẫn hiện ra, không giả vờ là cái khác", async () => {

@@ -2,6 +2,25 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 0.28.0 (27/12/2026): ghép cặp, từ khóa từ ứng dụng, báo cần đăng nhập
+
+Extension và engine phải cùng lên bản này (`protocol` 2). Bản Python dự phòng vẫn dùng được extension mới.
+
+- **Trước:** engine nhận mọi trang có `#webstt`, nên cùng một trang mở ở hai profile thì lệnh tới cái mở sau cùng, và chương trình khác giả làm extension thì nhận được giọng nói. Trang đổi nhãn nút là phải đợi Store duyệt bản mới. Chưa đăng nhập và trang đổi giao diện báo cùng một câu.
+- **Đã đổi:**
+  - Mỗi cửa sổ chat có một mã ngẫu nhiên; engine chỉ gửi tiếng và nhận chữ từ đúng cửa sổ nó đã mở.
+  - Từ khóa nhận nút gửi từ ứng dụng, thêm chín ngôn ngữ. Từ sai chỉ làm không tìm thấy nút, không làm bấm nhầm nút gửi.
+  - Trang đòi đăng nhập thì báo sau khoảng 4 giây, kèm nút "Đăng nhập". Trước là đợi đủ 15 giây rồi báo chung chung.
+  - Trang mở quá 12 giờ thì tự tải lại, chỉ khi không ai nói trong 10 phút và ô nhập đang trống.
+  - Trang đứng giữa câu thì chỉ chèn phần im lặng còn thiếu, xem [11](11-dut-tu-va-bo-dem-chromium.md), mục 9.
+  - **Câu đã hủy không còn để lại chữ.** Trước đó trang kiểu Claude ghi nốt chữ vào ô nhập sau khi đã dọn, và lượt sau đem lưu chữ đó như bản nháp. Nay dọn cả phần tới muộn; chữ người dùng tự gõ vào trang thì vẫn được giữ.
+  - Hoàn tác một câu vừa hủy ra đủ từ cuối. Trước đó hủy là bỏ luôn vài chục ms tiếng còn trong bộ đệm micro.
+- **Đo được:** trang giả đứng 400 ms giữa câu, chỗ hở dài nhất trong một từ: kiểu Claude 230–300 còn 60 ms, kiểu WebAudio 410–530 còn 170–290 ms. Từ cuối của câu vừa hủy: còn 106–128 ms trên 140, nay đủ 140.
+- **Trang thật bắt được:** Claude chưa đăng nhập thì xóa sạch `sessionStorage`, extension mất dấu tab của mình. Trang giả không có chuyện này.
+- **Bài thử bắt được:** nhóm `keys` hỏng một lượt trong ba, thiếu một từ khi hoàn tác. Lần theo đó mới ra cả hai lỗi về câu đã hủy ở trên. Đọc xong một tệp mà nói câu mới ngay thì bị báo "đang bận". Cố tình bỏ chốt chặn nút gửi, nới việc nhận mã, trả lại cách chèn im lặng cũ: cả ba đều đỏ.
+- **Đã thử trên trang thật, profile trống, chưa đăng nhập:** Claude và Grok báo đúng là cần đăng nhập; Gemini đủ câu 5/5; ChatGPT đủ câu ở lượt đầu rồi không mở được micro ở các lượt sau (L-S5-01). Không có tin nhắn nào bị gửi. Lần thử này trước khi sửa phần câu đã hủy.
+- **Chưa thử:** bốn trang thật **đã đăng nhập** với bản này, trang mở đủ 12 giờ thật, ngôn ngữ mới trên trang thật, Windows, macOS.
+
 ## 27/12/2026: chọn nguồn, và trang chat tự mở khi cần
 
 Extension không đổi, vẫn là 0.27.0.

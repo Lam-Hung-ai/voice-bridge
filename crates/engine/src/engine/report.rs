@@ -2,7 +2,7 @@
 
 use super::capture::LONGEST_TURN;
 use super::pages::{PROTOCOL, usable};
-use super::{Engine, State, text, within};
+use super::{Engine, State, flag, text, within};
 use crate::Object;
 use crate::history::HistoryState;
 use crate::state::{
@@ -141,6 +141,7 @@ impl State {
             Some(tab) if usable(tab) => SourceStatus::Ready,
             _ if self.is_opening(host) => SourceStatus::Opening,
             Some(tab) if tab.is_empty() => SourceStatus::Opening,
+            Some(tab) if flag(tab, "signIn") => SourceStatus::NeedsSignIn,
             Some(_) => SourceStatus::NoDictation,
             None if self.lacks_extension(host) => SourceStatus::NoExtension,
             None => SourceStatus::Closed,

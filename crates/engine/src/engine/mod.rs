@@ -10,6 +10,8 @@ mod pages;
 mod report;
 mod sources;
 
+pub use sources::CHECK_STALE;
+
 use crate::Object;
 use crate::chat_pages::{ChatPages, Page};
 use crate::config::Config;
@@ -41,6 +43,8 @@ struct State {
     conns: HashMap<u64, UnboundedSender<String>>,
     /// Trang -> kết nối đang giữ tab đó. Mỗi profile Chrome có extension là một kết nối.
     owner: HashMap<String, u64>,
+    /// Trang -> mã ghép cặp của cửa sổ ta đã mở, xem `chat_pages`.
+    tokens: HashMap<String, String>,
     /// Theo thứ tự trang nối tới.
     tabs: Vec<(String, Object)>,
     attempt: Option<Rc<Attempt>>,
@@ -59,6 +63,10 @@ struct State {
     reloads: u32,
     waiting: u32,
     failed: HashMap<String, Instant>,
+    /// Trang -> lúc nó tải xong lần gần nhất.
+    loaded: HashMap<String, Instant>,
+    /// Lúc bắt đầu lượt gần nhất.
+    last_used: Option<Instant>,
     /// Trang đã xong ít nhất một lượt kể từ lúc mở.
     settled: HashSet<String>,
     reloading: HashMap<String, Instant>,
@@ -209,6 +217,7 @@ impl Engine {
         let t = Turn::new(id, entry(id), changed, plan, file, mode, recording);
         let t = Rc::new(t);
         s.last_turn = Some(Rc::clone(&t));
+        s.last_used = Some(Instant::now());
         s.unfinished.push(Rc::clone(&t));
         self.changed.notify_one();
         t
@@ -281,7 +290,7 @@ impl Engine {
             }
             "key" => {
                 let host = self.first_host(site)?;
-                self.send(&host, &json!({"type": "focus", "id": 0, "host": host}));
+                self.send(&host, json!({"type": "focus", "id": 0}));
                 sleep(Duration::from_millis(100)).await;
                 self.press_key(&host, text(&c, "file")).await;
                 Ok(object(json!({"type": "ok"})))
@@ -308,12 +317,14 @@ impl Engine {
             let why = "chưa chọn nguồn ở màn hình đầu của ứng dụng";
             return Err(Fail::new(ErrorCode::NotSetUp, why));
         }
-        match self.state.borrow().recording {
-            Some(_) => Err(Fail::new(
+        // Lượt đọc từ tệp đã có kết quả thì phần đọc tệp sẽ tự dừng ngay sau đó, không phải đợi.
+        let done = |t: &Rc<Turn>| t.file.is_some() && t.finished();
+        match &self.state.borrow().recording {
+            Some(t) if !done(t) => Err(Fail::new(
                 ErrorCode::AlreadyRecording,
                 "đang thu một lượt khác",
             )),
-            None => Ok(()),
+            _ => Ok(()),
         }
     }
 
@@ -346,7 +357,7 @@ impl Engine {
         }
         let host = self.first_host(site)?;
         let a = self.new_attempt(&host, Rc::default(), Pacer::new(0, 0));
-        self.send(&host, &json!({"type": op, "id": a.id, "host": host}));
+        self.send(&host, json!({"type": op, "id": a.id}));
         let _ = timeout(Duration::from_secs(5), async {
             while a.reply.borrow().is_none() {
                 a.wake.notified().await;
@@ -369,13 +380,17 @@ impl State {
     fn set_tab(&mut self, host: &str, tab: Object) {
         match self.tabs.iter_mut().find(|(h, _)| h == host) {
             Some((_, t)) => *t = tab,
-            None => self.tabs.push((host.to_owned(), tab)),
+            None => {
+                self.loaded.insert(host.to_owned(), Instant::now());
+                self.tabs.push((host.to_owned(), tab));
+            }
         }
     }
 
     fn drop_tab(&mut self, host: &str) {
         self.owner.remove(host);
         self.settled.remove(host);
+        self.loaded.remove(host);
         self.opening.remove(host);
         self.tabs.retain(|(h, _)| h != host);
     }
@@ -454,10 +469,12 @@ mod tests {
         std::fs::write(dir.path().join("manifest.json"), r#"{"version":"mới"}"#).unwrap();
         let config = Config {
             endpoint: dir.path().join("s"),
+            stats: dir.path().join("turns.jsonl"),
             extension_dir: Some(dir.path().into()),
             ..Config::from_env()
         };
-        std::fs::write(config.windows_file(), r#"{"x":"0x1"}"#).unwrap();
+        let opened = json!({"x": {"window": "0x1", "token": "t"}});
+        std::fs::write(config.pages_file(), opened.to_string()).unwrap();
         let keys = Arc::new(SlowKeys::default());
         let engine = Rc::new(Engine::new(
             config,
@@ -465,10 +482,13 @@ mod tests {
         ));
         let (tx, mut to_extension) = unbounded_channel();
         let conn = engine.connected(tx);
-        let from_page = |m: Value| engine.on_message(conn, m.as_object().unwrap().clone());
+        let from_page = |mut m: Value| {
+            m["host"] = json!("x");
+            engine.on_message(conn, object(m));
+        };
         LocalSet::new()
             .run_until(async {
-                from_page(json!({"type": "tabs", "hosts": ["x"], "version": "cũ", "protocol": 1}));
+                from_page(json!({"type": "tabs", "tabs": [{"host": "x", "token": "t"}], "version": "cũ", "protocol": 2}));
                 let a = engine.new_attempt("x", Rc::default(), Pacer::new(2, 0));
                 from_page(json!({"type": "need", "id": a.id, "key": "F24"}));
                 from_page(json!({"type": "need", "id": a.id, "key": "Return"}));
@@ -483,6 +503,7 @@ mod tests {
                 }
             })
             .await;
+        assert!(to_extension.try_recv().unwrap().contains("words"));
         assert_eq!(to_extension.try_recv().unwrap(), r#"{"type":"reload"}"#);
         let mut pressed = keys.pressed.lock().unwrap().clone();
         pressed.sort();
@@ -499,8 +520,8 @@ mod tests {
         ));
         let conn = engine.connected(unbounded_channel().0);
         let refused = |protocol: Value| {
-            let tabs =
-                json!({"type": "tabs", "hosts": ["x"], "version": "1", "protocol": protocol});
+            let tabs = [json!({"host": "x", "token": engine.pair("x")})];
+            let tabs = json!({"type": "tabs", "tabs": tabs, "version": "1", "protocol": protocol});
             engine.on_message(conn, tabs.as_object().unwrap().clone());
             engine.plan(None).err().map(|e| e.message)
         };

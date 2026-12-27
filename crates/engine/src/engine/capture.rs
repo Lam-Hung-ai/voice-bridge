@@ -63,7 +63,7 @@ impl Engine {
             if let Some(entry) = t.entry {
                 self.history.audio(entry.id, &frame); // ghi ngay, để tắt đột ngột cũng không mất
             }
-            if t.cancelled.get() {
+            if t.cancelled.get() && t.file.is_some() {
                 return Ok(());
             }
             if t.started.elapsed() > LONGEST_TURN && t.stopped_at.get().is_none() {
@@ -75,6 +75,10 @@ impl Engine {
             };
             if stopped.elapsed() < IN_THE_BUFFER {
                 continue;
+            }
+            // Hủy thì cũng lấy nốt phần đã nói trước lúc hủy, không thì hoàn tác ra câu cụt từ cuối. Không thu thêm gì nữa.
+            if t.cancelled.get() {
+                return Ok(());
             }
             let mut rec = t.recording.borrow_mut();
             rec.set_stopping();

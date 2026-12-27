@@ -4,9 +4,11 @@ use crate::env::{EXTENSION, Env, Place, Reply, head, join, tail, wait};
 use crate::history;
 use crate::keys;
 use crate::latency;
+use crate::lock;
+use crate::nested;
 use crate::opening;
 use crate::paste;
-use crate::speech::{Rng, Say, write_wav};
+use crate::speech::{Rng, Say, WORD_MS, write_wav};
 use crate::{Res, pause};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -45,7 +47,7 @@ const fn group(
     }
 }
 
-pub const GROUPS: [Group; 23] = [
+pub const GROUPS: [Group; 25] = [
     group(
         "media_recorder",
         "MediaRecorder",
@@ -126,6 +128,19 @@ pub const GROUPS: [Group; 23] = [
         )
     },
     group(
+        "words",
+        "Trang dùng ngôn ngữ khác, từ khóa sai, và trang đòi đăng nhập",
+        &[
+            "de.d.html?rec=ws&conn=100&interim=1&final=200&nut=Diktat%20starten&dung=Diktat%20beenden&gui=Nachricht%20senden",
+            "es.d.html?rec=ws&conn=100&interim=1&final=200&nut=Iniciar%20dictado&dung=Detener%20dictado&gui=Enviar%20mensaje",
+            "en.d.html?rec=ws&conn=100&interim=1&final=200",
+            "out.d.html?rec=mr&final=200&dangnhap=Log%20in",
+            "la.d.html?rec=mr&final=200&nut=Xyzzy",
+            "claude.d.html?rec=mr&final=200&ra=1&dangxuat=1",
+        ],
+        words,
+    ),
+    group(
         "history",
         "Không mất câu: engine bị giết, Chrome tắt, và chọn không lưu gì",
         &["ok.d.html?rec=mr&final=300"],
@@ -149,6 +164,15 @@ pub const GROUPS: [Group; 23] = [
             "s3.d.html?rec=ws&nghe=tp&interim=1&final=70",
         ],
         stalls,
+    ),
+    group(
+        "long_stall",
+        "Trang đứng một lần, lâu hơn cả lớp đệm",
+        &[
+            "w1.d.html?rec=ws&interim=1&final=70",
+            "w3.d.html?rec=ws&nghe=tp&interim=1&final=70",
+        ],
+        long_stall,
     ),
     group(
         "first_turn",
@@ -529,7 +553,10 @@ fn status_contract(e: &Env) -> Res {
             .map(|(k, _)| k.clone())
             .collect()
     };
-    let shape = fields(&want["tab"]["claude.ai"]);
+    let mut shape = fields(&want["tab"]["claude.ai"]);
+    if e.suite.python() {
+        shape.remove("signIn"); // bản dự phòng không phân biệt được là cần đăng nhập
+    }
     let tabs: Vec<&Value> = got["tab"]
         .as_object()
         .into_iter()
@@ -757,7 +784,7 @@ fn restarts(e: &mut Env, _: &Group) -> Res {
     let origin = format!("chrome-extension://{EXTENSION}").parse()?;
     hello.headers_mut().insert("origin", origin);
     let (mut other, _) = tungstenite::connect(hello)?;
-    let tabs = json!({"type": "tabs", "hosts": [], "version": "0.9", "protocol": 1});
+    let tabs = json!({"type": "tabs", "tabs": [], "hosts": [], "version": "0.9", "protocol": 2});
     other.send(Message::text(tabs.to_string()))?;
     pause(300);
     let r = e.cli.run(&turn)?;
@@ -770,6 +797,9 @@ fn restarts(e: &mut Env, _: &Group) -> Res {
     drop(other);
     let r = e.cli.run(&turn)?;
     e.check_text("đóng một profile: vẫn chạy", &r, want);
+    if !e.suite.python() {
+        another_window_of_the_same_page(e, &turn, want)?;
+    }
 
     // Lượt nói bằng micro, để chắc chắn có tiến trình thu mà tắt.
     plug_microphone(e)?;
@@ -798,6 +828,26 @@ fn restarts(e: &mut Env, _: &Group) -> Res {
     let r = e.cli.run(&turn)?;
     let note = format!("{waited:.1} giây; {} {}", r.out, tail(&r.err, 90));
     e.check("nạp lại tiện ích: tab tự phục hồi", r.out == *want, note);
+    Ok(())
+}
+
+/// Cửa sổ lạ mở sau, nên trước đây lệnh đi vào nó thay cho cửa sổ engine đã mở (L-08).
+fn another_window_of_the_same_page(e: &Env, turn: &[&str], want: &str) -> Res {
+    for token in ["", "=e2e-la"] {
+        let stranger = e.open_tab(&format!("{}#webstt{token}", e.first_page()?))?;
+        pause(1500);
+        let r = e.cli.run(turn)?;
+        let seen = e.js_in(
+            &stranger,
+            "[window.turns, sessionStorage.webstt, location.hash]",
+        )?;
+        e.check(
+            "cùng trang mở thêm ở cửa sổ khác: giọng nói chỉ vào đúng cửa sổ của ta",
+            r.out == want && seen[0] == 0 && seen[1] != "" && seen[2] == "",
+            format!("mã {token:?}: {} | cửa sổ lạ: {seen}", r.out),
+        );
+        e.close_tab(&stranger)?;
+    }
     Ok(())
 }
 
@@ -889,21 +939,35 @@ pub fn say_aloud(e: &Env, words: usize, seed: u64) -> Res<Speaking> {
         .stderr(Stdio::null())
         .spawn()?;
     let begun = Instant::now();
+    let mut told = false;
     loop {
         let ports = e.cli.tool("pw-link", &["-o"])?;
         if let Some(port) = ports.split_whitespace().find(|p| p.starts_with("mouth")) {
             let mut link = e.cli.command("pw-link");
-            if !link.args([port, "fakemic:input_MONO"]).status()?.success() {
-                return Err("không nối được tiếng vào micro giả".into());
+            let linked = link.args([port, "fakemic:input_MONO"]).output()?;
+            if linked.status.success() {
+                return Ok(Speaking {
+                    text,
+                    mouth,
+                    lag: 0.0,
+                });
             }
-            return Ok(Speaking {
-                text,
-                mouth,
-                lag: 0.0,
-            });
+            // Đã gặp một lần, chưa lặp lại được: ghi lại đủ để lần sau biết cổng nào vắng mặt.
+            if !told {
+                told = true;
+                e.say(format!(
+                    "  nối lại micro giả: {} | {port} | lối vào: {}",
+                    String::from_utf8_lossy(&linked.stderr).trim(),
+                    e.cli.tool("pw-link", &["-i"])?.replace('\n', " "),
+                ));
+            }
         }
         if seconds(begun) > 5.0 {
-            return Err("pw-cat không hiện ra trong PipeWire".into());
+            return Err(if told {
+                "không nối được tiếng vào micro giả".into()
+            } else {
+                "pw-cat không hiện ra trong PipeWire".into()
+            });
         }
     }
 }
@@ -924,6 +988,13 @@ impl Speaking {
 pub fn ends_like(said: &str, heard: &str) -> bool {
     let rest = heard.split_once(' ').map_or("", |(_, rest)| rest);
     !heard.is_empty() && said.ends_with(rest)
+}
+
+/// Đoạn có tiếng cuối cùng dài bao nhiêu ms, xét từng ô 2 ms.
+fn last_word_ms(samples: &[i16]) -> usize {
+    let loud = |cell: &&[i16]| cell.iter().any(|v| v.unsigned_abs() > 1000);
+    let cells = samples.rchunks(96).skip_while(|cell| !loud(cell));
+    cells.take_while(loud).count() * 2
 }
 
 /// Đường micro thật: start/stop, với một "micro" cắm vào PipeWire riêng.
@@ -984,6 +1055,61 @@ fn microphone(e: &mut Env, _: &Group) -> Res {
         ends_like(&s.text, &r.out),
         format!("{} | {}", r.out, s.text),
     );
+    if !e.suite.python() {
+        // Trang kiểu Claude trả nốt chữ sau khi đã bấm dừng. Lượt sau thấy chữ đó thì dễ tưởng là người dùng gõ dở, rồi đem lưu.
+        for (how, last_words_after) in [("ngay sau khi hủy", 100), ("rất muộn", 2500)] {
+            e.js("ok", &format!("q.final = {last_words_after}; 0"))?;
+            let mut dropped = speak(e, 7, 33)?;
+            pause(1300);
+            e.cli.run(&["cancel"])?;
+            dropped.finish()?;
+            pause(last_words_after + 700);
+            let left = e.js("ok", "ed.textContent")?;
+            e.js("ok", "q.final = 100; 0")?;
+            let mut s = speak(e, 4, 34)?;
+            s.finish()?;
+            let r = e.cli.run(&["stop"])?;
+            let drafts = crate::history::drafts(e)?;
+            e.check(
+                &format!(
+                    "trang trả nốt chữ của câu đã hủy {how}: không để lại trong ô nhập hay lịch sử"
+                ),
+                drafts.is_empty() && left == "" && ends_like(&s.text, &r.out),
+                format!(
+                    "ô nhập {left}, bản nháp {drafts:?}, câu sau {} | {}",
+                    r.out, s.text
+                ),
+            );
+        }
+        // Chiều ngược lại: vừa hủy xong mà người dùng tự gõ vào trang đó thì chữ ấy phải được giữ.
+        let mut dropped = speak(e, 4, 35)?;
+        dropped.finish()?;
+        e.cli.run(&["cancel"])?;
+        pause(1000);
+        e.js("ok", "ed.focus(); 0")?;
+        e.type_for_real("ok", "toi go do")?;
+        let mut s = speak(e, 4, 36)?;
+        s.finish()?;
+        let r = e.cli.run(&["stop"])?;
+        let drafts = crate::history::drafts(e)?;
+        e.check(
+            "người dùng gõ dở vào trang ngay sau khi hủy: chữ đó được giữ trong lịch sử",
+            drafts == ["\"toi go do\""] && ends_like(&s.text, &r.out),
+            format!("bản nháp {drafts:?}, câu sau {} | {}", r.out, s.text),
+        );
+        let mut s = speak(e, 4, 40)?;
+        s.finish()?;
+        e.cli.run(&["cancel"])?;
+        pause(200);
+        let r = e.cli.run(&["retry"])?;
+        let kept = last_word_ms(&crate::history::newest_audio(e)?);
+        // Máy nhận dạng vẫn thường đoán ra từ bị cụt vài chục ms, nên phải đo thẳng bản thu.
+        e.check(
+            "hủy đúng lúc dứt lời rồi lấy lại: còn đủ từ cuối",
+            ends_like(&s.text, &r.out) && kept + 6 >= WORD_MS,
+            format!("{} | {} | từ cuối còn {kept} ms", r.out, s.text),
+        );
+    }
     let mut s = speak(e, 10, 32)?;
     pause(1200);
     e.cli.tool("pw-cli", &["destroy", "fakemic"])?;
@@ -1033,6 +1159,154 @@ fn stalls(e: &mut Env, _: &Group) -> Res {
             &format!("{kind}, trang đứng 130 ms mỗi 0,7 giây: tự học đệm dày hơn, đủ chữ"),
             right == 5 && missing == 0,
             format!("{right}/5 sau {LEARNING} lượt học, thiếu {missing} từ, đệm {leads:?}"),
+        );
+    }
+    Ok(())
+}
+
+// ---------- long_stall ----------
+
+/// Đứng lâu hơn cả lớp đệm: phải hở một chỗ, nhưng không được hở thêm. Trong lúc trang đứng, tiếng vẫn dồn về; chừng ấy đã là đệm rồi.
+/// Hở ngắn thì máy nhận dạng thật vẫn nghe ra một từ, hở dài thì thành hai.
+fn long_stall(e: &mut Env, _: &Group) -> Res {
+    const STALL: usize = 400;
+    let w = e.path("w.wav");
+    // WebAudio đọc theo nhịp của loa, nên trang đứng thì nó tự hở. Đọc thẳng từng khối (Claude) thì chỉ hở nếu ta chèn im lặng vào.
+    for (name, kind, longest) in [
+        ("w1", "WebAudio", STALL),
+        ("w3", "MediaStreamTrackProcessor", 120),
+    ] {
+        let host = format!("{name}.localhost");
+        sentence(4, &[], 1).write(&w)?;
+        e.cli.run(&["file", &w, &host])?; // câu đầu sau khi mở trang có cách xử lý riêng, xem nhóm `first_turn`
+        let (mut holes, mut right) = (Vec::new(), 0);
+        for after in [500, 570, 640] {
+            let want = sentence(10, &[], after).write(&w)?.text;
+            e.js(name, &format!("q.after={after};q.stall={STALL}"))?;
+            let already = lock(&e.heard).len();
+            let r = e.cli.run(&["file", &w, &host])?;
+            right += u32::from(r.out == want);
+            let hole = lock(&e.heard)[already..].iter().map(|h| h.hole).max();
+            holes.push(hole.unwrap_or(usize::MAX));
+        }
+        e.check(
+            &format!("{kind}, đứng {STALL} ms giữa câu: không chèn thêm im lặng vào chỗ hở"),
+            holes.iter().all(|hole| *hole < longest) && (kind == "WebAudio" || right == 3),
+            format!("khoảng lặng dài nhất {holes:?} ms, đủ chữ {right}/3"),
+        );
+    }
+    Ok(())
+}
+
+// ---------- words ----------
+
+fn words(e: &mut Env, _: &Group) -> Res {
+    let w = e.path("w.wav");
+    let want = sentence(6, &[], 3).write(&w)?.text;
+    let status = |e: &Env, name: &str| -> Res<Value> {
+        let state = e.ask(&json!({"op": "watch"}))?;
+        let sources = state["sources"].as_array().cloned().unwrap_or_default();
+        let host = format!("{name}.localhost");
+        let found = sources.into_iter().find(|s| s["host"] == host);
+        Ok(found.map_or(Value::Null, |s| s["status"].clone()))
+    };
+    for (name, language) in [("de", "Đức"), ("es", "Tây Ban Nha")] {
+        let r = e.cli.run(&["file", &w, &format!("{name}.localhost")])?;
+        e.check(
+            &format!(
+                "trang tiếng {language}: nhận đúng nút nhờ từ khóa của ứng dụng, không gửi tin nhắn"
+            ),
+            r.out == want && e.js(name, "sent")? == 0,
+            format!("{} {}", r.out, tail(&r.err, 80)),
+        );
+    }
+
+    // Trang chờ 15 giây rồi mới báo là không dùng được.
+    let known = |name: &str| {
+        nested::until("trang báo tình trạng", || {
+            let status = status(e, name).ok()?;
+            (status != "opening" && !status.is_null()).then_some(status)
+        })
+    };
+    let (out, odd) = (known("out")?, known("la")?);
+    e.check(
+        "phân biệt trang đòi đăng nhập với trang có nút lạ",
+        out == "needsSignIn" && odd == "noDictation",
+        format!("{out} {odd}"),
+    );
+    e.js("out", "vao.click()")?;
+    let r = e.cli.run(&["file", &w, "out.localhost"])?;
+    e.check_text(
+        "  đăng nhập xong thì dùng được, không phải tải lại trang",
+        &r,
+        &want,
+    );
+
+    // Claude xóa sạch `sessionStorage` khi chuyển sang trang đăng nhập, và lần nữa khi quay về: dấu nhận ra cửa sổ của ta mất theo.
+    let asked = nested::until("Claude đòi đăng nhập", || {
+        (status(e, "claude").ok()? == "needsSignIn").then_some(())
+    });
+    e.js_forget("claude", "vao.click()")?;
+    let back = nested::until("Claude dùng được", || {
+        (status(e, "claude").ok()? == "ready").then_some(())
+    });
+    let r = e.cli.run(&["file", &w, "claude.localhost"])?;
+    e.check(
+        "trang xóa hết dấu vết khi đăng xuất và đăng nhập: vẫn nhận ra cửa sổ của ta",
+        asked.is_ok() && back.is_ok() && r.out == want,
+        format!("{asked:?} {back:?} {} {}", r.out, tail(&r.err, 80)),
+    );
+
+    // Trang mở quá lâu thì engine bảo tải lại. Đang có chữ người dùng gõ dở thì trang phải từ chối.
+    let refresh = "window.marked=1;postMessage({webstt:'in',m:{type:'refresh'}},location.origin);0";
+    e.js("en", "ed.textContent='đang gõ dở';0")?;
+    e.js_forget("en", refresh)?;
+    pause(1500);
+    let kept = e.js("en", "[window.marked, ed.textContent]")?;
+    e.js("en", "ed.textContent='';0")?;
+    e.js_forget("en", refresh)?;
+    pause(1500);
+    e.wait_tabs()?;
+    let reloaded = e.js("en", "window.marked||0")?;
+    let r = e.cli.run(&["file", &w, "en.localhost"])?;
+    e.check(
+        "làm mới trang: không đụng tới chữ đang gõ dở, và tải lại xong vẫn dùng được",
+        kept == json!([1, "đang gõ dở"]) && reloaded == 0 && r.out == want,
+        format!("{kept} {reloaded} {}", r.out),
+    );
+
+    // Danh sách sai hết cỡ: mọi từ đều chỉ vào nút gửi, đúng lúc ô nhập đang có chữ.
+    let sent = [
+        "message",
+        "mensaje",
+        "enviar",
+        "submit",
+        "nachricht",
+        "send",
+        "e",
+    ];
+    let wrong = |dictate: &[&str]| {
+        let dictate: Vec<&str> = dictate.iter().copied().chain(sent).collect();
+        json!({"dictate": dictate, "stop": sent, "done": sent}).to_string()
+    };
+    e.stop_daemon("-TERM")?;
+    e.set("VOICE_BRIDGE_WORDS", &wrong(&["dictado"]));
+    e.start_daemon()?;
+    e.wait_tabs()?;
+    pause(1000);
+    for name in ["en", "es", "de"] {
+        let host = format!("{name}.localhost");
+        // Extension nhớ nút từ lượt trước nên không cần tới từ khóa. Trang đang dọn lượt trước thì chưa xóa được.
+        nested::until("xóa công thức đã học", || {
+            let r = e.cli.run(&["forget", &host]).ok()?;
+            (r.out == "đã quên").then_some(())
+        })?;
+        let r = e.cli.run(&["file", &w, &host])?;
+        let understood = name != "de"; // không còn từ nào để nhận nút tiếng Đức
+        e.check(
+            &format!("từ khóa sai, trang {name}: không bao giờ bấm nút gửi"),
+            e.js(name, "sent")? == 0 && (r.out == want) == understood,
+            format!("{} {}", r.out, tail(&r.err, 120)),
         );
     }
     Ok(())

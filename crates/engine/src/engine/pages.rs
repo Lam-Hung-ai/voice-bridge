@@ -2,7 +2,7 @@
 
 use super::{Engine, flag, number, text, within};
 use crate::Object;
-use crate::turn::Fail;
+use crate::turn::{Attempt, Fail};
 use serde_json::{Value, json};
 use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime};
@@ -13,7 +13,9 @@ use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_core::sources::{COOLDOWN, Candidate, host_of, plan};
 
 /// Phiên bản giao thức với extension. Chỉ tăng khi đổi theo cách làm bản cũ hỏng; phiên bản extension thì đổi tự do.
-pub(super) const PROTOCOL: u64 = 1;
+///
+/// 2: extension phải gửi lại mã ghép cặp của từng trang.
+pub(super) const PROTOCOL: u64 = 2;
 
 /// Trang có ô nhập và nút đọc chính tả.
 pub(super) fn usable(tab: &Object) -> bool {
@@ -25,6 +27,7 @@ impl Engine {
         let mut s = self.state.borrow_mut();
         s.seq += 1;
         let id = s.seq;
+        let _ = tx.send(json!({"type": "words", "words": self.config.words}).to_string());
         s.conns.insert(id, tx);
         self.changed.notify_one();
         id
@@ -58,44 +61,75 @@ impl Engine {
     }
 
     /// Trang không còn kết nối thì tin bị bỏ; `disconnected` đã báo lỗi cho lượt đang chạy.
-    pub(super) fn send(&self, host: &str, message: &Value) {
+    pub(super) fn send(&self, host: &str, mut message: Value) {
         let s = self.state.borrow();
         if let Some(tx) = s.owner.get(host).and_then(|c| s.conns.get(c)) {
+            message["host"] = json!(host);
+            message["tab"] = json!(s.tokens.get(host)); // một profile có thể mở cùng trang ở hai cửa sổ
             let _ = tx.send(message.to_string());
         }
     }
 
+    /// Đúng là cửa sổ ta đã mở cho trang này. `vbctl open` ghi mã từ tiến trình khác, nên gặp mã lạ thì đọc lại tệp.
+    fn admits(&self, host: &str, token: &str) -> bool {
+        let same = |known: Option<&String>| known.is_some_and(|known| known == token);
+        if token.is_empty() || same(self.state.borrow().tokens.get(host)) {
+            return !token.is_empty();
+        }
+        let saved = self.pages.token_of(host);
+        let admitted = same(saved.as_ref());
+        if let Some(saved) = saved.filter(|_| admitted) {
+            self.state
+                .borrow_mut()
+                .tokens
+                .insert(host.to_owned(), saved);
+        } else {
+            log::info!("{host}: bỏ qua một trang không phải do ứng dụng mở");
+        }
+        admitted
+    }
+
+    /// Mã của trang này, như thể chính ta đã mở nó.
+    #[cfg(test)]
+    pub fn pair(&self, host: &str) -> String {
+        self.pages.token_of(host).unwrap_or_else(|| {
+            let token = format!("mã của {host}");
+            let mut s = self.state.borrow_mut();
+            s.tokens.insert(host.to_owned(), token.clone());
+            token
+        })
+    }
+
+    fn owns(&self, conn: u64, host: &str) -> bool {
+        self.state.borrow().owner.get(host) == Some(&conn)
+    }
+
     pub fn on_message(self: &Rc<Self>, conn: u64, m: Object) {
         let host = text(&m, "host").to_owned();
-        let current = self.state.borrow().attempt.clone();
-        if matches!(text(&m, "type"), "tabs" | "info" | "gone") {
-            self.changed.notify_one();
-        }
         match text(&m, "type") {
             "tabs" => self.on_tabs(conn, &m),
-            "info" => {
+            "info" if self.admits(&host, text(&m, "tab")) => {
                 let mut s = self.state.borrow_mut();
                 s.owner.insert(host.clone(), conn);
-                let tab = ["ready", "active", "start", "mic", "visible"]
+                let tab = ["ready", "active", "start", "signIn", "mic", "visible"]
                     .map(|k| (k.to_owned(), m.get(k).cloned().unwrap_or(Value::Null)))
                     .into_iter()
                     .collect();
                 s.set_tab(&host, tab);
             }
-            "gone" => {
-                let mut s = self.state.borrow_mut();
-                if s.owner.get(&host) != Some(&conn) {
-                    return;
-                }
-                s.drop_tab(&host);
-                if let Some(a) = current.filter(|a| a.host == host) {
+            // Từ đây chỉ nghe đúng kết nối đang giữ trang: kẻ giả làm extension có thể đoán số lượt rồi gửi chữ của nó vào.
+            _ if !self.owns(conn, &host) => return,
+            "gone" if self.admits(&host, text(&m, "tab")) => {
+                self.state.borrow_mut().drop_tab(&host);
+                if let Some(a) = self.attempt_on(&host) {
                     a.lost("tab đã đóng hoặc tải lại");
                 }
             }
             "draft" => self.save_draft(&host, text(&m, "text")),
             "state" => log::info!("{}", text(&m, "state")),
             kind => {
-                let Some(a) = current.filter(|a| m.get("id") == Some(&json!(a.id))) else {
+                let mine = |a: &Rc<Attempt>| m.get("id") == Some(&json!(a.id));
+                let Some(a) = self.attempt_on(&host).filter(mine) else {
                     return;
                 };
                 let progress = kind == "pos";
@@ -105,19 +139,27 @@ impl Engine {
                 }
             }
         }
+        self.changed.notify_one();
         if let Some(a) = &self.state.borrow().attempt {
             a.wake.notify_one();
         }
     }
 
+    fn attempt_on(&self, host: &str) -> Option<Rc<Attempt>> {
+        let current = self.state.borrow().attempt.clone();
+        current.filter(|a| a.host == host)
+    }
+
     fn on_tabs(self: &Rc<Self>, conn: u64, m: &Object) {
+        let tabs = m.get("tabs").and_then(Value::as_array);
+        let tabs = tabs.into_iter().flatten().filter_map(Value::as_object);
+        let ours: Vec<&Object> = tabs
+            .filter(|tab| self.admits(text(tab, "host"), text(tab, "token")))
+            .collect();
         let mut s = self.state.borrow_mut();
-        let hosts: Vec<String> = m
-            .get("hosts")
-            .and_then(Value::as_array)
+        let hosts: Vec<String> = ours
             .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
+            .map(|tab| text(tab, "host"))
             .filter(|h| !within(s.reloading.get(*h), Duration::from_secs(1)))
             .map(str::to_owned)
             .collect();
@@ -132,14 +174,17 @@ impl Engine {
         }
         for h in &hosts {
             s.owner.insert(h.clone(), conn);
-            if !s.tabs.iter().any(|(t, _)| t == h) {
-                s.tabs.push((h.clone(), Object::new()));
+            if s.tab(h).is_none() {
+                s.set_tab(h, Object::new());
             }
         }
         let version = text(m, "version");
-        if !hosts.is_empty() || s.extension.is_none() {
+        let protocol = number(m, "protocol") as u64;
+        // Extension bản cũ không biết gửi mã, nên không trang nào của nó được nhận: phải nói là nó cũ, đừng im lặng.
+        if !hosts.is_empty() || s.extension.is_none() || (s.tabs.is_empty() && protocol != PROTOCOL)
+        {
             s.extension = Some(version.to_owned());
-            s.protocol = Some(number(m, "protocol") as u64);
+            s.protocol = Some(protocol);
             s.no_consent = m.get("consent") == Some(&json!(false));
         }
         // Chỉ khi nạp tay lúc phát triển: mã trên đĩa mới hơn bản đang chạy.

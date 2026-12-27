@@ -54,6 +54,10 @@
       {
         "host": "x.localhost",
         "status": "noExtension"
+      },
+      {
+        "host": "y.localhost",
+        "status": "needsSignIn"
       }
     ],
     "recording": {

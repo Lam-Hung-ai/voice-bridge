@@ -10,3 +10,4 @@ pub mod shortcut;
 pub mod sources;
 pub mod talk_key;
 pub mod text;
+pub mod words;

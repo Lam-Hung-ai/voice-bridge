@@ -2,15 +2,20 @@
 // Trang tham số hóa theo số đo của trang thật. rec=ws|mr, pre: chậm mở micro, conn: chậm nối máy chủ (tiếng trước đó bị bỏ),
 // interim, final, fix, endpoint: tự đóng micro sau chừng đó ms im lặng, strict: chỉ nhận cú bấm thật, dead: nút không làm gì,
 // nghe=tp: đọc thẳng từng khối bằng MediaStreamTrackProcessor, và phải nhận thêm hai khối mới đóng micro (đợi tối đa 100 ms), đúng như Claude thật.
+// nut, dung, gui: nhãn của nút bắt đầu, nút dừng, nút gửi, khi trang dùng ngôn ngữ khác. Nút gửi đó gửi ngay khi bấm, không qua form. dangnhap: trang đòi đăng nhập, bấm nút đó là vào được.
 // stall: đứng một lần chừng đó ms, sau khi đã nghe được `after` ms tiếng nói (mặc định 500).
 // nhanh: nút về nghỉ ngay khi dừng dù chữ chưa về, bao: máy chủ gửi tin báo hết chữ, sau: chữ còn đến sau cả tin đó. Đổi giữa chừng được: q.final=...
 const q=Object.fromEntries(new URLSearchParams(location.search)),z=ms=>new Promise(r=>setTimeout(r,+ms||0)),$=i=>document.getElementById(i);
+// dangxuat: như Claude khi hết đăng nhập: xóa sạch sessionStorage rồi sang trang đăng nhập; đăng nhập xong lại xóa rồi quay về.
+function go(...bo){sessionStorage.clear();const p=new URLSearchParams(location.search);bo.forEach(k=>p.delete(k));if(bo.length===1)p.set('dangnhap','Log in');location.replace(location.pathname+'?'+p)}
+if(q.ra)setTimeout(go,300,'ra');
+if(q.nut){mic.setAttribute('aria-label',q.nut);mic.textContent='●'} // chữ "mic" trên nút cũng là từ khóa
 let on=0,st,ctx,ws,rec,ch,can=0,du;window.sent=0;window.turns=0;
 f.onsubmit=e=>{e.preventDefault();window.sent++;ed.textContent=''};
 // Nút gửi tên "Submit" hiện ra khi có chữ, giống một số trang thật: không được bấm vào nó
-new MutationObserver(()=>{const t=!!ed.textContent.trim();if(t!==!!s.firstChild)s.innerHTML=t?'<button type=submit aria-label="Submit">↑</button>':''}).observe(ed,{childList:true,characterData:true,subtree:true});
+new MutationObserver(()=>{const t=!!ed.textContent.trim();if(t!==!!s.firstChild)s.innerHTML=t?(q.gui?`<button type=button aria-label="${q.gui}" onclick="window.sent++;ed.textContent=''">↑</button>`:'<button type=submit aria-label="Submit">↑</button>'):''}).observe(ed,{childList:true,characterData:true,subtree:true});
 let base='';const show=t=>{ed.textContent=t};
-async function start(){on=1;window.turns++;await z(q.pre);st=await navigator.mediaDevices.getUserMedia({audio:true});mic.setAttribute('aria-label','Stop dictation');
+async function start(){on=1;window.turns++;await z(q.pre);st=await navigator.mediaDevices.getUserMedia({audio:true});mic.setAttribute('aria-label',q.dung||'Stop dictation');
  if(q.rec==='mr'){ch=[];rec=new MediaRecorder(st);rec.ondataavailable=e=>ch.push(e.data);rec.start(200);return}
  const tp=q.nghe==='tp',src=tp?null:(ctx=new AudioContext()).createMediaStreamSource(st),rate=tp?48000:ctx.sampleRate;
  ws=new WebSocket(`ws://127.0.0.1:${+location.port+1}/?rate=${rate}&`+new URLSearchParams(q));ws.binaryType='arraybuffer';
@@ -24,6 +29,7 @@ async function start(){on=1;window.turns++;await z(q.pre);st=await navigator.med
 async function stop(){on=2;mic.disabled=true;if(q.nghe==='tp')await Promise.race([new Promise(r=>{can=2;du=r}),z(100)]);st.getTracks().forEach(t=>t.stop());
  if(q.rec==='mr'){rec.onstop=async()=>{const t=await(await fetch('/asr',{method:'POST',body:new Blob(ch)})).text();await z(q.final);show(t);done()};rec.stop();return}
  ctx?.close();while(ws.readyState===0)await z(20);ws.send('stop');if(q.nhanh)done()}
-function done(){on=0;mic.disabled=false;mic.setAttribute('aria-label','Dictation')}
+function done(){on=0;mic.disabled=false;mic.setAttribute('aria-label',q.nut||'Dictation')}
+if(q.dangnhap){f.hidden=true;document.body.insertAdjacentHTML('beforeend',`<button id=vao>${q.dangnhap}</button>`);vao.onclick=()=>q.dangxuat?go('ra','dangnhap','dangxuat'):(f.hidden=false,vao.remove())}
 mic.onclick=e=>{if(q.dead||(q.strict&&!e.isTrusted))return;on===1?stop():on===0&&start()};
 </script>

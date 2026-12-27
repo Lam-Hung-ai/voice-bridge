@@ -4,9 +4,11 @@ use crate::browsers::{self, DEFAULT_PROFILE, Launch};
 use crate::chat_pages::{self, Page};
 use crate::history;
 use crate::settings::{self, KeepHistory, Settings};
+use serde_json::{Value, json};
 use std::env;
 use std::path::{Path, PathBuf};
 use voice_bridge_core::shortcut::Shortcut;
+use voice_bridge_core::words::WORDS;
 
 /// ID của extension; chỉ nhận kết nối từ đúng nó, vì trang web bất kỳ cũng thử nối tới 127.0.0.1 được.
 const EXTENSION_ID: &str = "amhcioodpgpempepjkchdoaodfhaedjg";
@@ -37,6 +39,8 @@ pub struct Config {
     pub asks_first: bool,
     /// Người dùng đã qua màn hình đầu.
     pub set_up: bool,
+    /// Từ khóa nhận nút gửi thêm cho extension, xem `voice_bridge_core::words`.
+    pub words: Value,
     /// Báo bằng thông báo của hệ thống, khi không có khung nổi.
     pub notify: bool,
 }
@@ -59,6 +63,7 @@ impl Config {
             keep_history: None,
             asks_first: false,
             set_up: false,
+            words: words(),
             notify: false,
         }
     }
@@ -85,8 +90,13 @@ impl Config {
         history::beside_stats(&self.stats)
     }
 
-    pub fn windows_file(&self) -> PathBuf {
-        beside(&self.endpoint, ".windows")
+    /// Các cửa sổ chat đang mở và mã ghép cặp của chúng. Trên Windows `endpoint` là named pipe, không đặt tệp cạnh nó được.
+    pub fn pages_file(&self) -> PathBuf {
+        if cfg!(windows) {
+            self.stats.with_file_name("chat-pages.json")
+        } else {
+            beside(&self.endpoint, ".pages")
+        }
     }
 
     /// Trước 27/12/2026 dữ liệu nằm ở thư mục `webstt`. Chuyển sang chỗ mới một lần; chỗ mới đã có tệp thì không đụng tới.
@@ -126,6 +136,12 @@ pub fn pages(settings: &Settings) -> Vec<Page> {
         }
         _ => Vec::new(),
     }
+}
+
+/// `VOICE_BRIDGE_WORDS`: JSON thay cho danh sách sẵn có, để thử nhãn mới trên trang thật mà không phải dựng lại.
+fn words() -> Value {
+    let chosen = var("VOICE_BRIDGE_WORDS").and_then(|json| serde_json::from_str(&json).ok());
+    chosen.unwrap_or_else(|| WORDS.into_iter().map(|(k, w)| (k, json!(w))).collect())
 }
 
 /// `a/b.sock` + `.lock` -> `a/b.sock.lock`

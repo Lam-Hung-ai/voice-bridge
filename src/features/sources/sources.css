@@ -47,6 +47,7 @@
   color: var(--ok);
 }
 
+.sources .status.needsSignIn,
 .sources .status.noDictation,
 .sources .status.noExtension,
 .sources .status.failing {
