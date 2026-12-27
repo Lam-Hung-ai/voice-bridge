@@ -16,6 +16,8 @@ Quyết định trước ngày 27/12/2026 nằm ở [08](../08-muc-tieu-ung-dung
 | QD-08 | 27/12/2026 | S3, S4, S5 chạy song song sau khi S2 chốt hợp đồng chung | Ba phần này chỉ dựa vào S2, không dựa vào nhau | Đề xuất |
 | QD-09 | 27/12/2026 | CI kiểm mã trên máy Windows và macOS của GitHub: biên dịch, lint, bài thử đơn vị | Không có cách nào khác kiểm vỏ Tauri cho macOS khi không có máy (L-27). [Miễn phí cho kho công khai](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Không thay được việc thử thật | Chốt |
 | QD-10 | 27/12/2026 | Trình duyệt ở bản đầu: Chrome, Chromium, Brave. Gói cài chỉ cho Arch, `.deb` để sau. Máy không dùng tiếng Việt thì hiện tiếng Anh | Máy của người dùng có sẵn ba trình duyệt; Omarchy dựa trên Arch | Đề xuất |
+| QD-11 | 27/12/2026 | Mã phải theo [hướng dẫn Tauri](../TAURI2_PRODUCTION_ENGINEERING_GUIDE.md); tham khảo được mã của Handy. Bảng tra: [09](../09-khung-ung-dung-desktop.md), mục 7 và 8 | Người dùng yêu cầu | Chốt |
+| QD-12 | 27/12/2026 | Biểu tượng là cây cầu treo với sóng giọng nói, dùng chung cho ứng dụng và extension | Người dùng yêu cầu có cây cầu | Chốt |
 
 ## Câu hỏi chờ người dùng
 

@@ -23,7 +23,7 @@ Màn hình đổi phím (S5); sprint này chỉ đọc phím từ cài đặt. T
 | S3-RUST-03 | Nguồn phím cho từng hệ điều hành. Nhấn và nhả vào một hàng đợi, kèm thời điểm phím thật sự đổi | Chạm cực nhanh, nhả trước nhấn: micro đóng | ☐ |
 | S3-RUST-04 | Mất nguồn phím khi đang thu thì dừng thu, và vẫn nhận dạng câu đó | Có bài thử | ☐ |
 | S3-RUST-05 | Khóa màn hình hoặc máy sắp ngủ: dừng thu, nhận dạng, để chữ ở clipboard, không dán (L-21) | Máy thức dậy thì lượt nói đầu tiên chạy được | ☐ |
-| S3-RUST-06 | Dán chữ: biết chắc ứng dụng đích đã đọc clipboard rồi mới trả lại nội dung cũ, giữ đủ định dạng (L-03, cách của Handy, `paste_tx`) | `cargo e2e dan` có ca ứng dụng đọc chậm | ☐ |
+| S3-RUST-06 | Dán chữ: biết chắc ứng dụng đích đã đọc clipboard rồi mới trả lại nội dung cũ, giữ đủ định dạng (L-03, L-S1-02). Windows, macOS theo `paste_tx` của Handy; Linux họ chưa có, phải tự làm ([09](../09-khung-ung-dung-desktop.md), mục 8) | `cargo e2e dan` có ca ứng dụng đọc chậm | ☐ |
 | S3-APP-01 | Cửa sổ khung nổi: không nhận bàn phím, không chiếm focus; sửa lỗi bóng mờ (L-09) | Hiện và ẩn 50 lần, cửa sổ đang dùng không đổi | ☐ |
 | S3-UI-01 | Sáu trạng thái của khung nổi, sóng âm theo giọng thật, nút Thử lại và Hoàn tác | Sóng chỉ nhảy khi micro thật sự có tiếng | ☐ |
 
@@ -31,7 +31,7 @@ Màn hình đổi phím (S5); sprint này chỉ đọc phím từ cài đặt. T
 
 | Phần | Linux (Omarchy) | Windows | macOS |
 |---|---|---|---|
-| Phím | Cổng `GlobalShortcuts` (`ashpd`) | `handy-keys` | `handy-keys`; người dùng phải cấp quyền Trợ năng |
+| Phím | Cổng `GlobalShortcuts` (`ashpd`) | `handy-keys` | `handy-keys`; người dùng phải cấp quyền Trợ năng. Khi một ứng dụng đang mở ô mật khẩu, macOS chặn phím: phải có đường dự phòng |
 | Dán chữ | `wl-clipboard` và phím dán của Omarchy | `Ctrl+V`; báo rõ khi cửa sổ đích chạy quyền quản trị, vì Windows chặn dán vào đó | `Cmd+V`, cũng cần quyền Trợ năng |
 | Khung nổi | `gtk-layer-shell` | Cửa sổ luôn trên cùng, không nhận focus | Bảng nổi không kích hoạt ứng dụng |
 | Biết máy khóa, ngủ | `logind` | Thông báo phiên của Windows | Thông báo của `NSWorkspace` |
