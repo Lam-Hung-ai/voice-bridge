@@ -10,6 +10,7 @@ use interprocess::local_socket::ListenerOptions;
 use interprocess::local_socket::tokio::{Listener, Stream, prelude::*};
 use std::io;
 use std::net::Ipv4Addr;
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -143,19 +144,36 @@ fn lock(config: &Config) -> Result<Option<std::fs::File>, ServeError> {
 }
 
 fn listen(config: &Config) -> Result<Listener, ServeError> {
-    let options = ListenerOptions::new().name(name(&config.endpoint)?);
-    #[cfg(unix)]
-    let options = {
-        use interprocess::os::unix::local_socket::ListenerOptionsExt;
-        options.mode(0o600)
-    };
-    options.create_tokio().map_err(|e| match e.kind() {
+    create(&config.endpoint).map_err(|e| match e.kind() {
         // Named pipe đã có chủ thì Windows báo một trong hai lỗi này.
         io::ErrorKind::PermissionDenied | io::ErrorKind::AddrInUse if cfg!(windows) => {
             ServeError::AlreadyRunning
         }
         _ => e.into(),
     })
+}
+
+#[cfg(windows)]
+fn create(endpoint: &Path) -> io::Result<Listener> {
+    ListenerOptions::new().name(name(endpoint)?).create_tokio()
+}
+
+/// Chỉ chủ tài khoản nối tới được.
+#[cfg(unix)]
+fn create(endpoint: &Path) -> io::Result<Listener> {
+    use interprocess::os::unix::local_socket::ListenerOptionsExt;
+    use std::os::unix::fs::PermissionsExt;
+    const PRIVATE: u32 = 0o600;
+    let options = || Ok::<_, io::Error>(ListenerOptions::new().name(name(endpoint)?));
+    match options()?.mode(PRIVATE as _).create_tokio() {
+        // macOS không cho đặt quyền trước khi tạo. Thư mục tạm chứa socket ở đó vốn đã riêng từng người dùng.
+        Err(e) if e.kind() == io::ErrorKind::Unsupported => {
+            let listener = options()?.create_tokio()?;
+            std::fs::set_permissions(endpoint, std::fs::Permissions::from_mode(PRIVATE))?;
+            Ok(listener)
+        }
+        done => done,
+    }
 }
 
 async fn command(engine: Rc<Engine>, stream: Stream) {

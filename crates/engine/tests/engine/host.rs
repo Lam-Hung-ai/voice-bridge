@@ -18,6 +18,20 @@ async fn until(views: &mut watch::Receiver<EngineView>, wanted: impl Fn(&EngineV
         .unwrap();
 }
 
+/// Socket mở cho người khác thì ai cũng ra lệnh nghe micro được.
+#[cfg(unix)]
+#[tokio::test]
+async fn only_the_owner_can_reach_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let bench = Bench::new().await;
+    let test = async {
+        drop(bench.watch().await);
+        let socket = std::fs::metadata(&bench.config.endpoint).unwrap();
+        assert_eq!(socket.permissions().mode() & 0o777, 0o600);
+    };
+    LocalSet::new().run_until(bench.with_engine(test)).await;
+}
+
 fn running(view: &EngineView) -> bool {
     matches!(view, EngineView::Running { .. })
 }
