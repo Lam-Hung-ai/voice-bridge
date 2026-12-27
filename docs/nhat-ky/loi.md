@@ -50,7 +50,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | L-14 | Trung bình | Bơm trong trang **chậm hơn micro ảo** khi nhả phím đúng lúc dứt lời: Claude khoảng 50–115 ms, ChatGPT 120 ms, Gemini 260–530 ms | Đo trên trang thật ([07](../07-nhat-ky-cai-tien.md)) | S1 | Đóng (còn ngang nhau) |
 | L-15 | Cao | Cổng `GlobalShortcuts` trên Hyprland **không tự gán phím** cho ứng dụng | [Tài liệu Hyprland](https://github.com/hyprwm/hyprland-wiki/blob/main/content/configuring/core/binds/globals.md): cần một dòng `hl.dsp.global` trong cấu hình. Chưa chạy thử | S3 | Đã nhận |
 | L-16 | Cao | Extension trên Store nhiều khả năng **có ID khác**, còn engine chỉ nhận một ID cố định | `EXTENSION_ID` trong `config.rs`; [Store cấp khóa riêng](https://developer.chrome.com/docs/extensions/reference/manifest/key) | S1 | Đã nhận |
-| L-17 | Trung bình | Extension mới hơn ứng dụng thì **không ai báo**, chỉ báo chiều ngược lại | `outdated` trong `on_tabs()` chỉ xét `protocol < PROTOCOL` | S1 | Đã nhận |
+| L-17 | Trung bình | Extension mới hơn ứng dụng thì **không ai báo**, chỉ báo chiều ngược lại | `outdated` trong `on_tabs()` chỉ xét `protocol < PROTOCOL` | S1 | Đã sửa (0.25.0) |
 | L-18 | Cao | Nhấn, nhả, dán chữ, mở và đóng trang nằm trong lệnh `vbctl`, ứng dụng **không gọi lại được** | `press`, `release`, `insert`, `open`, `close` trong `crates/engine/src/main.rs` | S2 | Đã nhận |
 | L-19 | Trung bình | Engine **chỉ in nhật ký ra màn hình**, bỏ tmux là mất dấu vết lỗi | Macro `log!` trong `lib.rs` | S2 | Đã nhận |
 | L-20 | Trung bình | Lõi báo lỗi bằng **câu tiếng Việt**, có ba chỗ so chuỗi để rẽ nhánh, nên không dịch được | `contains("không trả chữ")` trong `engine.rs`, hai chỗ trong `release()` | S2 | Đã nhận |
@@ -67,6 +67,8 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 
 | Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
 |---|---|---|---|---|---|
+| L-S1-01 | Cao | Extension **chưa hỏi người dùng đồng ý** trước khi dùng dữ liệu, Store có thể từ chối | [Google yêu cầu](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq/) nói rõ và xin đồng ý ngay trong giao diện của sản phẩm, trước khi thu hay xử lý dữ liệu; ghi trong trang giới thiệu là chưa đủ. Extension hiện không có giao diện nào | S1 | Đã nhận |
+| L-S1-02 | Trung bình | Kế hoạch S3 ghi dán an toàn theo `paste_tx` của Handy, nhưng họ **không có phần này cho Linux** | `paste_tx/` chỉ có `windows.rs`, `macos.rs` (commit `cbde284e`) | S3 | Đã nhận |
 
 ## S2 phát hiện
 

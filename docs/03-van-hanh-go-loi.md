@@ -60,6 +60,7 @@ Không ra chữ
 | `không có micro nào đang cắm` | Cổng báo chưa cắm | `pactl list sources` |
 | `không mở được micro` | PipeWire lỗi | `systemctl --user restart pipewire wireplumber` |
 | `tiện ích Chrome quá cũ so với ứng dụng` | Extension và engine lệch giao thức | Nạp lại extension ở `chrome://extensions` |
+| `ứng dụng quá cũ so với tiện ích Chrome` | Extension đã tự cập nhật, ứng dụng thì chưa | Cập nhật ứng dụng; khi phát triển thì `Ctrl+C` rồi `./start.sh` |
 | `không nối được vào micro ảo` (chỉ bản Python) | PipeWire lỗi | Như trên |
 | `webstt đang chạy rồi` | Đã có server khác | Dùng cái đang chạy hoặc tắt nó |
 

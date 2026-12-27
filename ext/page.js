@@ -377,7 +377,7 @@
       if (!R?.hold && !(await until(() => !live(j), 1200)) && b.isConnected && stopBtn(j) === b && await pressReal(j, b)) j.trusted = !!(await until(() => !live(j), 800));
     }
     else if (!j.over) throw fail('không chắc nút dừng nào. Các nút: ' + JSON.stringify(dump(composer())), true);
-    if (!(await until(() => !live(j), 2500))) { j.warn = 'trang không tự đóng micro, webstt đã đóng hộ'; j.tracks.forEach(t => t.stop()); }
+    if (!(await until(() => !live(j), 2500))) { j.warn = 'trang không tự đóng micro, đã đóng hộ'; j.tracks.forEach(t => t.stop()); }
   }
 
   // Chờ bản chữ cuối. Trang có tin báo hết chữ đã học được: thấy tin là xong, chưa thấy thì chờ thêm (mạng chậm).

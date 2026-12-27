@@ -2,6 +2,13 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 0.25.0 — 27/12/2026: chuẩn bị đưa extension lên Chrome Web Store
+
+- **Tên và biểu tượng:** extension hiện là "Voice bridge", mô tả theo ngôn ngữ của Chrome (Việt hoặc Anh), có biểu tượng cây cầu. Trước đó tên `webstt`, không biểu tượng.
+- **Lệch phiên bản báo được cả hai chiều** (L-17). Trước đó extension mới hơn ứng dụng thì vẫn chạy và hỏng không rõ lý do; từ khi lên Store, extension tự cập nhật nên việc này sẽ thường gặp.
+- Không đổi đường âm thanh hay cách bấm nút.
+- **Đã thử:** `cargo e2e` và `cargo e2e --exe webstt.py` đạt hết. **Chưa thử** trên trang thật.
+
 ## 0.24.1 — 26/12/2026: theo cảnh báo của SonarCloud
 
 - Lỗi khi ghi âm thanh vào track nay về nhật ký server qua `detach()`, trước đó không ai bắt. Không đổi hành vi nào khác. Chưa chạy trên trang thật.

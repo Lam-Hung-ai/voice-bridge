@@ -699,13 +699,23 @@ fn escape(url: &str) -> String {
         .collect()
 }
 
+fn copy_dir(from: &Path, to: &Path) -> Res {
+    std::fs::create_dir(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let (from, to) = (entry.path(), to.join(entry.file_name()));
+        if from.is_dir() {
+            copy_dir(&from, &to)?;
+        } else {
+            std::fs::copy(from, to)?;
+        }
+    }
+    Ok(())
+}
+
 /// Extension của mã đang thử, thêm quyền chạy trên trang giả và đổi sang cổng của nhóm này.
 fn copy_extension(from: &Path, to: &Path, port: u16) -> Res {
-    std::fs::create_dir(to)?;
-    for file in std::fs::read_dir(from)? {
-        let file = file?;
-        std::fs::copy(file.path(), to.join(file.file_name()))?;
-    }
+    copy_dir(from, to)?;
     let path = to.join("manifest.json");
     let mut manifest: Value = serde_json::from_slice(&std::fs::read(&path)?)?;
     let fake = json!("http://*.localhost/*");

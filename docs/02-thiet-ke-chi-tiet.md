@@ -167,7 +167,7 @@ Mỗi profile Chrome có extension là **một kết nối riêng**. `State.owne
 | → | `pcm {id, host, n, first, waiting, d}` | Một khung âm thanh, chỉ khi `input=page`. `waiting`: còn bao nhiêu ms chờ gửi ngay sau (bản Python không gửi) |
 | → | `inspect`, `forget`, `focus` | Chẩn đoán |
 | → | `ping` mỗi 15 giây, `reload` | Giữ service worker thức; nạp mã mới |
-| ← | `tabs {hosts, version, protocol}` | Danh sách tab. Engine chỉ đòi khớp `protocol`, không đòi trùng `version` |
+| ← | `tabs {hosts, version, protocol}` | Danh sách tab. Engine chỉ đòi khớp `protocol`, không đòi trùng `version`. Lệch thì từ chối lượt nói và nói rõ bên nào phải cập nhật |
 | ← | `info {host, ready, start, mic, active, visible}` | Tình trạng trang |
 | ← | `mic {id, open}` | Trang bắt đầu nghe, hoặc tự đóng giữa lượt |
 | ← | `result {id, text, ms, api, uses}` / `error {id, error, retry}` | Kết quả |
