@@ -9,16 +9,16 @@ const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 // Cài từ Store thì phải bấm đồng ý ở welcome.html rồi mới có gì đi qua đây. Nạp tay để phát triển thì không hỏi.
 const CONSENT = 1; // tăng khi đổi cách dùng dữ liệu, để hỏi lại. Giống trong welcome.js
 let consent = false;
-const consentKnown = Promise.all([chrome.management.getSelf(), recipes]).then(([self, saved]) => { consent = self.installType === 'development' || saved.consent === CONSENT; });
-chrome.storage.onChanged.addListener(async changed => { if (!changed.consent) return; await consentKnown; consent = changed.consent.newValue === CONSENT; hello(); });
-chrome.runtime.onInstalled.addListener(async ({ reason }) => { await consentKnown; if (!consent && reason !== 'chrome_update') chrome.runtime.openOptionsPage(); });
+const consentKnown = Promise.all([chrome.management.getSelf(), recipes]).then(([self, saved]) => { consent = self.installType === 'development' || saved.consent === CONSENT; }).catch(console.error); // không biết chắc thì coi như chưa đồng ý
+chrome.storage.onChanged.addListener(async changed => { if (!changed.consent) return; await consentKnown; consent = changed.consent.newValue === CONSENT; await hello(); });
+chrome.runtime.onInstalled.addListener(async ({ reason }) => { await consentKnown; if (!consent && reason !== 'chrome_update') await chrome.runtime.openOptionsPage(); });
 
 const hello = async () => { await consentKnown; send({ type: 'tabs', hosts: [...tabs.keys()], version, protocol: 1, consent }); if (consent) infos.forEach(send); };
 
 function connect() {
   if (ws && ws.readyState < 2) return;
   ws = new WebSocket(`ws://127.0.0.1:${PORT}`);
-  ws.onopen = () => { wait = 500; hello(); };
+  ws.onopen = () => { wait = 500; hello().catch(console.error); };
   ws.onclose = () => { setTimeout(connect, wait); wait = Math.min(wait * 1.5, 5000); };
   ws.onmessage = async e => {
     const m = JSON.parse(e.data);
@@ -35,7 +35,7 @@ function connect() {
 chrome.runtime.onConnect.addListener(port => {
   if (port.sender.frameId !== 0) return;
   const host = new URL(port.sender.url).hostname;
-  tabs.set(host, port); connect(); hello();
+  tabs.set(host, port); connect(); hello().catch(console.error);
   setTimeout(hello, 1100); // trang vừa tự tải lại thì server bỏ qua tên nó trong 1 giây, để khỏi nhầm với tab cũ. Không báo lại thì lượt nói phải đợi hết 12 giây
   port.onDisconnect.addListener(() => {
     if (tabs.get(host) !== port) return;

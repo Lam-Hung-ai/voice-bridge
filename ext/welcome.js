@@ -12,4 +12,4 @@ async function show() {
 $('agree').onclick = () => chrome.storage.local.set({ consent: CONSENT });
 $('withdraw').onclick = () => chrome.storage.local.remove('consent');
 chrome.storage.onChanged.addListener(show);
-show();
+show().catch(console.error);
