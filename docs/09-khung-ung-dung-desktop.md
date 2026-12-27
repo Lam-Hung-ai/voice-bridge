@@ -50,7 +50,7 @@ Hướng phụ thuộc: `app → features → shared`, không đi ngược; `dep
 
 **Vòng đời.** Đóng cửa sổ là hủy hẳn WebView, để lúc chạy ngầm không giữ một trình duyệt trong bộ nhớ; ứng dụng vẫn chạy. Vì vậy giao diện không được giữ thứ gì quan trọng: mở lại là nó hỏi Rust từ đầu. Chỉ "Thoát" ở khay mới tắt ứng dụng. Khởi động cùng máy thì chạy với `--hidden`: không tạo cửa sổ. Riêng khung nổi được dựng sẵn và ẩn đi, vì dựng lúc nhấn phím thì không kịp hiện ngay; cái giá là thêm khoảng 130 MB bộ nhớ.
 
-**Thêm một câu hiện ra** thì thêm vào cả `en` và `vi` trong `messages.ts`; thiếu là không qua được kiểm tra kiểu. Mã lỗi mới thì thêm cả vào `tests/contract/error-codes.json`.
+**Thêm một câu hiện ra** thì thêm vào `messages.ts`: kiểu ở `Messages`, câu ở `write()`, tiếng Anh và tiếng Việt cạnh nhau trong một `say(…)`; thiếu là không qua được kiểm tra kiểu. Mã lỗi mới thì thêm cả vào `tests/contract/error-codes.json`.
 
 **Thêm một lệnh Rust** phải sửa đủ bốn chỗ, thiếu là lệnh bị từ chối lúc chạy:
 1. Hàm `#[tauri::command]` trong `commands.rs`, và tên trong `generate_handler!` ở `lib.rs`.
