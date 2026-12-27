@@ -110,7 +110,7 @@ Cố ý **không** dùng bản mới nhất:
 
 | Việc chỉ có ở CI | Gồm |
 |---|---|
-| `native` | `pnpm rust:native` trên máy Windows và macOS của GitHub (Windows chia hai máy): Clippy và bài thử đơn vị cho lõi, engine, vỏ Tauri. Rồi `pnpm rust:chat-windows`: mở, ẩn, hiện, đóng cửa sổ chat với Chrome và Edge thật. Chưa phải là đã chạy cả ứng dụng |
+| `windows`, `macos` | `pnpm rust:native` trên máy Windows và macOS của GitHub: Clippy và bài thử đơn vị cho lõi, engine, vỏ Tauri. Rồi `pnpm rust:chat-windows`: mở, ẩn, hiện, đóng cửa sổ chat với Chrome và Edge thật. Chưa phải là đã chạy cả ứng dụng. **`macos` chỉ chạy trên `main` sau khi gộp và không chặn việc gộp** (QD-16): hỏng thì ghi vào [loi.md](nhat-ky/loi.md) |
 | `e2e` | `cargo e2e` với Chromium và PipeWire thật trên `ubuntu-26.04`, chia bốn máy, không có LTO cho nhanh. Thêm nhóm thử mới thì phải thêm vào danh sách `groups` ở đó |
 
 SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardrails/fixtures` vì đó là mã cố tình viết sai (`.sonarcloud.properties`).

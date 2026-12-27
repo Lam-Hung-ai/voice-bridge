@@ -20,7 +20,7 @@ Extension không đổi, vẫn là 0.28.0.
 | Ba máy e2e chia việc không đều | 147–185 giây | Chia bốn máy theo số giây đã đo |
 | PR nào cũng ghi bộ đệm, nên kho lên 12,2 GB, quá mức 10 GB của GitHub | 5–36 giây mỗi việc, và dễ bị xóa mất bộ đệm của `main` | Chỉ `main` ghi. Bộ đệm nhỏ hơn vì chỉ giữ số dòng trong thông tin gỡ lỗi |
 
-- **Không đổi được:** GitHub hiếm máy macOS. Lượt 12 phút kia có 10 phút là đứng đợi máy.
+- **macOS:** GitHub hiếm máy này, lượt 12 phút kia có 10 phút là đứng đợi. Nay macOS chạy trên `main` sau khi gộp, không chặn việc gộp (QD-16).
 - **Đánh đổi:** CI thử bản không có LTO. `cargo e2e` ở máy mình vẫn có, và sprint 6 phải thử chính bản nằm trong gói cài.
 - **Chưa đo:** cả lượt CI sau khi đổi. Lượt đầu chậm hơn, vì bộ đệm phải dựng lại từ đầu.
 

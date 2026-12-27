@@ -45,16 +45,13 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }} # PR nào cũng ghi thì quá 10 GB, GitHub xóa mất bộ đệm của main
       - run: pnpm verify:rust
 
-  # Máy thật của từng hệ: biên dịch, lint, bài thử đơn vị. Chưa phải là đã chạy ứng dụng, xem docs/10, mục 3.
-  native:
+  # Máy thật: biên dịch, lint, bài thử đơn vị, cửa sổ chat. Chưa phải là đã chạy ứng dụng, xem docs/10, mục 3.
+  windows:
     strategy:
       fail-fast: false
       matrix:
-        include: # GitHub hiếm máy macOS, có lúc đợi 10 phút, nên hệ đó không chia
-          - { os: windows-2025, checks: lint and unit tests }
-          - { os: windows-2025, checks: chat windows }
-          - { os: macos-26, checks: all }
-    runs-on: ${{ matrix.os }}
+        checks: [lint and unit tests, chat windows]
+    runs-on: windows-2025
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,11 +64,29 @@ jobs:
         shell: bash
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.checks != 'chat windows' }} # hai máy Windows dùng chung bộ đệm của máy có đủ cả lint
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.checks != 'chat windows' }} # hai máy dùng chung bộ đệm của máy có đủ cả lint
       - run: pnpm rust:native
         if: matrix.checks != 'chat windows'
       - run: pnpm rust:chat-windows # trình duyệt thật
-        if: matrix.checks != 'lint and unit tests'
+        if: matrix.checks == 'chat windows'
+
+  # Chỉ chạy trên main, sau khi gộp, và không chặn gì: GitHub hiếm máy macOS, có lúc đợi 10 phút (QD-16). Hỏng thì ghi vào
+  # docs/nhat-ky/loi.md; phải sửa hết trước khi phát hành bản macOS.
+  macos:
+    if: github.event_name == 'push'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          install_args: node pnpm
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: pnpm rust:native
+      - run: pnpm rust:chat-windows # trình duyệt thật
 
   # Cả đường ống, với Chromium và PipeWire thật. Mỗi phần một máy; hai nhóm một lúc, nhiều hơn thì tiếng bị đứt vì máy yếu.
   e2e:
@@ -147,7 +162,7 @@ jobs:
   # Đặt duy nhất việc này làm điều kiện gộp: GitHub coi việc bị bỏ qua là đạt, nên phải xét từng kết quả.
   quality-gate:
     if: ${{ always() }}
-    needs: [frontend, rust, native, e2e, security]
+    needs: [frontend, rust, windows, e2e, security] # không có macos, xem ở trên
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
