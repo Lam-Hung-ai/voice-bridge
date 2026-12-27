@@ -44,7 +44,7 @@ const fn group(
     }
 }
 
-pub const GROUPS: [Group; 21] = [
+pub const GROUPS: [Group; 22] = [
     group(
         "media_recorder",
         "MediaRecorder",
@@ -148,6 +148,15 @@ pub const GROUPS: [Group; 21] = [
             "s3.d.html?rec=ws&nghe=tp&interim=1&final=70",
         ],
         stalls,
+    ),
+    group(
+        "first_turn",
+        "Câu đầu tiên sau khi mở trang, lúc trang còn bận",
+        &[
+            "claude.d.html?rec=ws&nghe=tp&pre=90&conn=150&interim=1&final=70",
+            "grok.d.html?rec=ws&pre=130&conn=200&interim=1&final=120",
+        ],
+        first_turn,
     ),
     // Độ trễ của trang theo số đo trên trang thật: docs/05-so-do-do-tre.md
     group(
@@ -1016,6 +1025,42 @@ fn stalls(e: &mut Env, _: &Group) -> Res {
             format!("{right}/5 sau {LEARNING} lượt học, thiếu {missing} từ, đệm {leads:?}"),
         );
     }
+    Ok(())
+}
+
+// ---------- first_turn ----------
+
+/// Trang vừa mở còn chạy mã khởi động, nên đứng lâu hơn mọi lúc khác, đúng khi tiếng dồn sẵn được đưa vào.
+fn first_turn(e: &mut Env, _: &Group) -> Res {
+    let w = e.path("w.wav");
+    let begun = Instant::now();
+    let (mut turns, mut right, mut torn) = (0, 0, 0);
+    while seconds(begun) < 45.0 {
+        for site in ["claude", "grok"] {
+            let want = sentence(5, &[], turns).write(&w)?.text;
+            let r = e.cli.run(&["file", &w, &format!("{site}.localhost")])?;
+            let details = r.details();
+            let gaps = details["gaps"].as_u64().unwrap_or(0);
+            turns += 1;
+            right += usize::from(r.out == want);
+            torn += usize::from(gaps > 0);
+            if r.out != want || gaps > 0 {
+                e.say(format!(
+                    "    {site}: {} | {want} | hụt {gaps}, đệm {} {}",
+                    r.out,
+                    details["pageBufferMs"],
+                    if r.out.is_empty() { &r.err } else { "" }
+                ));
+            }
+        }
+        e.stop_browser()?;
+        e.open_browser(Place::Virtual, true)?;
+    }
+    e.check(
+        "câu đầu tiên sau khi mở trang: đủ chữ",
+        right as u64 == turns,
+        format!("{right}/{turns} lượt, {torn} lượt hụt tiếng"),
+    );
     Ok(())
 }
 
