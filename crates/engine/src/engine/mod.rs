@@ -17,7 +17,7 @@ use crate::state::{EngineState, FinishedTurn, Overlay, TalkKeyState};
 use crate::turn::{Attempt, Entry, Fail, Mode, Turn, object};
 use serde_json::{Value, json};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -56,6 +56,8 @@ struct State {
     reloads: u32,
     waiting: u32,
     failed: HashMap<String, Instant>,
+    /// Trang đã xong ít nhất một lượt kể từ lúc mở.
+    settled: HashSet<String>,
     reloading: HashMap<String, Instant>,
     poked: HashMap<(String, String), Instant>,
     stray_stop: Option<Instant>,
@@ -336,6 +338,7 @@ impl State {
 
     fn drop_tab(&mut self, host: &str) {
         self.owner.remove(host);
+        self.settled.remove(host);
         self.tabs.retain(|(h, _)| h != host);
     }
 }

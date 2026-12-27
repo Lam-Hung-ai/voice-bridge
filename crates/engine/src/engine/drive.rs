@@ -69,6 +69,7 @@ impl Engine {
                 if flag(&m, "reload") {
                     let mut s = self.state.borrow_mut();
                     s.tabs.retain(|(h, _)| *h != a.host);
+                    s.settled.remove(&a.host);
                     s.reloading.insert(a.host.clone(), Instant::now());
                 }
                 if !flag(&m, "clean") {
@@ -150,7 +151,10 @@ impl Engine {
             ));
         }
         let trail = self.config.trail_ms.unwrap_or_else(|| trail_ms(host));
-        let pacer = Pacer::new(self.config.tail_frames, trail);
+        let mut pacer = Pacer::new(self.config.tail_frames, trail);
+        if !self.state.borrow().settled.contains(host) {
+            pacer = pacer.for_fresh_page();
+        }
         let a = self.new_attempt(host, Rc::clone(&t.recording), pacer);
         spawn_local(Rc::clone(self).pump(Rc::clone(&a)));
         let result = self.converse(t, &a, n).await;
@@ -158,7 +162,12 @@ impl Engine {
             self.tick(&a, "cancel", false);
         }
         a.dead.set(true);
-        self.state.borrow_mut().attempt = None;
+        let mut s = self.state.borrow_mut();
+        s.attempt = None;
+        if a.hearing_since.get().is_some() && s.owner.contains_key(host) {
+            s.settled.insert(host.to_owned());
+        }
+        drop(s);
         result
     }
 

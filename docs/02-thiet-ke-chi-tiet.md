@@ -88,6 +88,7 @@ Có khung là gửi ngay, chỉ giữ lại khi trang đã đủ đệm. `pump()
 |---|---|
 | Đệm trong trang (`want`) | 80–240 ms, lượt đầu 140, trang tự học và lưu ở `recipe.lead`: bằng mức tới muộn nhất đã thấy cộng 70 ms (`leadFor`: 40 ms chờ gom đủ khối, 30 ms dự phòng), tăng ngay, giảm từ từ. Tin đi qua luồng chính của trang, trang bận lâu hơn mức đệm là hụt tiếng |
 | Khung đầu | Tiếng đang chờ gửi (`waiting`) cũng là đệm, nên trang chỉ đợi thêm phần còn thiếu, thấp nhất 60 ms |
+| Câu đầu tiên sau khi mở trang | `for_fresh_page()`: giữ đệm 240 ms suốt câu, và không tính tiếng đang chờ là đệm (chúng đi thành nhiều tin riêng). Trang vừa mở còn chạy mã khởi động nên hay đứng lâu. Chậm hơn khoảng 0,1 giây, chỉ câu đó |
 | Đuổi kịp khi trễ | Đệm trong trang cộng phần chưa gửi quá `want` + 40 ms và đang im thì bỏ khung im lặng; vẫn chừa 6 khung ranh giới câu (3 khung khi trễ quá 12 khung) và 3 khung trước âm kế tiếp |
 | Biết đã phát hết | `check()`: trang đã xác nhận xếp lịch khung cuối của `loud_end + HANG`, và khung đó đã phát được ít nhất `tail` khung |
 | Tua lại | `rewind()`: trang tự đóng micro thì lùi về chỗ nghỉ gần nhất, tối đa 1 giây |
@@ -441,6 +442,7 @@ Trang mô phỏng (`test/www/d.html`) nhận tham số trên URL để giả t�
 | `mic` | `start`/`stop` với micro giả, rút micro giữa lượt |
 | `consent` | Extension như cài từ Store: chưa bấm đồng ý thì engine từ chối và trang không bị đụng tới; đồng ý thì chạy ngay; rút lại thì dừng ngay. Không có ở bộ Python |
 | `history` | Engine bị giết, bị tắt khi đang nói rồi khôi phục; Chrome tắt giữa câu rồi thử lại từ đĩa; chọn không lưu thì không có gì trên đĩa. Không có ở bộ Python |
+| `first_turn` | Mở lại Chromium trước mỗi câu: câu đầu tiên phải đủ chữ. Không có ở bộ Python |
 | `endurance` | 24 lượt liên tiếp, rò rỉ bộ nhớ và tệp mở |
 | `stalls` | Trang bị đứng 130 ms mỗi 0,7 giây: đệm tự dày lên, không mất từ. Mới, không có ở bộ Python. Bắt được ngay cả khi thiếu bước mở khóa hay khối quá nhỏ |
 | `claude` `grok` `chatgpt` `gemini` | Độ trễ, với độ trễ mô phỏng theo số đo thật. `tên@N` đặt `TAIL=N` |

@@ -13,8 +13,9 @@ Extension không đổi, vẫn là 0.27.0.
   - Chữ giữ 14 ngày, âm thanh 1 ngày, chỉnh bằng `keepHistory`. Chọn không lưu thì không ghi gì ra đĩa.
   - Bản nháp trong ô chat vào lịch sử, có hạn như chữ.
   - Đĩa đầy hay kho hỏng thì vẫn ra chữ, chỉ báo câu này không được lưu.
+  - Câu đầu tiên sau khi mở trang chat không còn bị đứt một từ thành hai: engine giữ đệm 240 ms cho câu đó, trước là 60 ms. Câu đó ra chữ chậm hơn khoảng 0,1 giây.
   - `turns.jsonl` có thêm `gaps`; `vbctl stats` có cột "hụt", để biết ngoài đời trang bị đứng giữa câu nhiều cỡ nào (L-S2-05).
-- **Đo được:** engine bị giết khi đang nói thì đĩa chậm hơn bộ nhớ nhiều nhất một khung 20 ms. Mỗi phút nói chiếm khoảng 5,8 MB trong một ngày.
+- **Đo được:** câu đầu tiên sau khi mở Chromium, trên 24 máy CI: cách cũ hỏng 2/672, cách mới 0/1342. Engine bị giết khi đang nói thì đĩa chậm hơn bộ nhớ nhiều nhất một khung 20 ms. Mỗi phút nói chiếm khoảng 5,8 MB trong một ngày.
 - **Bài thử bắt được:** cố tình bỏ việc ghi tiếng, tắt ghi đè khi xóa, và hoàn tác mà không ghi lại: cả ba đều đỏ. Soát lại mã thì thấy một bản nháp trên 1 MB làm **cả danh sách lịch sử không đọc được**; đã lặp lại bằng bài thử rồi sửa.
 - **Chưa thử:** mất điện thật, đĩa đầy thật trên máy thật (mới giả lập trong bài thử), trang chat thật. Windows, macOS mới qua bài thử đơn vị của CI.
 

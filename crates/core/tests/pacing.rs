@@ -7,6 +7,7 @@
     reason = "bài thử: hỏng thì panic là đúng"
 )]
 
+use std::collections::VecDeque;
 use voice_bridge_core::audio::{Frame, HANG, Recording};
 use voice_bridge_core::pacer::{Pacer, Progress, Send};
 
@@ -20,6 +21,8 @@ struct Case {
     opens_at: usize,
     /// Luồng chính của trang đứng im trong khoảng này, ms.
     stall: std::ops::Range<usize>,
+    /// Chưa có lượt nào chạy trên trang này kể từ lúc nó mở.
+    fresh: bool,
     /// Biên độ tiếng ồn nền. Trên 40 thì không chắc là im lặng cho tới khi nghe thấy giọng.
     noise: i16,
     /// Từ lúc dứt lời tới lúc được phép bấm dừng, ms.
@@ -42,7 +45,10 @@ fn play(c: &Case) -> (Vec<(usize, f64)>, usize, usize) {
     let end = c.speech.last().unwrap().1;
     let mut rec = Recording::new();
     let mut pacer = Pacer::new(2, 0);
-    let (mut inbox, mut played) = (Vec::<Send>::new(), Vec::new());
+    if c.fresh {
+        pacer = pacer.for_fresh_page();
+    }
+    let (mut inbox, mut played) = (VecDeque::<Send>::new(), Vec::new());
     let (mut at, mut gaps) = (0.0_f64, 0);
     for now in 0..60_000 {
         let captured = now / 20 / c.burst * c.burst;
@@ -58,10 +64,11 @@ fn play(c: &Case) -> (Vec<(usize, f64)>, usize, usize) {
             continue;
         }
         while let Some(s) = pacer.next(&rec, now as f64) {
-            inbox.push(s);
+            inbox.push_back(s);
         }
+        // Mỗi khung là một tin riêng: trang có thể đứng ngay giữa hai tin.
         if !c.stall.contains(&now) {
-            for s in inbox.drain(..) {
+            for s in inbox.drain(..inbox.len().min(1)) {
                 let cur = now as f64;
                 if s.first {
                     at = cur + (WANT - s.waiting_ms as f64).max(60.0);
@@ -98,6 +105,7 @@ fn nothing_is_lost_broken_or_late() {
             burst: 1,
             opens_at: 150,
             stall: none.clone(),
+            fresh: false,
             noise: 20,
             slowest_end: 290,
         },
@@ -107,6 +115,7 @@ fn nothing_is_lost_broken_or_late() {
             burst: 2,
             opens_at: 150,
             stall: none.clone(),
+            fresh: false,
             noise: 20,
             slowest_end: 310,
         },
@@ -116,6 +125,7 @@ fn nothing_is_lost_broken_or_late() {
             burst: 1,
             opens_at: 300,
             stall: none.clone(),
+            fresh: false,
             noise: 20,
             slowest_end: 350,
         },
@@ -125,6 +135,7 @@ fn nothing_is_lost_broken_or_late() {
             burst: 1,
             opens_at: 300,
             stall: none.clone(),
+            fresh: false,
             noise: 20,
             slowest_end: 580,
         },
@@ -134,6 +145,7 @@ fn nothing_is_lost_broken_or_late() {
             burst: 2,
             opens_at: 200,
             stall: none.clone(),
+            fresh: false,
             noise: 300,
             slowest_end: 450,
         },
@@ -143,6 +155,7 @@ fn nothing_is_lost_broken_or_late() {
             burst: 2,
             opens_at: 300,
             stall: none.clone(),
+            fresh: false,
             noise: 300,
             slowest_end: 350,
         },
@@ -152,8 +165,29 @@ fn nothing_is_lost_broken_or_late() {
             burst: 2,
             opens_at: 150,
             stall: 1500..1580,
+            fresh: false,
             noise: 20,
             slowest_end: 310,
+        },
+        Case {
+            name: "trang vừa mở, đứng ngay sau tin đầu",
+            speech: &[(0, 60)],
+            burst: 1,
+            opens_at: 600,
+            stall: 601..690,
+            fresh: true,
+            noise: 20,
+            slowest_end: 900,
+        },
+        Case {
+            name: "trang vừa mở, đứng 200 ms giữa câu",
+            speech: &[(0, 60)],
+            burst: 1,
+            opens_at: 600,
+            stall: 900..1100,
+            fresh: true,
+            noise: 20,
+            slowest_end: 900,
         },
         Case {
             name: "trang bận đúng lúc nhận khung cuối",
@@ -161,6 +195,7 @@ fn nothing_is_lost_broken_or_late() {
             burst: 1,
             opens_at: 150,
             stall: 1780..2100,
+            fresh: false,
             noise: 20,
             slowest_end: 700,
         },
@@ -182,7 +217,7 @@ fn nothing_is_lost_broken_or_late() {
             let ((a, ta), (b, tb)) = (w[0], w[1]);
             let inside_word = loud.contains(&a) && loud.contains(&b) && b == a + 1;
             assert!(
-                !inside_word || tb - ta < 20.5 || !c.stall.is_empty() && gaps > 0,
+                !inside_word || tb - ta < 20.5 || !c.stall.is_empty() && gaps > 0 && !c.fresh,
                 "{}: đứt giữa từ ở khung {a}",
                 c.name
             );
