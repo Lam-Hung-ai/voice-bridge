@@ -5,15 +5,41 @@ Mọi số ở đây tính từ lúc **nhả phím** (hoặc hết file) tới l
 ## 1. Ý nghĩa các trường
 
 ```
-nhấn ─ thu_dau_tien ─▶ khung âm thanh đầu
-begin ─ mo_mic ─▶ trang thật sự nghe   (= trang_mo + cho_trang_nghe + đường truyền)
-nhả ─ xa ─▶ bấm dừng ─ dong_mic ─▶ micro đóng
-        bấm dừng ─ trang_xu_ly ─▶ chữ đổi lần cuối ─ cho_on_dinh ─▶ trả chữ
-nhả ──────────────────────────── tong ──────────────────────────▶
+nhấn ─ firstFrame ─▶ khung âm thanh đầu
+begin ─ micOpen ─▶ trang thật sự nghe   (= pageMicOpen + pageListening + đường truyền)
+nhả ─ drain ─▶ bấm dừng ─ micClose ─▶ micro đóng
+        bấm dừng ─ pageProcessing ─▶ chữ đổi lần cuối ─ settle ─▶ trả chữ
+nhả ──────────────────────────── total ──────────────────────────▶
 ```
-`thu_them`: thu thêm bao lâu sau khi nhả phím (nằm trong `xa`) · `chot`: trả chữ nhờ `tin kết thúc` hay vì chữ `đứng yên` · `nen_giong`: độ to của nền và của giọng · `ton_dong`: tiếng còn chờ phát lúc nhả phím · `hut_tieng`: số lần thiếu âm thanh giữa chừng, phải là 0 · `nhip`: ký tự trên giây có tiếng · `so_doan`: số lần trang phải mở micro.
 
-Xem của máy mình: `vbctl stats`, dữ liệu gốc ở `~/.local/state/webstt/turns.jsonl`.
+Tên khóa đổi sang tiếng Anh ngày 27/12/2026. **Các bảng đo từ mục 2 trở đi giữ tên cũ**, vì đo lúc đó. `vbctl stats` đọc được cả dòng ghi bằng tên cũ.
+
+| Tên | Tên cũ | Nghĩa |
+|---|---|---|
+| `firstFrame` | `thu_dau_tien` | Nhấn phím tới khung âm thanh đầu |
+| `micOpen` | `mo_mic` | Ra lệnh tới lúc trang thật sự nghe |
+| `pageMicOpen`, `pageListening` | `trang_mo`, `cho_trang_nghe` | Hai phần của `micOpen` đo trong trang |
+| `backlog` | `ton_dong` | Tiếng còn chờ phát lúc nhả phím |
+| `drain` | `xa` | Nhả phím tới lúc bấm dừng |
+| `extraCapture` | `thu_them` | Thu thêm bao lâu sau khi nhả phím, nằm trong `drain` |
+| `micClose` | `dong_mic` | Bấm dừng tới lúc micro đóng |
+| `pageProcessing` | `trang_xu_ly` | Bấm dừng tới lần cuối chữ đổi |
+| `settle` | `cho_on_dinh` | Chờ cho chắc là hết chữ |
+| `total` | `tong` | Nhả phím tới lúc có chữ |
+| `settledBy` | `chot` | Trả chữ nhờ `endSignal` (tin báo hết chữ) hay `stillText` (chữ đứng yên) |
+| `noiseVoiceLevels` | `nen_giong` | Độ to của nền và của giọng |
+| `gaps`, `quietGaps` | `hut_tieng`, `hut_luc_im` | Số lần thiếu âm thanh: giữa lúc nói (phải là 0), lúc im (vô hại) |
+| `pageBufferMs`, `targetBufferMs` | `dem_trang_ms`, `dem_dat_ms` | Đệm trong trang: thấp nhất và cao nhất; mức muốn có |
+| `skippedSilenceMs` | `bo_im_lang_ms` | Im lặng đã bỏ bớt |
+| `charsPerSecond` | `nhip`, `nhip_chu` | Ký tự trên giây có tiếng |
+| `segments` | `so_doan` | Số lần trang phải mở micro |
+| `recordedSeconds` | `giay_noi` | Bản thu dài bao nhiêu giây |
+| `host`, `failover` | `trang`, `chuyen_trang` | Trang đã trả chữ; đã chuyển từ trang nào sang trang nào |
+| `maybeIncomplete`, `lateText`, `warnings` | `nghi_thieu`, `text_muon`, `canh_bao` | Nghi thiếu chữ; chữ ra thêm sau khi đã trả; cảnh báo lúc thu |
+| `unlockedBy` | `mo_khoa` | Cách mở khóa âm thanh của trang |
+| `time` | `luc` | Giờ Unix, chỉ có trong `turns.jsonl` |
+
+Xem của máy mình: `vbctl stats`, dữ liệu gốc ở `~/.local/state/voice-bridge/turns.jsonl`.
 
 ## 2. Bản 0.20.2 trên trang thật
 

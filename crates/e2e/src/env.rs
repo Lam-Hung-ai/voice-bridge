@@ -8,6 +8,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Seek, Write};
 use std::net::TcpStream;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -39,18 +40,70 @@ pub fn head(s: &str, chars: usize) -> &str {
 
 // ---------- gọi vbctl ----------
 
+#[derive(Default)]
 pub struct Reply {
     pub out: String,
     pub err: String,
+    /// Do bản Python dự phòng trả lời.
+    python: bool,
 }
 
 impl Reply {
     /// Số đo của lượt: dòng JSON cuối ở stderr. `Null` nếu lượt đó không ra chữ.
     pub fn details(&self) -> Value {
         let line = self.err.lines().last().filter(|_| !self.out.is_empty());
-        line.and_then(|l| serde_json::from_str(l).ok())
-            .unwrap_or_default()
+        let details = line.and_then(|l| serde_json::from_str(l).ok());
+        self.with_our_names(details.unwrap_or_default())
     }
+
+    fn with_our_names(&self, v: Value) -> Value {
+        if self.python { with_new_names(v) } else { v }
+    }
+}
+
+/// Bản Python dự phòng vẫn dùng tên khóa cũ. Dịch ở đây để các bài thử chỉ biết một bộ tên; bỏ cùng lúc với bản đó.
+const OLD_NAMES: [(&str, &str); 31] = [
+    ("tien_ich", "extensionConnected"),
+    ("ban_tien_ich", "extensionVersion"),
+    ("dang_thu", "recording"),
+    ("dang_xu_ly", "processing"),
+    ("trang", "host"),
+    ("giay_noi", "recordedSeconds"),
+    ("canh_bao", "warnings"),
+    ("nghi_thieu", "maybeIncomplete"),
+    ("text_muon", "lateText"),
+    ("nen_giong", "noiseVoiceLevels"),
+    ("bo_im_lang_ms", "skippedSilenceMs"),
+    ("nhip_chu", "charsPerSecond"),
+    ("hut_tieng", "gaps"),
+    ("hut_luc_im", "quietGaps"),
+    ("dem_trang_ms", "pageBufferMs"),
+    ("dem_dat_ms", "targetBufferMs"),
+    ("chuyen_trang", "failover"),
+    ("so_doan", "segments"),
+    ("chot", "settledBy"),
+    ("mo_khoa", "unlockedBy"),
+    ("thu_dau_tien", "firstFrame"),
+    ("mo_mic", "micOpen"),
+    ("ton_dong", "backlog"),
+    ("xa", "drain"),
+    ("thu_them", "extraCapture"),
+    ("tong", "total"),
+    ("trang_mo", "pageMicOpen"),
+    ("cho_trang_nghe", "pageListening"),
+    ("dong_mic", "micClose"),
+    ("trang_xu_ly", "pageProcessing"),
+    ("cho_on_dinh", "settle"),
+];
+
+fn with_new_names(v: Value) -> Value {
+    let Value::Object(fields) = v else { return v };
+    let renamed = fields.into_iter().map(|(name, value)| {
+        let new = OLD_NAMES.iter().find(|(old, _)| *old == name);
+        let name = new.map_or(name, |(_, new)| (*new).to_owned());
+        (name, with_new_names(value))
+    });
+    Value::Object(renamed.collect())
 }
 
 type Vars = Vec<(String, Option<String>)>;
@@ -79,6 +132,7 @@ impl Cli {
         Ok(Reply {
             out: text(&out),
             err: text(&err),
+            python: self.exe.extension().is_some_and(|e| e == "py"),
         })
     }
 
@@ -307,6 +361,9 @@ impl<'a> Env<'a> {
             set("WEBSTT_PORT", port.to_string()),
             set("WEBSTT_STATS", at("stats")),
             set("WEBSTT_EXT", at("ext")),
+            set("VOICE_BRIDGE_SETTINGS", at("settings.json")),
+            set("VOICE_BRIDGE_LOGS", at("logs")),
+            set("VOICE_BRIDGE_SITES", String::new()), // không mở trang thật
             set("PIPEWIRE_RUNTIME_DIR", at("rt")),
             set("PULSE_RUNTIME_PATH", at("rt/pulse")),
             set("PULSE_SERVER", format!("unix:{}/pulse/native", at("rt"))),
@@ -508,10 +565,11 @@ impl<'a> Env<'a> {
     }
 
     pub fn start_daemon(&self) -> Res {
-        let exe = self.suite.exe.display().to_string();
-        self.spawn("daemon", &[&exe, "serve"])?;
+        let command: Vec<&str> = self.suite.engine.iter().map(String::as_str).collect();
+        self.spawn("daemon", &command)?;
         for _ in 0..100 {
-            if Path::new(&self.socket()).exists() {
+            // Có tệp chưa đủ: engine vừa bị giết để lại tệp socket cũ.
+            if UnixStream::connect(self.socket()).is_ok() {
                 return Ok(());
             }
             pause(50);
@@ -547,7 +605,9 @@ impl<'a> Env<'a> {
 
     pub fn status(&self) -> Res<Value> {
         let r = self.cli.run(&["status"])?;
-        serde_json::from_str(&r.out).map_err(|e| format!("status: {e}; {}", r.err).into())
+        let status = serde_json::from_str(&r.out);
+        let status = status.map_err(|e| format!("status: {e}; {}", r.err))?;
+        Ok(r.with_our_names(status))
     }
 
     /// Đợi mọi trang nối tới engine; trả về đã đợi bao nhiêu giây.
@@ -637,7 +697,11 @@ impl<'a> Env<'a> {
         });
         let url = target.and_then(|t| t["webSocketDebuggerUrl"].as_str());
         Ok(url
-            .ok_or_else(|| format!("không thấy trang {name} trong trình duyệt"))?
+            .ok_or_else(|| {
+                let open = targets.as_array().into_iter().flatten();
+                let open: Vec<&str> = open.filter_map(|t| t["url"].as_str()).collect();
+                format!("không thấy trang {name} trong trình duyệt; đang có {open:?}")
+            })?
             .to_owned())
     }
 

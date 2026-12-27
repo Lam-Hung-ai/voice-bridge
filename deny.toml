@@ -17,6 +17,7 @@ allow = [
   "BSD-3-Clause",
   "Unicode-3.0",
   "Zlib",
+  "ISC", # tương đương MIT; thư viện khay hệ thống trên Linux dùng libloading
   "MPL-2.0", # chỉ ràng buộc tệp của chính thư viện đó; ta dùng nguyên bản, không sửa
 ]
 

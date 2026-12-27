@@ -20,13 +20,14 @@ Trong Chrome: `ext/page.js` chạy trong trang · `ext/background.js`, `bridge.j
 
 **Bản Python là dự phòng, để đối chiếu:** `daemon.py` (server), `webstt.py` (máy khách), `test/run.py` và `test/server.py` (bộ thử). Không thêm tính năng và không sửa hành vi ở đó; muốn biết trước đây làm thế nào thì tra ở đó. Bảng tên tương ứng giữa hai bản: `docs/02`, mục 1. Chưa xóa khi người dùng chưa yêu cầu.
 
-Ứng dụng desktop: `src/` giao diện React · `src-tauri/` vỏ Tauri · `tests/contract` mẫu dữ liệu chung · `tests/guardrails` bài thử cho các luật lint và kiến trúc.
+Ứng dụng desktop tự chạy engine bên trong (`crates/engine/src/host.rs`): `src/` giao diện React · `src-tauri/` vỏ Tauri · `tests/contract` mẫu dữ liệu chung · `tests/guardrails` bài thử cho các luật lint và kiến trúc.
 
 ## Lệnh
 ```bash
 ./start.sh                            # dựng vbctl, mở tmux "webstt": tab server + tab test
 target/release/vbctl status | inspect <trang> | trace <audio> <trang> | file <audio> [trang] | stats
 cargo e2e [nhóm...]                   # cả đường ống, ~1,5 phút, tự dựng vbctl, tách riêng khỏi máy thật; cargo e2e --help: danh sách nhóm
+pnpm build && cargo e2e --app [nhóm...]  # cùng bộ thử, với engine chạy trong ứng dụng desktop
 cargo e2e --exe webstt.py [nhóm...]   # cùng bộ thử, cho bản Python dự phòng; chỉ cần khi sửa ext/ hoặc chính nó
 pnpm tauri dev                        # ứng dụng desktop
 pnpm verify                           # mọi kiểm tra của ứng dụng desktop, giống CI
@@ -38,9 +39,9 @@ pnpm verify                           # mọi kiểm tra của ứng dụng desk
 3. Đạt trên trang mô phỏng là chưa đủ. Kiểm trên trang thật ít nhất 5 lượt mỗi trang trước khi báo xong.
 4. Không thêm `if` theo tên miền trong `page.js`; sửa quy tắc chung.
 5. Mọi bước chờ trong một lượt dùng `during()`. Mọi lối thoát phải đóng micro và gửi `clean`.
-6. Nội dung nói chỉ được ghi vào kho lịch sử của ứng dụng desktop (`docs/08`, mục 6; chưa làm). Không bao giờ ghi vào nhật ký hay số đo. `trace` và `o-nhap-cu.txt` có thể chứa nội dung riêng tư.
+6. Nội dung nói chỉ được ghi vào kho lịch sử của ứng dụng desktop (`docs/08`, mục 6; chưa làm). Không bao giờ ghi vào nhật ký hay số đo. `trace` và `drafts.txt` có thể chứa nội dung riêng tư.
 7. Người dùng muốn server chạy **trước mắt trong tmux**, không chạy nền. Không khởi động lại server khi họ đang nói thử.
-8. Dọn tiến trình thử theo đúng PID hoặc thư mục tạm. Không `pkill -f` mẫu rộng, dễ trúng server thật.
+8. Bài thử không được đụng dữ liệu, socket hay trang chat thật: tự đặt `WEBSTT_SOCK`, `WEBSTT_PORT`, `WEBSTT_STATS`, `VOICE_BRIDGE_SITES`. Dọn tiến trình thử theo đúng PID hoặc thư mục tạm. Không `pkill -f` mẫu rộng, dễ trúng server thật.
 9. Đổi hành vi thì sửa tài liệu trong cùng lần sửa, và ghi vào `docs/07-nhat-ky-cai-tien.md`: trước ra sao, đổi gì, đo được gì.
 
 ### Riêng ứng dụng desktop
@@ -49,4 +50,5 @@ pnpm verify                           # mọi kiểm tra của ứng dụng desk
 12. Không làm yếu việc kiểm tra để cho qua: không `any`, không tắt lint, không nới CSP hay `capabilities/`, không sửa kỳ vọng của bài thử cho khớp với lỗi.
 13. Báo đúng lệnh đã chạy và kết quả. Chưa chạy thì nói chưa chạy.
 14. Viết cho cả Linux, Windows và macOS ngay từ đầu; phần riêng từng hệ chỉ nằm ở `src/desktop/`, `src/mic/` và `config.rs`. Windows, macOS mới biên dịch được thì ghi là chưa thử.
-15. Chỉ sửa trong vùng mã của sprint mình. Lỗi ở vùng khác thì ghi vào `docs/nhat-ky/loi.md`, không tự sửa.
+15. **Từ sprint 2, mọi tên trong mã là tiếng Anh chuẩn:** biến, hàm, kiểu, tệp, thư mục, kịch bản, khóa JSON, cột dữ liệu, mã lỗi, tên bài thử và nhóm thử. Không viết tiếng Việt không dấu (`dang_thu`, `dong-goi.sh`). Tài liệu và ghi chú trong mã viết tiếng Việt, giữ nguyên thuật ngữ chuyên ngành tiếng Anh (event, socket, worktree, thread…), đừng dịch gượng; câu hiện cho người dùng có cả Việt và Anh. Gặp tên cũ trong đoạn đang sửa thì đổi luôn.
+16. Chỉ sửa trong vùng mã của sprint mình. Lỗi ở vùng khác thì ghi vào `docs/nhat-ky/loi.md`, không tự sửa.

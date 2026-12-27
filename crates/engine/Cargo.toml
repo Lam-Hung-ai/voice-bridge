@@ -16,7 +16,10 @@ path = "src/main.rs"
 base64 = "0.22.1"
 futures-util = { version = "0.3.31", default-features = false, features = ["sink", "std"] }
 interprocess = { version = "2.4.11", features = ["tokio"] }
+log = "0.4.35"
+serde.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true # ghi cài đặt: ra tệp tạm rồi đổi tên, đúng trên cả ba hệ
 thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
 tokio-tungstenite = "0.30.0"
@@ -25,9 +28,6 @@ voice-bridge-core.workspace = true
 # Linux thu bằng pw-record, xem src/mic/pipewire.rs.
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 handy-recorder = "0.1.2"
-
-[dev-dependencies]
-tempfile.workspace = true
 
 [lints]
 workspace = true

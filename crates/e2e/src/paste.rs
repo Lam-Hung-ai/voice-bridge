@@ -92,8 +92,8 @@ impl Desk<'_, '_> {
                 .set_len(0)?;
             return Ok(text);
         }
-        let text = self.e.js("dan", "box.value")?;
-        self.e.js("dan", "box.value='';box.focus();0")?;
+        let text = self.e.js("paste", "box.value")?;
+        self.e.js("paste", "box.value='';box.focus();0")?;
         Ok(text.as_str().unwrap_or_default().to_owned())
     }
 
@@ -140,7 +140,7 @@ pub fn pasting(e: &mut Env, group: &Group) -> Res {
     let browser = window(e, "chrom")?;
     nested::until("trang giả", || {
         e.js(
-            "dan",
+            "paste",
             "document.readyState==='complete'&&(box.focus(),true)",
         )
         .ok()
@@ -218,8 +218,12 @@ pub fn pasting(e: &mut Env, group: &Group) -> Res {
         format!("{got:?} {now:?} {}", tail(&notes, 60)),
     );
 
-    let error = |e: &str| json!({"type": "error", "error": e});
-    answer(50, error("không có tiếng nói nào trong lượt này"));
+    // Đúng như engine thật: `vbctl` xét mã, còn bản Python dự phòng chỉ biết xét câu.
+    let error = |code: &str, e: &str| json!({"type": "error", "code": code, "error": e});
+    answer(
+        50,
+        error("NO_SPEECH", "không có tiếng nói nào trong lượt này"),
+    );
     d.copy("text/plain", OLD.as_bytes())?;
     d.press_and_release()?;
     let (got, now, notes) = (d.received(&d.browser)?, d.clipboard_text()?, d.notes());
@@ -228,7 +232,7 @@ pub fn pasting(e: &mut Env, group: &Group) -> Res {
         got.is_empty() && now == OLD && !notes.contains("Chưa ra chữ"),
         format!("{got:?} {now:?} {}", tail(&notes, 60)),
     );
-    answer(50, error("trang không phản hồi"));
+    answer(50, error("PAGE_NOT_RESPONDING", "trang không phản hồi"));
     d.press_and_release()?;
     let (got, notes) = (d.received(&d.browser)?, d.notes());
     e.check(

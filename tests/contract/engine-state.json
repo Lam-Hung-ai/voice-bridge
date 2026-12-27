@@ -1,0 +1,51 @@
+[
+  {
+    "extension": "disconnected",
+    "sources": [],
+    "recording": null,
+    "processing": null,
+    "lastTurn": null
+  },
+  {
+    "extension": "needsConsent",
+    "sources": [{ "host": "claude.ai", "status": "opening" }],
+    "recording": null,
+    "processing": null,
+    "lastTurn": null
+  },
+  {
+    "extension": "connected",
+    "sources": [
+      { "host": "claude.ai", "status": "ready" },
+      { "host": "grok.com", "status": "noDictation" }
+    ],
+    "recording": { "turn": 1798336870001, "elapsedMs": 1240, "level": 0.5 },
+    "processing": { "turn": 1798336870000 },
+    "lastTurn": {
+      "turn": 1798336869999,
+      "outcome": {
+        "kind": "succeeded",
+        "host": "claude.ai",
+        "characters": 91,
+        "maybeIncomplete": false
+      }
+    }
+  },
+  {
+    "extension": "outdated",
+    "sources": [],
+    "recording": null,
+    "processing": null,
+    "lastTurn": {
+      "turn": 1798336870001,
+      "outcome": { "kind": "failed", "code": "NO_SPEECH" }
+    }
+  },
+  {
+    "extension": "appOutdated",
+    "sources": [],
+    "recording": null,
+    "processing": null,
+    "lastTurn": null
+  }
+]

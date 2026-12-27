@@ -97,7 +97,7 @@ Chỗ này chỉ trang thật mới lộ ra. Cả bộ thử đã đạt, nhưng
 
 Sau cú bấm dừng, Claude phải nhận thêm vài khối âm thanh nữa mới đóng micro; không có thì nó đợi khoảng 100 ms. Micro thật chảy liên tục nên không bao giờ gặp. Bản đầu của 0.24.0 nói xong là ngừng gửi:
 
-| Sau khi nói xong | Claude đóng micro | `trang_xu_ly` |
+| Sau khi nói xong | Claude đóng micro | `pageProcessing` |
 |---|---|---|
 | 0.23.4: `AudioContext` chảy đều, khối 10 ms | 15 ms | 260 ms |
 | Ngừng gửi | 108 ms | 345 ms |
@@ -134,14 +134,14 @@ Hàng đợi của `MediaStreamTrackProcessor` chứa 10 khối, đầy thì v�
 
 | Nhóm | Bắt được gì |
 |---|---|
-| `ben` | Đứt từ ngẫu nhiên. Một lần chạy chỉ hơn 20 lượt, muốn đo tỷ lệ thì chạy nhiều bản cùng lúc |
-| `dung` | Trang đứng 130 ms. Bỏ bước mở khóa hoặc về khối 20 ms là hỏng ngay, không cần may rủi |
-| `kieu_d` | Trang đọc track như Claude thật. Nói xong mà ngừng gửi thì đóng micro mất 103 ms, bài thử báo hỏng |
+| `endurance` | Đứt từ ngẫu nhiên. Một lần chạy chỉ hơn 20 lượt, muốn đo tỷ lệ thì chạy nhiều bản cùng lúc |
+| `stalls` | Trang đứng 130 ms. Bỏ bước mở khóa hoặc về khối 20 ms là hỏng ngay, không cần may rủi |
+| `track_processor` | Trang đọc track như Claude thật. Nói xong mà ngừng gửi thì đóng micro mất 103 ms, bài thử báo hỏng |
 | `claude`, `grok`, `gemini` | Mất bao nhiêu ms ở đầu và cuối câu |
 
 ```bash
-cargo e2e dung kieu_d                                   # nhanh, chạy sau mỗi lần sửa đường âm thanh
-cargo e2e --jobs 9 ben ben ben ben ben ben ben ben ben  # khoảng 200 lượt, 45 giây
+cargo e2e stalls track_processor                                   # nhanh, chạy sau mỗi lần sửa đường âm thanh
+cargo e2e --jobs 9 $(printf 'endurance %.0s' {1..9})     # khoảng 200 lượt, 45 giây
 ```
 
 Lỗi hiếm cần cỡ mẫu lớn: muốn chắc 95% rằng tỷ lệ hỏng dưới 1% thì cần khoảng 300 lượt liền không lỗi.
@@ -213,7 +213,7 @@ Các số trên đo ngày 26/12/2026, mỗi dòng 20 lượt.
 - Trang đứng liền quá khoảng 200 ms vẫn hụt tiếng.
 - Trang nối WebAudio **sau khi** ta đã bắt đầu gửi tiếng thì đoạn trước đó mất, và phần nạp trước không vào được bộ đệm. Từ lượt thứ hai trở đi `untilHearing()` nhớ là trang có dùng WebAudio nên đợi; lượt đầu tiên trên một trang mới thì chưa biết.
 - Lượt đầu trên một trang hay đứng có thể bị đứt một từ, vì đệm chưa kịp học.
-- WebRTC chưa đọc mã Chromium, chỉ biết bài thử `kieu_c` đạt.
+- WebRTC chưa đọc mã Chromium, chỉ biết bài thử `webrtc` đạt.
 
 ## 10. Kết quả trên trang thật
 

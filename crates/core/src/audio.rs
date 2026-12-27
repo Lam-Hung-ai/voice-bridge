@@ -29,7 +29,6 @@ struct HighPass {
     y2: f64,
 }
 
-#[derive(Default)]
 pub struct Recording {
     frames: Vec<Frame>,
     levels: Vec<f64>,
@@ -43,11 +42,26 @@ pub struct Recording {
     closed: bool,
 }
 
+/// Giống hệt `new`: ngưỡng bằng 0 thì tiếng ồn nào cũng thành tiếng nói.
+impl Default for Recording {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Recording {
     pub fn new() -> Self {
         Self {
+            frames: Vec::new(),
+            levels: Vec::new(),
+            recent: VecDeque::new(),
             threshold: QUIET_FLOOR,
-            ..Self::default()
+            loud_end: 0,
+            filter: None,
+            floor: 0.0,
+            top: 0.0,
+            stopping: false,
+            closed: false,
         }
     }
 
@@ -144,9 +158,21 @@ impl Recording {
         self.loud_frames() >= 4
     }
 
-    /// Độ to của khung mới nhất, cho sóng âm trên giao diện.
+    /// Độ to của khung mới nhất.
     pub fn last_level(&self) -> f64 {
         self.levels.last().copied().unwrap_or(0.0)
+    }
+
+    /// Khung mới nhất to tới đâu trong khoảng từ ngưỡng nghe ra tiếng tới mức giọng của chính lượt này, 0 tới 1. Cho sóng âm
+    /// trên giao diện: tiếng ồn nền luôn là 0, nên sóng chỉ nhảy khi thật sự có người nói.
+    pub fn meter(&self) -> f64 {
+        const FAINTEST: f64 = 0.1;
+        let over = self.last_level() / self.threshold;
+        if over < 1.0 {
+            return 0.0;
+        }
+        let range = (self.top / self.threshold).max(4.0);
+        (over.ln() / range.ln()).clamp(FAINTEST, 1.0)
     }
 
     pub fn floor_and_top(&self) -> (f64, f64) {
@@ -183,6 +209,36 @@ mod tests {
 
     fn tone(a: i16) -> Frame {
         std::array::from_fn(|i| if i % 80 < 40 { a } else { -a })
+    }
+
+    #[test]
+    fn a_faint_hum_is_not_speech_however_the_recording_was_made() {
+        for mut rec in [Recording::new(), Recording::default()] {
+            for _ in 0..10 {
+                rec.push(&tone(5));
+            }
+            assert!(!rec.has_speech());
+            assert_eq!(rec.meter(), 0.0);
+        }
+    }
+
+    #[test]
+    fn the_meter_moves_with_the_voice_and_ignores_background_noise() {
+        let mut rec = Recording::new();
+        assert_eq!(rec.meter(), 0.0, "chưa có khung nào");
+        for _ in 0..30 {
+            rec.push(&tone(300));
+        }
+        for _ in 0..30 {
+            rec.push(&tone(6000));
+        }
+        let loud = rec.meter();
+        rec.push(&tone(1500));
+        let soft = rec.meter();
+        rec.push(&tone(300));
+        rec.push(&tone(300));
+        assert!(loud > soft && soft > 0.0 && loud <= 1.0, "{loud} {soft}");
+        assert_eq!(rec.meter(), 0.0);
     }
 
     #[test]

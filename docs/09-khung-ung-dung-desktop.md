@@ -2,7 +2,7 @@
 
 Cách chạy, cấu trúc và kiểm tra của ứng dụng Tauri. Làm **cái gì** và vì sao: [08](08-muc-tieu-ung-dung-desktop.md). Chuẩn kỹ thuật đầy đủ: [TAURI2_PRODUCTION_ENGINEERING_GUIDE.md](TAURI2_PRODUCTION_ENGINEERING_GUIDE.md); khung này làm theo mục 16.1 "Giai đoạn khởi tạo" của tài liệu đó.
 
-**Hiện có:** một cửa sổ hỏi engine (`vbctl serve`) xem server, tiện ích và từng trang chat có sẵn sàng không. Đây là tính năng thật đầu tiên đi hết đường: giao diện → Rust → server. Chưa có khung nổi, phím tắt, lịch sử.
+**Hiện có:** engine chạy ngay trong ứng dụng, biểu tượng ở khay, khởi động cùng máy, chỉ một bản chạy, và một cửa sổ báo engine, tiện ích, từng trang chat có sẵn sàng không, bằng tiếng Việt hoặc tiếng Anh. Chưa có khung nổi, phím tắt riêng, lịch sử, màn hình cài đặt.
 
 ## 1. Lệnh
 
@@ -15,28 +15,28 @@ pnpm verify:front            # hoặc từng nhóm: verify:front, verify:rust, v
 pnpm format                  # tự định dạng
 ```
 
-Ứng dụng cần engine đang chạy. `./start.sh` lo việc này; muốn chạy tay thì:
+Ứng dụng tự chạy engine; `./start.sh` đang chạy thì nó dùng engine đó ([02](02-thiet-ke-chi-tiet.md), mục 4). Chạy riêng một bản để thử, không đụng engine, dữ liệu và trang chat đang dùng:
 
 ```bash
-cargo build --release -p voice-bridge-engine
-WEBSTT_EXT=$PWD/ext target/release/vbctl serve
-cargo e2e                                    # kiểm thử cả đường ống
+WEBSTT_SOCK=/tmp/vb.sock WEBSTT_PORT=8799 WEBSTT_STATS=/tmp/vb-stats VOICE_BRIDGE_SITES= pnpm tauri dev
+pnpm build && cargo e2e --app                # kiểm thử cả đường ống với engine nằm trong ứng dụng
 ```
 
-`WEBSTT_EXT` chỉ dùng khi phát triển: mã extension trên đĩa đổi thì engine bảo Chrome nạp lại.
+`WEBSTT_EXT=$PWD/ext` chỉ dùng khi phát triển: mã extension trên đĩa đổi thì engine bảo Chrome nạp lại.
 
-Ứng dụng tìm server ở `WEBSTT_SOCK`, không có thì `$XDG_RUNTIME_DIR/webstt.sock`, thiếu cả biến đó thì `/run/user/<uid>/webstt.sock` (Linux). Bản Python dự phòng dùng chung socket và cổng, nên mỗi lúc chỉ chạy được một trong hai.
+Engine nghe ở `WEBSTT_SOCK`, không có thì `$XDG_RUNTIME_DIR/webstt.sock`, thiếu cả biến đó thì `/run/user/<uid>/webstt.sock` (Linux). Bản Python dự phòng dùng chung socket và cổng, nên mỗi lúc chỉ chạy được một trong hai.
 
 ## 2. Cấu trúc
 
 ```
 src/app/            ghép các tính năng thành màn hình
 src/features/<tên>/ mỗi tính năng một thư mục, bên ngoài chỉ dùng qua index.ts
-src/shared/ipc/     nơi duy nhất gọi Rust
+src/shared/ipc/     nơi duy nhất gọi Rust, và danh sách mã lỗi
+src/shared/i18n/    mọi câu hiện cho người dùng, tiếng Việt và tiếng Anh
 crates/core/        logic thuần: nghe ra tiếng nói, nhịp phát, chọn trang, xử lý chữ
 crates/engine/      chạy một lượt nói; lệnh vbctl. Riêng từng hệ điều hành: src/desktop/ và src/mic/
 crates/e2e/         kiểm thử cả đường ống: cargo e2e
-src-tauri/src/      commands.rs lệnh cho giao diện · server.rs hỏi engine · error.rs lỗi gửi ra ngoài
+src-tauri/src/      lib.rs lắp ứng dụng, bật và tắt engine · commands.rs lệnh cho giao diện · tray.rs khay · window.rs cửa sổ chính
 src-tauri/capabilities/  cửa sổ nào được gọi lệnh nào
 tests/contract/     mẫu dữ liệu chung của engine, giao diện và bản Python dự phòng
 tests/guardrails/   bài thử cho chính các luật lint và kiến trúc
@@ -44,7 +44,11 @@ tests/guardrails/   bài thử cho chính các luật lint và kiến trúc
 
 Hướng phụ thuộc: `app → features → shared`, không đi ngược; `dependency-cruiser` chặn khi vi phạm. Phía Rust: `src-tauri → engine → core`; `core` không có thư viện ngoài nào.
 
-**Thêm một hệ điều hành** là viết một `impl Desktop` trong `crates/engine/src/desktop/` và, nếu cần, một `Mic`. Không thêm `cfg(target_os)` ở chỗ khác, trừ `config.rs`.
+**Thêm một hệ điều hành** là viết một kiểu có đủ `ChatWindows` và `UserDesktop` trong `crates/engine/src/desktop/` và, nếu cần, một `Mic`. Không thêm `cfg(target_os)` ở chỗ khác, trừ `config.rs`.
+
+**Vòng đời.** Đóng cửa sổ là hủy hẳn WebView, để lúc chạy ngầm không giữ một trình duyệt trong bộ nhớ; ứng dụng vẫn chạy. Vì vậy giao diện không được giữ thứ gì quan trọng: mở lại là nó hỏi Rust từ đầu. Chỉ "Thoát" ở khay mới tắt ứng dụng. Khởi động cùng máy thì chạy với `--hidden`: không tạo cửa sổ.
+
+**Thêm một câu hiện ra** thì thêm vào cả `en` và `vi` trong `messages.ts`; thiếu là không qua được kiểm tra kiểu. Mã lỗi mới thì thêm cả vào `tests/contract/error-codes.json`.
 
 **Thêm một lệnh Rust** phải sửa đủ bốn chỗ, thiếu là lệnh bị từ chối lúc chạy:
 1. Hàm `#[tauri::command]` trong `commands.rs`, và tên trong `generate_handler!` ở `lib.rs`.
@@ -56,10 +60,13 @@ Hướng phụ thuộc: `app → features → shared`, không đi ngược; `dep
 
 | Mã | Quy tắc | Bài thử |
 |---|---|---|
-| IPC-01 | Rust và giao diện hiểu dữ liệu giống nhau | `daemon_reply_becomes_the_agreed_ui_contract` và `ServerStatusPanel.test.tsx` dùng chung một tệp mẫu |
-| IPC-02 | Cửa sổ không được cấp quyền thì không gọi được lệnh | `window_without_the_permission_is_refused` |
-| IPC-03 | Lỗi ra giao diện chỉ có mã và câu ngắn, không kèm nội dung server gửi | `unexpected_replies_are_rejected_without_leaking_them` |
-| SRV-01 | Server tắt, im lặng hay trả sai thì báo lỗi rõ trong 2 giây, không treo | `missing_server_is_reported`, `silent_server_times_out` |
+| IPC-01 | Rust và giao diện hiểu dữ liệu giống nhau | Bài thử trong `crates/engine/src/state.rs` và `EngineStatus.test.tsx` đọc chung các tệp trong `tests/contract` |
+| IPC-02 | Cửa sổ không được cấp quyền thì không gọi được lệnh | `a_window_without_the_permission_is_refused` |
+| IPC-03 | Lỗi ra giao diện chỉ có mã; dữ liệu sai dạng thành lỗi chung, không lộ chi tiết | "dữ liệu sai hợp đồng" trong `EngineStatus.test.tsx` |
+| ENG-01 | Mỗi lúc chỉ một engine; ứng dụng không đẩy engine đang chạy ra, và thay chỗ khi nó tắt | `it_uses_the_engine_already_running_and_takes_over_when_that_one_ends` |
+| ENG-02 | Chưa chạy được thì nói rõ vì sao, và tự chạy khi hết vướng | `a_port_taken_by_another_program_is_named_until_it_is_free` |
+| LOG-01 | Câu đã nói không có trong nhật ký hay số đo | `cargo e2e interruptions`, `cargo e2e --app interruptions` |
+| I18N-01 | Mọi câu, mọi mã lỗi có đủ tiếng Việt và tiếng Anh | `messages.test.ts` |
 
 Ba tiêu chí bắt buộc của sản phẩm (không mất câu, không mở micro ngầm, không dán nhầm) nằm ở [08](08-muc-tieu-ung-dung-desktop.md), mục 7; thêm vào bảng này khi có mã.
 
@@ -104,9 +111,9 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 ## 6. Giới hạn
 
 - **Chỉ chạy thử trên Linux với Hyprland** (mức từng phần: [10](10-ke-hoach-sprint.md), mục 3). Mã biên dịch được cho Windows và macOS, nhưng ở đó mở cửa sổ, dán chữ và phím báo "chưa hỗ trợ".
-- CI không chạy hai nhóm `hypr` và `dan`, vì cần Hyprland. Đụng tới cửa sổ hay dán chữ thì phải tự chạy trên máy.
+- CI không chạy hai nhóm `hyprland` và `paste`, vì cần Hyprland. Đụng tới cửa sổ hay dán chữ thì phải tự chạy trên máy.
 - Chưa có thử tự động trên cửa sổ thật (WebdriverIO). Hướng dẫn xếp việc này trước lần phát hành đầu.
-- Chưa cài vì chưa cần: TanStack Router và Query, Tailwind, SQLx, tracing, Knip, plugin Tauri.
+- Chưa cài vì chưa cần: TanStack Router và Query, Tailwind, SQLx, tracing, Knip. Plugin Tauri đang dùng: `log`, `single-instance`, `autostart`; giao diện không được cấp quyền gọi cái nào.
 
 ## 7. Theo hướng dẫn Tauri
 
@@ -153,4 +160,4 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 
 ## 9. Biểu tượng
 
-Cây cầu treo với sóng giọng nói đi qua mặt cầu. Nguồn là hai tệp SVG trong `src-tauri/icons/nguon/`: `icon.svg`, và `icon-nho.svg` ít nét hơn cho cỡ 16 tới 32. Sửa nguồn rồi chạy `src-tauri/icons/nguon/dung.sh` để dựng lại mọi cỡ cho ứng dụng và extension; đừng sửa tay các tệp PNG.
+Cây cầu treo với sóng giọng nói đi qua mặt cầu. Nguồn là hai tệp SVG trong `src-tauri/icons/source/`: `icon.svg`, và `icon-small.svg` ít nét hơn cho cỡ 16 tới 32. Sửa nguồn rồi chạy `src-tauri/icons/source/build.sh` để dựng lại mọi cỡ cho ứng dụng và extension; đừng sửa tay các tệp PNG.

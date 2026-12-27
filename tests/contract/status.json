@@ -1,0 +1,23 @@
+{
+  "type": "status",
+  "extensionConnected": true,
+  "extensionVersion": "0.21.3",
+  "tab": {
+    "claude.ai": {
+      "ready": true,
+      "active": true,
+      "start": "Dictate",
+      "mic": "granted",
+      "visible": "visible"
+    },
+    "grok.com": {
+      "ready": true,
+      "active": false,
+      "start": null,
+      "mic": "prompt",
+      "visible": "hidden"
+    }
+  },
+  "recording": false,
+  "processing": true
+}

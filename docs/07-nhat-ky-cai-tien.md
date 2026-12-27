@@ -2,6 +2,35 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 0.27.0 — 27/12/2026: khóa JSON bằng tiếng Anh
+
+- **Trước:** trả lời của engine, số đo của extension và `turns.jsonl` dùng khóa tiếng Việt không dấu (`dang_thu`, `trang`, `cho_on_dinh`…).
+- **Đã đổi:** tất cả thành tiếng Anh, camelCase. Bảng tên cũ và mới: [05](05-so-do-do-tre.md), mục 1. Không đổi cách nghe, cách bấm nút hay đường âm thanh.
+- **Tương thích:** `vbctl stats` đọc được cả dòng cũ; extension bản cũ vẫn chạy với engine mới và ngược lại. Bản Python và bản Rust **không gọi chéo được nữa**.
+- **Đã thử:** `cargo e2e` cả bộ 91/91. Engine mới với extension 0.24.1: sáu nhóm chạy được, `claude` 11/11 đủ chữ; chỉ số đo `micClose` không hiện vì bản cũ gửi tên cũ. Bảng `vbctl stats` của 478 lượt thật giống hệt trước khi đổi. **Chưa thử** trên trang thật.
+
+## 27/12/2026: ứng dụng tự chạy, không cần tmux
+
+- **Trước:** phải mở tmux chạy `vbctl serve`, ứng dụng chỉ là một cửa sổ hỏi trạng thái, nhật ký mất khi đóng tmux.
+- **Đã đổi:**
+  - Engine chạy trong ứng dụng, tự mở Claude và Grok. `vbctl serve` đang chạy thì ứng dụng dùng cái đó, và thay chỗ khi nó tắt. F9 không phải đổi gì.
+  - Có biểu tượng ở khay, khởi động cùng máy, chỉ một bản chạy. Đóng cửa sổ thì ứng dụng vẫn nghe phím.
+  - Giao diện và khay có tiếng Việt, tiếng Anh, theo ngôn ngữ của hệ điều hành.
+  - Nhật ký ra tệp, tối đa 4 MB. Diễn biến của lệnh `trace` có thể chứa nội dung nói nên chỉ hiện trên màn hình `vbctl serve`.
+  - Dữ liệu chuyển từ `~/.local/state/webstt` sang `voice-bridge`, một lần.
+- **Phép thử mới:** câu đã nói không có trong nhật ký hay số đo; engine bị giết giữa lượt thì micro tự đóng.
+- **Bắt được lỗi thật:** trên macOS engine **tắt ngay lúc bật**, vì hệ này không cho đặt quyền socket trước khi tạo. Trước đó mới chỉ biên dịch cho macOS nên không ai biết; bài thử với engine thật trên máy của GitHub báo hỏng ngay lần đầu.
+- **Suýt làm hỏng:** bài thử chạy engine thật đã chuyển luôn dữ liệu thật trên máy sang thư mục mới. Đã trả lại đủ; nay engine chỉ chuyển khi dùng đúng chỗ mặc định.
+- **Đo được:** ứng dụng chiếm khoảng 280 MB khi mở cửa sổ, 117 MB khi đóng (WebView bị hủy hẳn).
+- **Đã thử:** ứng dụng thật trong màn hình và D-Bus riêng: mở, đóng, mở lần hai, bật tắt khởi động cùng máy, thoát ở khay. Cả bộ `cargo e2e --app` và `cargo e2e` đều đạt 90/90; tổng trễ trung vị trong ứng dụng so với `vbctl serve`: Claude 668 và 667 ms, Grok 722 và 722, Gemini 1346 và 1347, ChatGPT 1610 và 1577. **Chưa thử:** trên trang thật, trên thanh trạng thái thật của Omarchy, và chạy cả ngày.
+- **Đổi tên sang tiếng Anh:** nhóm thử, `scripts/pack-extension.sh`, `src-tauri/icons/source/`, `drafts.txt` (trước là `o-nhap-cu.txt`). Bảng tên cũ và mới của nhóm thử: [02](02-thiet-ke-chi-tiet.md), mục 10.
+
+## 0.26.0 — 27/12/2026: lỗi có mã, engine tự báo trạng thái
+
+- **Trước:** giao diện phải hỏi engine từng lần, và muốn biết lỗi gì thì phải đọc câu tiếng Việt.
+- **Đã đổi:** lệnh `watch` gửi trạng thái mỗi khi có thay đổi; mọi lỗi kèm một mã cố định, extension cũng gửi mã. Cách dùng `vbctl` không đổi, và vẫn nói chuyện được với bản Python.
+- **Đã thử:** 4 bài với engine thật và extension giả; `cargo e2e` cả bộ, thêm `dan` và `hypr`. Lần chạy cả bộ có một phép hỏng vì máy đang biên dịch cùng lúc; chạy lại nhóm đó 5 lần lúc máy rảnh đều đạt. **Chưa thử** trên trang thật.
+
 ## 0.25.0 — 27/12/2026: chuẩn bị đưa extension lên Chrome Web Store
 
 - **Tên và biểu tượng:** extension hiện là "Voice bridge", mô tả theo ngôn ngữ của Chrome (Việt hoặc Anh), có biểu tượng cây cầu. Trước đó tên `webstt`, không biểu tượng.

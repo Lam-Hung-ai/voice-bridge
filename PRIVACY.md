@@ -33,7 +33,7 @@ The use of information received from Google APIs will adhere to the [Chrome Web 
 
 ## Deleting your data
 
-Remove the extension to delete what it stored. On Linux, the app's files are in `~/.local/state/webstt`; delete that folder. For what you dictated, use the settings of your account at the chat provider.
+Remove the extension to delete what it stored. On Linux, the app's files are in `~/.local/state/voice-bridge`; delete that folder. For what you dictated, use the settings of your account at the chat provider.
 
 ## Changes and contact
 
@@ -74,7 +74,7 @@ Việc dùng thông tin nhận từ API của Google tuân theo [Chính sách d�
 
 ## Xóa dữ liệu
 
-Gỡ tiện ích là xóa hết những gì nó lưu. Trên Linux, tệp của ứng dụng ở `~/.local/state/webstt`; xóa thư mục đó. Những gì bạn đã nói thì xóa trong phần cài đặt tài khoản ở trang chat.
+Gỡ tiện ích là xóa hết những gì nó lưu. Trên Linux, tệp của ứng dụng ở `~/.local/state/voice-bridge`; xóa thư mục đó. Những gì bạn đã nói thì xóa trong phần cài đặt tài khoản ở trang chat.
 
 ## Thay đổi và liên hệ
 

@@ -1,0 +1,413 @@
+//! Bộ điều phối: giữ trạng thái chung và nhận lệnh. Chọn trang ở `pages`, thu tiếng ở `capture`, điều khiển trang ở `drive`,
+//! báo trạng thái ở `report`.
+//!
+//! Chạy trên một luồng. Không giữ `borrow` của `state` qua `.await` (clippy chặn).
+
+mod capture;
+mod drive;
+mod pages;
+mod report;
+
+use crate::Object;
+use crate::config::Config;
+use crate::desktop::ChatWindows;
+use crate::state::{EngineState, FinishedTurn};
+use crate::turn::{Attempt, Fail, Mode, Turn, object};
+use serde_json::{Value, json};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tokio::sync::mpsc::UnboundedSender;
+use tokio::sync::{Mutex, Notify, watch};
+use tokio::task::spawn_local;
+use tokio::time::{sleep, timeout};
+use voice_bridge_core::audio::Recording;
+use voice_bridge_core::error_code::ErrorCode;
+use voice_bridge_core::pacer::Pacer;
+
+/// Lệnh dừng tới trước lệnh bắt đầu trong khoảng này là một cú chạm quá nhanh, không phải muốn nói.
+const STRAY_STOP: Duration = Duration::from_millis(150);
+
+#[derive(Default)]
+struct State {
+    conns: HashMap<u64, UnboundedSender<String>>,
+    /// Trang -> kết nối đang giữ tab đó. Mỗi profile Chrome có extension là một kết nối.
+    owner: HashMap<String, u64>,
+    /// Theo thứ tự trang nối tới.
+    tabs: Vec<(String, Object)>,
+    attempt: Option<Rc<Attempt>>,
+    recording: Option<Rc<Turn>>,
+    last_turn: Option<Rc<Turn>>,
+    last: Option<Object>,
+    /// Các lượt chưa có kết quả, cũ trước.
+    unfinished: Vec<Rc<Turn>>,
+    finished: Option<FinishedTurn>,
+    lost: Option<Instant>,
+    extension: Option<String>,
+    /// Giao thức của extension đang nối; `None` là chưa có cái nào.
+    protocol: Option<u64>,
+    /// Extension cài từ Store mà người dùng chưa bấm đồng ý.
+    no_consent: bool,
+    reloads: u32,
+    waiting: u32,
+    failed: HashMap<String, Instant>,
+    reloading: HashMap<String, Instant>,
+    poked: HashMap<(String, String), Instant>,
+    stray_stop: Option<Instant>,
+    seq: u64,
+}
+
+pub struct Engine {
+    pub config: Config,
+    windows: Arc<dyn ChatWindows>,
+    state: RefCell<State>,
+    /// Một lượt điều khiển trang tại một thời điểm; lượt sau vẫn đang được thu.
+    page: Mutex<()>,
+    tabs_changed: Notify,
+    /// Có gì đó giao diện cần biết đã đổi, xem `report`.
+    changed: Rc<Notify>,
+    feed: watch::Sender<EngineState>,
+}
+
+fn within(t: Option<&Instant>, d: Duration) -> bool {
+    t.is_some_and(|t| t.elapsed() < d)
+}
+
+fn text<'a>(m: &'a Object, key: &str) -> &'a str {
+    m.get(key).and_then(Value::as_str).unwrap_or_default()
+}
+
+fn flag(m: &Object, key: &str) -> bool {
+    m.get(key).and_then(Value::as_bool).unwrap_or(false)
+}
+
+fn number(m: &Object, key: &str) -> f64 {
+    m.get(key).and_then(Value::as_f64).unwrap_or(0.0)
+}
+
+fn millis(d: Duration) -> Value {
+    json!(d.as_millis() as u64)
+}
+
+impl Engine {
+    pub fn new(config: Config, windows: Arc<dyn ChatWindows>) -> Self {
+        let seed = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as u64);
+        Self {
+            config,
+            windows,
+            state: RefCell::new(State {
+                seq: seed, // số lượt không trùng với lần chạy trước mà trang còn nhớ
+                ..State::default()
+            }),
+            page: Mutex::new(()),
+            tabs_changed: Notify::new(),
+            changed: Rc::default(),
+            feed: watch::Sender::default(),
+        }
+    }
+
+    fn begin(self: &Rc<Self>, plan: Vec<String>, file: Option<PathBuf>, mode: Mode) -> Rc<Turn> {
+        let t = self.new_turn(plan, file, mode, Rc::default());
+        // Ghi nhận lượt ngay, trước mọi bước chờ: lệnh dừng tới sát sau vẫn thấy lượt để dừng.
+        self.state.borrow_mut().recording = Some(Rc::clone(&t));
+        spawn_local(Rc::clone(self).capture(Rc::clone(&t)));
+        spawn_local(Rc::clone(self).drive(Rc::clone(&t)));
+        t
+    }
+
+    fn new_turn(
+        &self,
+        plan: Vec<String>,
+        file: Option<PathBuf>,
+        mode: Mode,
+        recording: Rc<RefCell<Recording>>,
+    ) -> Rc<Turn> {
+        let mut s = self.state.borrow_mut();
+        s.seq += 1;
+        let changed = Rc::clone(&self.changed);
+        let t = Rc::new(Turn::new(s.seq, changed, plan, file, mode, recording));
+        s.last_turn = Some(Rc::clone(&t));
+        s.unfinished.push(Rc::clone(&t));
+        self.changed.notify_one();
+        t
+    }
+
+    pub async fn command(self: &Rc<Self>, c: Object) -> Result<Object, Fail> {
+        let site = c.get("site").and_then(Value::as_str);
+        let file = c.get("file").and_then(Value::as_str).map(PathBuf::from);
+        match text(&c, "op") {
+            "status" => Ok(self.status()),
+            "last" => {
+                let last = self.state.borrow().last.clone();
+                last.ok_or_else(|| Fail::new(ErrorCode::NothingToRetry, "chưa có lượt nào"))
+            }
+            "start" => self.start(site).await,
+            op @ ("file" | "learn" | "trace") => {
+                self.must_be_free()?;
+                let mode = match op {
+                    "learn" => Mode::Learn,
+                    "trace" => Mode::Trace,
+                    _ => Mode::Dictate,
+                };
+                let mut plan = self.plan(site)?;
+                if mode != Mode::Dictate {
+                    plan.truncate(1);
+                }
+                Ok(self.begin(plan, file, mode).result().await)
+            }
+            op @ ("stop" | "cancel") => {
+                let current = self.state.borrow().recording.clone();
+                // Nhả phím không được cắt ngang một lượt đọc từ file.
+                let Some(t) = current.filter(|t| op == "cancel" || t.file.is_none()) else {
+                    self.state.borrow_mut().stray_stop = Some(Instant::now());
+                    return Err(Fail::new(ErrorCode::NotRecording, "chưa bắt đầu"));
+                };
+                self.state.borrow_mut().recording = None;
+                if op == "cancel" {
+                    t.cancel()
+                } else {
+                    t.end()
+                }
+                Ok(t.result().await)
+            }
+            "retry" => {
+                let old = self.state.borrow().last_turn.clone();
+                let old = old
+                    .filter(|o| o.recording.borrow().closed())
+                    .ok_or_else(|| {
+                        Fail::new(ErrorCode::NothingToRetry, "chưa có lượt nào để phát lại")
+                    })?;
+                let plan = self.plan(site)?;
+                let t = self.new_turn(plan, None, Mode::Dictate, Rc::clone(&old.recording));
+                t.end();
+                Rc::clone(self).drive(Rc::clone(&t)).await;
+                Ok(t.result().await)
+            }
+            op @ ("inspect" | "forget") => self.ask_page(op, site).await,
+            "key" => {
+                let host = self.first_host(site)?;
+                self.send(&host, &json!({"type": "focus", "id": 0, "host": host}));
+                sleep(Duration::from_millis(100)).await;
+                self.press_key(&host, text(&c, "file")).await;
+                Ok(object(json!({"type": "ok"})))
+            }
+            op => Err(Fail::new(ErrorCode::BadCommand, format!("lệnh lạ: {op}"))),
+        }
+    }
+
+    fn status(&self) -> Object {
+        let s = self.state.borrow();
+        let tabs: Object = s
+            .tabs
+            .iter()
+            .map(|(h, t)| (h.clone(), Value::Object(t.clone())))
+            .collect();
+        object(
+            json!({"type": "status", "extensionConnected": !s.conns.is_empty(), "extensionVersion": s.extension, "tab": tabs,
+            "recording": s.recording.is_some(), "processing": s.attempt.is_some()}),
+        )
+    }
+
+    fn must_be_free(&self) -> Result<(), Fail> {
+        match self.state.borrow().recording {
+            Some(_) => Err(Fail::new(
+                ErrorCode::AlreadyRecording,
+                "đang thu một lượt khác",
+            )),
+            None => Ok(()),
+        }
+    }
+
+    async fn start(self: &Rc<Self>, site: Option<&str>) -> Result<Object, Fail> {
+        self.must_be_free()?;
+        if within(
+            self.state.borrow_mut().stray_stop.take().as_ref(),
+            STRAY_STOP,
+        ) {
+            return Err(Fail::new(
+                ErrorCode::TappedTooFast,
+                "chạm quá nhanh, hãy giữ phím trong lúc nói",
+            ));
+        }
+        let t = self.begin(self.plan(site)?, None, Mode::Dictate);
+        t.wait_ready().await;
+        if t.recording.borrow().closed() || t.cancelled.get() {
+            // Micro không mở được: lượt đã kết thúc với lỗi, trả chỗ cho lượt sau.
+            if self.state.borrow_mut().release(&t) {
+                return Ok(t.result().await);
+            }
+        }
+        log::info!("đang nghe");
+        Ok(object(json!({"type": "ok"})))
+    }
+
+    async fn ask_page(self: &Rc<Self>, op: &str, site: Option<&str>) -> Result<Object, Fail> {
+        if self.state.borrow().attempt.is_some() {
+            return Err(Fail::new(ErrorCode::Busy, "đang bận"));
+        }
+        let host = self.first_host(site)?;
+        let a = self.new_attempt(&host, Rc::default(), Pacer::new(0, 0));
+        self.send(&host, &json!({"type": op, "id": a.id, "host": host}));
+        let _ = timeout(Duration::from_secs(5), async {
+            while a.reply.borrow().is_none() {
+                a.wake.notified().await;
+            }
+        })
+        .await;
+        self.state.borrow_mut().attempt = None;
+        a.reply
+            .take()
+            .ok_or_else(|| Fail::new(ErrorCode::PageNotResponding, "trang không trả lời"))
+    }
+}
+
+impl State {
+    /// Lượt này không còn giữ chỗ thu nữa. `false` nếu chỗ đó đã trống hoặc thuộc về lượt khác.
+    fn release(&mut self, t: &Rc<Turn>) -> bool {
+        self.recording.take_if(|r| Rc::ptr_eq(r, t)).is_some()
+    }
+
+    fn set_tab(&mut self, host: &str, tab: Object) {
+        match self.tabs.iter_mut().find(|(h, _)| h == host) {
+            Some((_, t)) => *t = tab,
+            None => self.tabs.push((host.to_owned(), tab)),
+        }
+    }
+
+    fn drop_tab(&mut self, host: &str) {
+        self.owner.remove(host);
+        self.tabs.retain(|(h, _)| h != host);
+    }
+}
+
+/// Mở tệp để ghi nối, chỉ chủ tài khoản đọc được.
+fn private_append(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut options = std::fs::OpenOptions::new();
+    options.append(true).create(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pages::PROTOCOL;
+    use super::*;
+    use crate::desktop::{ChatWindow, Result as Done, WindowId};
+    use std::sync::Mutex as SyncMutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tokio::sync::mpsc::unbounded_channel;
+    use tokio::task::LocalSet;
+
+    /// Nhấn phím chỉ xong khi bài thử cho phép; các việc khác không dùng tới.
+    #[derive(Default)]
+    struct SlowKeys {
+        pressed: SyncMutex<Vec<String>>,
+        allowed: AtomicBool,
+    }
+
+    impl ChatWindows for SlowKeys {
+        fn press_key(&self, window: &WindowId, key: &str) -> Done<()> {
+            while !self.allowed.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            self.pressed.lock().unwrap().push(format!("{window} {key}"));
+            Ok(())
+        }
+        fn open_chat(&self, _: &ChatWindow<'_>) -> Done<WindowId> {
+            unreachable!()
+        }
+        fn hide_chat(&self, _: &WindowId, _: bool) -> Done<()> {
+            unreachable!()
+        }
+        fn close_chat(&self, _: &WindowId) -> Done<()> {
+            unreachable!()
+        }
+        fn release_hidden(&self) -> Done<()> {
+            unreachable!()
+        }
+    }
+
+    /// Nạp lại tiện ích, F24 mở khóa âm thanh, phím trang xin: không ai chờ ba việc này, nhưng cả ba phải chạy tới cùng.
+    /// Bản Python nhấn F24 ngay khi trang báo chưa có thao tác; ở đây chỉ nhấn khi trang xin, vì trang tự mở khóa được bằng micro thật.
+    #[tokio::test]
+    async fn background_work_finishes_and_is_let_go() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("manifest.json"), r#"{"version":"mới"}"#).unwrap();
+        let config = Config {
+            endpoint: dir.path().join("s"),
+            extension_dir: Some(dir.path().into()),
+            ..Config::from_env()
+        };
+        std::fs::write(config.windows_file(), r#"{"x":"0x1"}"#).unwrap();
+        let keys = Arc::new(SlowKeys::default());
+        let engine = Rc::new(Engine::new(
+            config,
+            Arc::clone(&keys) as Arc<dyn ChatWindows>,
+        ));
+        let (tx, mut to_extension) = unbounded_channel();
+        let conn = engine.connected(tx);
+        let from_page = |m: Value| engine.on_message(conn, m.as_object().unwrap().clone());
+        LocalSet::new()
+            .run_until(async {
+                from_page(json!({"type": "tabs", "hosts": ["x"], "version": "cũ", "protocol": 1}));
+                let a = engine.new_attempt("x", Rc::default(), Pacer::new(2, 0));
+                from_page(json!({"type": "need", "id": a.id, "key": "F24"}));
+                from_page(json!({"type": "need", "id": a.id, "key": "Return"}));
+                sleep(Duration::from_millis(10)).await;
+                assert!(keys.pressed.lock().unwrap().is_empty(), "còn đang nhấn");
+                let running = Rc::strong_count(&engine);
+                assert!(running > 1, "việc đang chạy phải giữ engine lại");
+                keys.allowed.store(true, Ordering::Relaxed);
+                let end = Instant::now() + Duration::from_secs(5);
+                while Rc::strong_count(&engine) > 1 && Instant::now() < end {
+                    sleep(Duration::from_millis(5)).await;
+                }
+            })
+            .await;
+        assert_eq!(to_extension.try_recv().unwrap(), r#"{"type":"reload"}"#);
+        let mut pressed = keys.pressed.lock().unwrap().clone();
+        pressed.sort();
+        assert_eq!(pressed, ["0x1 F24", "0x1 Return"]);
+        assert_eq!(Rc::strong_count(&engine), 1, "xong thì thôi giữ");
+    }
+
+    /// Store tự cập nhật extension, nên bên nào cũng có thể là bên cũ. Phải nói đúng bên cần cập nhật.
+    #[test]
+    fn whichever_side_is_too_old_is_named() {
+        let engine = Rc::new(Engine::new(
+            Config::from_env(),
+            Arc::new(SlowKeys::default()),
+        ));
+        let conn = engine.connected(unbounded_channel().0);
+        let refused = |protocol: Value| {
+            let tabs =
+                json!({"type": "tabs", "hosts": ["x"], "version": "1", "protocol": protocol});
+            engine.on_message(conn, tabs.as_object().unwrap().clone());
+            engine.plan(None).err().map(|e| e.message)
+        };
+        let old_extension = Some("tiện ích Chrome quá cũ so với ứng dụng, hãy cập nhật tiện ích");
+        let old_app = Some("ứng dụng quá cũ so với tiện ích Chrome, hãy cập nhật ứng dụng");
+        assert_eq!(refused(json!(PROTOCOL)), None);
+        assert_eq!(refused(json!(PROTOCOL - 1)).as_deref(), old_extension);
+        assert_eq!(
+            refused(Value::Null).as_deref(),
+            old_extension,
+            "bản không gửi số nào"
+        );
+        assert_eq!(refused(json!(PROTOCOL + 1)).as_deref(), old_app);
+        assert_eq!(
+            refused(json!(PROTOCOL)),
+            None,
+            "cập nhật xong là dùng được ngay"
+        );
+    }
+}

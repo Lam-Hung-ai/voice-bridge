@@ -23,7 +23,7 @@ Trong tài liệu này, `vbctl` là `target/release/vbctl`. Đặt sẵn cho g�
 1. Trong `bindings.lua`, đổi `target/release/vbctl` thành `webstt.py`, rồi `hyprctl reload`.
 2. Trong tab `server`: `Ctrl+C`, rồi `./webstt.py serve`.
 
-Hai bản cùng lệnh, cùng socket và cùng cổng: mỗi lúc chỉ chạy được một server, và lệnh của bản này nói chuyện được với server của bản kia. Bản Python đưa âm thanh qua micro ảo, và in câu đã nói ra màn hình server.
+Hai bản cùng lệnh, cùng socket và cùng cổng: mỗi lúc chỉ chạy được một server. **Phải đổi cả phím lẫn server cùng lúc**: từ 27/12/2026 khóa JSON hai bản khác tên, nên lệnh của bản này không dùng được với server của bản kia. Với extension từ 0.27.0, bản Python vẫn đọc chính tả được nhưng `webstt.py stats` trống hai cột của trang. Bản Python đưa âm thanh qua micro ảo, và in câu đã nói ra màn hình server.
 
 Về lại bản Rust: đổi dòng đó lại, `hyprctl reload`, `Ctrl+C` trong tab `server`, rồi `./start.sh`.
 
@@ -33,10 +33,19 @@ Về lại bản Rust: đổi dòng đó lại, `hyprctl reload`, `Ctrl+C` trong
 
 | Ký hiệu trong tab server | Nghĩa |
 |---|---|
-| `● đang nghe` | Đã nhấn phím |
-| `✓ claude.ai  0.64 giây  91 ký tự` | Trang trả chữ, thời gian từ lúc nhả phím. Không hiện câu đã nói |
-| `· …` | Thông tin: gửi phím, nạp lại tiện ích, tải lại trang |
+| `· đang nghe` | Đã nhấn phím |
+| `· claude.ai  0.64 giây  91 ký tự` | Trang trả chữ, thời gian từ lúc nhả phím. Không hiện câu đã nói |
+| `· …` khác | Thông tin: gửi phím, nạp lại tiện ích, tải lại trang |
 | `! …` | Có vấn đề, thường đã tự xử lý bằng cách thử lại |
+
+### Bằng ứng dụng desktop, không cần tmux
+Mở ứng dụng là engine chạy bên trong nó, và Claude, Grok tự mở ở cửa sổ ẩn. F9 vẫn gọi `vbctl press`, `vbctl release` như cũ.
+
+- **Đóng cửa sổ thì ứng dụng vẫn chạy.** Muốn tắt hẳn: biểu tượng ở khay → Thoát; micro và các cửa sổ chat đóng theo.
+- **Khởi động cùng máy:** bật ở menu khay.
+- **`vbctl` mà F9 gọi nên cùng bản với ứng dụng.** Bản dựng trước ngày 27/12/2026 vẫn nhấn, nhả và dán được, nhưng không báo "có thể thiếu chữ", và `toggle`, `stats` không đọc được khóa mới. Dựng lại: `cargo build --release -p voice-bridge-engine` ở thư mục mà F9 trỏ tới.
+- `vbctl serve` đang chạy thì ứng dụng dùng cái đó. Tắt nó đi (`Ctrl+C` trong tab `server`) thì khoảng một giây sau ứng dụng thay chỗ.
+- Nhật ký ở `~/.local/state/voice-bridge/logs/voice-bridge.log`.
 
 ## 3. Quy trình khi hỏng
 
@@ -53,7 +62,7 @@ Không ra chữ
 | `tiện ích chưa kết nối` | Chưa nạp, Developer mode bị tắt, Chrome chưa mở | Kiểm tra `chrome://extensions` |
 | `chưa mở tab …` | Chưa `open`, hoặc bị chuyển tới trang đăng nhập | `open <trang>`; đăng nhập trong cửa sổ đó (`WEBSTT_VISIBLE=1`) |
 | `không chắc nút mic nào. Các nút: …` | Trang đổi giao diện hoặc ngôn ngữ | Xem danh sách nút, thêm từ vào `DICT`/`STOPS`/`DONE`, hoặc `learn <trang>` |
-| `đã bấm nhưng trang không mở micro` | Cửa sổ không được vẽ, hộp thoại che, chưa cấp quyền | Xem `khung_hinh_moi_giay` trong `inspect`; cân nhắc xếp trang vào loại cần được vẽ (`NEEDS_FRAMES`) |
+| `đã bấm nhưng trang không mở micro` | Cửa sổ không được vẽ, hộp thoại che, chưa cấp quyền | Xem `framesPerSecond` trong `inspect`; cân nhắc xếp trang vào loại cần được vẽ (`NEEDS_FRAMES`) |
 | `không thấy ô nhập` | Hết đăng nhập, hộp thoại che | Mở cửa sổ ra xem |
 | `trang không trả chữ nào` | Nói quá nhỏ, máy chủ trang trả trống | Thường tự chuyển trang |
 | `nghi thiếu chữ` | Trang trả cụt, hay gặp ở Gemini | Tự chuyển trang |
@@ -69,7 +78,7 @@ Mất câu vừa nói: `vbctl retry [trang]`. Bản thu nằm trong RAM của se
 ### Đọc `trace`
 Mỗi dòng là một lần trạng thái đổi: `mic` (micro mở), `nghi` (trang đã nghỉ), `bd` (nút bắt đầu đang thấy), `xin` (trang đã gọi `getUserMedia`), `noi` (hộp thoại, thông báo), `sk` (sự kiện và lệnh gọi, `(giả)` là do mã tạo), `o` (các ô nhập), `nut` (các nút). Ở `o`: `*` ô đang dùng, `^` nằm trên cùng, `(inert)` bị khóa, `(ẩn)` không thấy.
 
-**`trace` và `o-nhap-cu.txt` có thể chứa nội dung bạn nói hoặc bản nháp**, xem trước khi gửi cho người khác.
+**`trace` và `drafts.txt` có thể chứa nội dung bạn nói hoặc bản nháp**, xem trước khi gửi cho người khác.
 
 ## 4. Sửa mã
 
@@ -81,7 +90,7 @@ Mỗi dòng là một lần trạng thái đổi: `mic` (micro mở), `nghi` (tr
 
 Trình tự kiểm tra:
 1. `cargo e2e`. Chỉ sửa một phần thì gọi đúng nhóm liên quan cho nhanh, xem `cargo e2e --help`
-2. `cargo e2e dan` nếu đụng tới dán chữ, `cargo e2e hypr` nếu đụng tới cửa sổ
+2. `cargo e2e paste` nếu đụng tới dán chữ, `cargo e2e hyprland` nếu đụng tới cửa sổ
 3. **Trang thật**: `vbctl file mau.m4a <trang>` ít nhất 5 lượt mỗi trang. Bước này không bỏ được.
 
 Sửa `ext/*` thì nên chạy thêm `cargo e2e --exe webstt.py`, vì bản Python dự phòng dùng chung extension.
@@ -93,13 +102,13 @@ Bộ thử và server thật dùng cổng khác nhau nên chạy cùng lúc đư
 Điều kiện: trang có nút **đọc chính tả** (chữ vào ô nhập), không phải voice mode (mô hình trả lời).
 
 1. `ext/manifest.json`: thêm tên miền vào `host_permissions` và cả hai `content_scripts.matches`, tăng `version`.
-2. `crates/core/src/sources.rs`: thêm vào `SITES`. `crates/engine/src/main.rs`: thêm vào `URLS`.
+2. `crates/core/src/sources.rs`: thêm vào `SITES`. `crates/engine/src/chat_pages.rs`: thêm vào `URLS`.
 3. Khởi động lại server. Chrome có thể hỏi lại quyền vì có tên miền mới (chưa thử trường hợp này).
 4. `open`, rồi `inspect`: `start` phải là đúng nút đọc chính tả.
 5. `trace` một đoạn mẫu, rồi `file` 5–10 lượt.
-6. Nếu cần: `NEEDS_FRAMES` trong `main.rs` (cửa sổ phải được vẽ), `trail_ms()` trong `sources.rs` (máy chủ cắt câu cuối).
+6. Nếu cần: `NEEDS_FRAMES` trong `chat_pages.rs` (cửa sổ phải được vẽ), `trail_ms()` trong `sources.rs` (máy chủ cắt câu cuối).
 
 Phải sửa `page.js` riêng cho một trang là dấu hiệu quy tắc chung còn thiếu. Hãy sửa quy tắc, đừng thêm `if (host === …)`.
 
 ## 6. Gỡ cài đặt
-`vbctl close`, `Ctrl+C` server, xóa đoạn `webstt` trong `bindings.lua`, gỡ extension, xóa `~/.local/state/webstt`.
+`vbctl close`, `Ctrl+C` server, xóa đoạn `webstt` trong `bindings.lua`, gỡ extension, xóa `~/.local/state/voice-bridge` và `~/.config/voice-bridge`.

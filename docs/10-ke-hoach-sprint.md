@@ -12,7 +12,7 @@ Tệp này là bản tổng quan. Việc cụ thể ở [`sprints/`](sprints/), 
 |---|---|---|---|
 | [**S0** Chốt âm thanh](sprints/sprint-0-chot-am-thanh.md) | Một cách đưa âm thanh cho mọi hệ điều hành | | Chờ Q-01 |
 | [**S1** Lõi Rust](sprints/sprint-1-loi-rust.md) | F9 chạy bằng Rust. Extension đã nộp Store | S0 | Đang làm |
-| [**S2** Ứng dụng tự chạy](sprints/sprint-2-ung-dung-tu-chay.md) | Mở ứng dụng là nói được, không cần tmux | Lõi của S1 | Chưa bắt đầu |
+| [**S2** Ứng dụng tự chạy](sprints/sprint-2-ung-dung-tu-chay.md) | Mở ứng dụng là nói được, không cần tmux | Lõi của S1 | Đang làm: xong mã, chờ dùng thử một ngày |
 | [**S3** Phím và khung nổi](sprints/sprint-3-phim-va-khung-noi.md) | Giữ để nói, chạm hai lần để rảnh tay, `Esc` để hủy, khung sóng âm | Hợp đồng chung của S2 | Chưa bắt đầu |
 | [**S4** Không mất câu](sprints/sprint-4-khong-mat-cau.md) | Lịch sử, thử lại, khôi phục sau khi tắt đột ngột | Hợp đồng chung của S2 | Chưa bắt đầu |
 | [**S5** Nguồn và cài đặt](sprints/sprint-5-nguon-va-cai-dat.md) | Chọn trình duyệt và tài khoản, đổi phím, đổi ngôn ngữ | Hợp đồng chung của S2 | Chưa bắt đầu |
@@ -43,11 +43,11 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 | `ext/` | S1 tới khi nộp Store, sau đó S5 |
 | `crates/e2e/`, `.github/workflows/` | S1, sau đó S6 |
 | `src-tauri/`, `src/app/`, `src/shared/`, `main.rs`, `server.rs`, `config.rs` | S2 |
-| Trạng thái phím; bàn phím, clipboard, thông báo trong `desktop/`; `src/features/overlay/` | S3 |
-| Phần thu, `crates/engine/src/mic/`, kho lịch sử; `src/features/history/` | S4 |
-| `sources.rs`, phần nguồn của engine, cửa sổ chat trong `desktop/`; `src/features/sources/`, `src/features/settings/` | S5 |
+| Trạng thái phím; `dictation.rs`, `UserDesktop` (`desktop/hyprland/user_desktop.rs`); `src/features/overlay/` | S3 |
+| `engine/capture.rs`, `crates/engine/src/mic/`, kho lịch sử; `src/features/history/` | S4 |
+| `sources.rs`, `engine/pages.rs`, `chat_pages.rs`, `ChatWindows` (`desktop/hyprland/chat_windows.rs`); `src/features/sources/`, `src/features/settings/` | S5 |
 
-**Tệp dùng chung**, sprint nào cũng có lúc phải đụng: `tests/contract/`, `engine.rs`, bảng chữ hai ngôn ngữ, và bốn chỗ khai báo lệnh ở [09](09-khung-ung-dung-desktop.md), mục 2. Sửa những tệp này thì tách thành PR nhỏ, đưa vào `main` trước, và ghi `TD` nếu làm đổi thứ sprint khác đang dựa vào.
+**Tệp dùng chung**, sprint nào cũng có lúc phải đụng: `tests/contract/`, `engine/mod.rs`, `engine/drive.rs`, `state.rs`, `error_code.rs`, bảng chữ hai ngôn ngữ, và bốn chỗ khai báo lệnh ở [09](09-khung-ung-dung-desktop.md), mục 2. Sửa những tệp này thì tách thành PR nhỏ, đưa vào `main` trước, và ghi `TD` nếu làm đổi thứ sprint khác đang dựa vào.
 
 **Dùng chung một máy thì phải lần lượt:**
 - `cargo e2e` dùng cổng cố định, hai lần chạy cùng lúc sẽ hỏng lẫn nhau. Khi có nhiều sprint chạy song song thì gọi `flock "$XDG_RUNTIME_DIR/voice-bridge-e2e.lock" cargo e2e`.
@@ -79,7 +79,7 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 2. `pnpm verify` đạt; đụng tới lượt nói, dán chữ hay cửa sổ thì chạy thêm nhóm `cargo e2e` liên quan.
 3. Đụng tới `ext/` hoặc đường đi của lượt nói: thử trên trang thật, ít nhất 5 lượt mỗi trang.
 4. Đủ ba hệ điều hành theo mục 3.
-5. Chữ trên giao diện có đủ tiếng Việt và tiếng Anh.
+5. Tên trong mã là tiếng Anh chuẩn; chữ trên giao diện có đủ tiếng Việt và tiếng Anh; tài liệu viết tiếng Việt với thuật ngữ tiếng Anh.
 6. Tài liệu sửa trong cùng PR; đổi hành vi thì thêm mục vào [07](07-nhat-ky-cai-tien.md).
 7. Lỗi, quyết định, thay đổi phát sinh đã ghi vào [`nhat-ky/`](nhat-ky/README.md).
 
