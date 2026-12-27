@@ -305,8 +305,8 @@ Lệnh ở `dictation.rs` và `chat_pages.rs` trong `crates/engine/src/`, phần
 |---|---|
 | `$XDG_RUNTIME_DIR/webstt.sock` | Socket lệnh. Thiếu biến này thì dùng `/run/user/<uid>` |
 | `….sock.lock` / `.windows` / `.nid` | Khóa một phiên bản / địa chỉ cửa sổ / ID thông báo |
-| `~/.local/state/webstt/turns.jsonl` | Số đo từng lượt, **không có nội dung nói** |
-| `~/.local/state/webstt/o-nhap-cu.txt` | Chữ lạ tìm thấy trong ô nhập, quyền 0600 |
+| `~/.local/state/voice-bridge/turns.jsonl` | Số đo từng lượt, **không có nội dung nói** |
+| `~/.local/state/voice-bridge/o-nhap-cu.txt` | Chữ lạ tìm thấy trong ô nhập, quyền 0600 |
 | `~/.config/hypr/bindings.lua` | Phím `F9` và quy tắc màn hình ảo. **Nằm ngoài dự án**, cài theo tài liệu 03 |
 
 | Biến | Tác dụng |

@@ -102,4 +102,4 @@ Bộ thử và server thật dùng cổng khác nhau nên chạy cùng lúc đư
 Phải sửa `page.js` riêng cho một trang là dấu hiệu quy tắc chung còn thiếu. Hãy sửa quy tắc, đừng thêm `if (host === …)`.
 
 ## 6. Gỡ cài đặt
-`vbctl close`, `Ctrl+C` server, xóa đoạn `webstt` trong `bindings.lua`, gỡ extension, xóa `~/.local/state/webstt`.
+`vbctl close`, `Ctrl+C` server, xóa đoạn `webstt` trong `bindings.lua`, gỡ extension, xóa `~/.local/state/voice-bridge` và `~/.config/voice-bridge`.

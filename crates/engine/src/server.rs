@@ -47,6 +47,9 @@ async fn run(
             )
         })?;
     let local = listen(&config)?;
+    if let Err(e) = config.move_old_data() {
+        log!("! chưa chuyển được dữ liệu cũ, để nguyên chỗ cũ: {e}");
+    }
     let engine = Rc::new(Engine::new(config, windows));
 
     let e = Rc::clone(&engine);

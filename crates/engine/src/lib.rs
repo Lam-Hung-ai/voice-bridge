@@ -15,6 +15,7 @@ pub mod dictation;
 mod engine;
 mod mic;
 mod server;
+pub mod settings;
 pub mod state;
 mod turn;
 

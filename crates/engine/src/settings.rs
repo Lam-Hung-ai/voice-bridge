@@ -1,0 +1,143 @@
+//! Cài đặt của người dùng: một tệp JSON, sửa tay được. Tệp hỏng không bao giờ làm ứng dụng không chạy, và không bao giờ bị xóa.
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Tăng khi đổi nghĩa của một khóa đã có. Thêm khóa mới thì không cần.
+const VERSION: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    version: u32,
+    pub language: Language,
+    pub start_at_login: bool,
+    /// Khóa của bản mới hơn, hoặc người dùng tự thêm. Giữ nguyên khi ghi lại, để lùi về bản cũ không mất gì.
+    #[serde(flatten)]
+    unknown: Map<String, Value>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            version: VERSION,
+            language: Language::System,
+            start_at_login: false,
+            unknown: Map::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Language {
+    /// Theo hệ điều hành; không phải tiếng Việt thì dùng tiếng Anh.
+    #[default]
+    System,
+    Vi,
+    En,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Loaded {
+    pub settings: Settings,
+    /// Tệp cũ không đọc được, đã đổi sang tên này để người dùng còn xem lại.
+    pub broken_copy: Option<PathBuf>,
+}
+
+/// Chưa có tệp thì dùng mặc định. Tệp hỏng thì giữ lại dưới tên khác rồi dùng mặc định.
+pub fn load(path: &Path) -> io::Result<Loaded> {
+    let default = |broken_copy| Loaded {
+        settings: Settings::default(),
+        broken_copy,
+    };
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(default(None)),
+        Err(e) => return Err(e),
+    };
+    if let Ok(settings) = serde_json::from_slice(&bytes) {
+        return Ok(Loaded {
+            settings,
+            broken_copy: None,
+        });
+    }
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    let seconds = now.map_or(0, |d| d.as_secs());
+    let copy = path.with_extension(format!("broken-{seconds}.json"));
+    std::fs::rename(path, &copy)?;
+    Ok(default(Some(copy)))
+}
+
+/// Ghi ra tệp tạm rồi đổi tên: mất điện giữa chừng thì còn nguyên bản cũ.
+pub fn save(path: &Path, settings: &Settings) -> io::Result<()> {
+    let dir = path.parent().unwrap_or(Path::new("."));
+    std::fs::create_dir_all(dir)?;
+    let mut file = tempfile::NamedTempFile::new_in(dir)?; // chỉ chủ tài khoản đọc được
+    serde_json::to_writer_pretty(&mut file, settings)?;
+    file.write_all(b"\n")?;
+    file.as_file().sync_all()?;
+    file.persist(path)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn file(text: &str) -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::fs::write(&path, text).unwrap();
+        (dir, path)
+    }
+
+    #[test]
+    fn what_is_saved_comes_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("not/yet/there/settings.json");
+        assert_eq!(load(&path).unwrap().settings, Settings::default());
+        let changed = Settings {
+            language: Language::Vi,
+            start_at_login: true,
+            ..Settings::default()
+        };
+        save(&path, &changed).unwrap();
+        save(&path, &changed).unwrap(); // ghi đè tệp đang có, cả trên Windows
+        assert_eq!(load(&path).unwrap().settings, changed);
+    }
+
+    #[test]
+    fn a_broken_file_is_kept_aside_and_defaults_are_used() {
+        for text in [
+            "",
+            "{",
+            "[]",
+            r#"{"language":"klingon"}"#,
+            r#"{"startAtLogin":"yes"}"#,
+        ] {
+            let (_dir, path) = file(text);
+            let loaded = load(&path).unwrap();
+            assert_eq!(loaded.settings, Settings::default(), "{text}");
+            let copy = loaded.broken_copy.unwrap();
+            assert_eq!(std::fs::read_to_string(copy).unwrap(), text);
+            assert!(!path.exists());
+        }
+    }
+
+    #[test]
+    fn keys_from_a_newer_version_survive_a_save_by_this_one() {
+        let (_dir, path) = file(r#"{"version":9,"language":"en","talkKey":{"code":"F9"}}"#);
+        let mut settings = load(&path).unwrap().settings;
+        assert_eq!(settings.language, Language::En);
+        settings.start_at_login = true;
+        save(&path, &settings).unwrap();
+        let written: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(written["talkKey"]["code"], "F9");
+        assert_eq!(written["version"], 9);
+        assert_eq!(written["startAtLogin"], true);
+    }
+}

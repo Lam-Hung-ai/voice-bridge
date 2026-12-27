@@ -1,7 +1,7 @@
 //! Nơi duy nhất đọc biến môi trường.
 
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// ID của extension; chỉ nhận kết nối từ đúng nó, vì trang web bất kỳ cũng thử nối tới 127.0.0.1 được.
 const EXTENSION_ID: &str = "amhcioodpgpempepjkchdoaodfhaedjg";
@@ -40,10 +40,27 @@ impl Config {
     pub fn windows_file(&self) -> PathBuf {
         beside(&self.endpoint, ".windows")
     }
+
+    /// Trước 27/12/2026 dữ liệu nằm ở thư mục `webstt`. Chuyển sang chỗ mới một lần; chỗ mới đã có tệp thì không đụng tới.
+    /// Bản Python dự phòng vẫn ghi vào thư mục cũ, nên không xóa thư mục đó.
+    ///
+    /// Chỉ chuyển khi engine này dùng đúng chỗ mặc định: bài thử tự chọn chỗ khác, không được đụng dữ liệu thật.
+    pub fn move_old_data(&self) -> std::io::Result<()> {
+        let new = state_dir();
+        if self.stats != new.join(STATS) {
+            return Ok(());
+        }
+        let old = if cfg!(any(windows, target_os = "macos")) {
+            state_base()
+        } else {
+            home().join(".local/state") // bản cũ không xét XDG_STATE_HOME
+        };
+        move_files(&old.join("webstt"), &new)
+    }
 }
 
 /// `a/b.sock` + `.lock` -> `a/b.sock.lock`
-pub fn beside(path: &std::path::Path, suffix: &str) -> PathBuf {
+pub fn beside(path: &Path, suffix: &str) -> PathBuf {
     let mut s = path.as_os_str().to_owned();
     s.push(suffix);
     PathBuf::from(s)
@@ -82,19 +99,66 @@ fn private_dir() -> PathBuf {
     env::temp_dir()
 }
 
+/// Số đo và bản sao lưu ô nhập.
 pub fn stats_file() -> PathBuf {
-    if let Some(p) = var("WEBSTT_STATS") {
+    var("WEBSTT_STATS").map_or_else(|| state_dir().join(STATS), PathBuf::from)
+}
+
+pub fn settings_file() -> PathBuf {
+    if let Some(p) = var("VOICE_BRIDGE_SETTINGS") {
         return p.into();
     }
-    let home = env::home_dir().unwrap_or_else(env::temp_dir);
-    let state = if cfg!(windows) {
-        var("LOCALAPPDATA").map_or(home, PathBuf::from)
-    } else if cfg!(target_os = "macos") {
-        home.join("Library/Application Support")
+    let dir = if cfg!(any(windows, target_os = "macos")) {
+        app_data(var("APPDATA"))
     } else {
-        home.join(".local/state")
+        xdg("XDG_CONFIG_HOME", ".config")
     };
-    state.join("webstt/turns.jsonl")
+    dir.join(APP_DIR).join("settings.json")
+}
+
+const APP_DIR: &str = "voice-bridge";
+const STATS: &str = "turns.jsonl";
+pub const DRAFTS: &str = "o-nhap-cu.txt";
+
+fn home() -> PathBuf {
+    env::home_dir().unwrap_or_else(env::temp_dir)
+}
+
+/// `XDG_*` chỉ có nghĩa khi là đường dẫn tuyệt đối, theo đúng quy ước của XDG.
+fn xdg(name: &str, fallback: &str) -> PathBuf {
+    let chosen = var(name).map(PathBuf::from).filter(|p| p.is_absolute());
+    chosen.unwrap_or_else(|| home().join(fallback))
+}
+
+fn app_data(windows: Option<String>) -> PathBuf {
+    if cfg!(windows) {
+        windows.map_or_else(home, PathBuf::from)
+    } else {
+        home().join("Library/Application Support")
+    }
+}
+
+fn state_base() -> PathBuf {
+    if cfg!(any(windows, target_os = "macos")) {
+        app_data(var("LOCALAPPDATA"))
+    } else {
+        xdg("XDG_STATE_HOME", ".local/state")
+    }
+}
+
+fn state_dir() -> PathBuf {
+    state_base().join(APP_DIR)
+}
+
+fn move_files(from: &Path, to: &Path) -> std::io::Result<()> {
+    for name in [STATS, DRAFTS] {
+        let (old, new) = (from.join(name), to.join(name));
+        if old.exists() && !new.exists() {
+            std::fs::create_dir_all(to)?;
+            std::fs::rename(old, new)?;
+        }
+    }
+    Ok(())
 }
 
 /// Trình duyệt và profile để mở trang chat. `None` là để từng hệ điều hành tự chọn.
@@ -111,6 +175,31 @@ pub fn keep_visible() -> bool {
 
 pub fn suffix() -> String {
     env::var("WEBSTT_SUFFIX").unwrap_or_else(|_| " ".into())
+}
+
+#[cfg(test)]
+mod data_tests {
+    use super::*;
+
+    #[test]
+    fn old_data_moves_once_and_never_overwrites() {
+        let dir = tempfile::tempdir().unwrap();
+        let (old, new) = (dir.path().join("webstt"), dir.path().join("voice-bridge"));
+        move_files(&old, &new).unwrap();
+        assert!(!new.exists(), "máy mới: không tạo thư mục thừa");
+
+        std::fs::create_dir(&old).unwrap();
+        std::fs::write(old.join(STATS), "cũ").unwrap();
+        move_files(&old, &new).unwrap();
+        assert_eq!(std::fs::read_to_string(new.join(STATS)).unwrap(), "cũ");
+        assert!(!old.join(STATS).exists());
+
+        // Bản Python chạy lại sau đó, tạo tệp mới ở chỗ cũ.
+        std::fs::write(old.join(STATS), "python").unwrap();
+        move_files(&old, &new).unwrap();
+        assert_eq!(std::fs::read_to_string(new.join(STATS)).unwrap(), "cũ");
+        assert!(old.join(STATS).exists(), "không mất phần chưa chuyển");
+    }
 }
 
 #[cfg(all(test, target_os = "linux"))]

@@ -2,6 +2,7 @@
 
 use super::{Engine, number, private_append, text, within};
 use crate::Object;
+use crate::config::DRAFTS;
 use crate::turn::Fail;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -163,7 +164,7 @@ impl Engine {
 
     /// Chữ người dùng gõ dở trong ô nhập của trang chat: lưu lại trước khi trang dọn ô đó.
     fn save_draft(&self, host: &str, draft: &str) {
-        let path = self.config.stats.with_file_name("o-nhap-cu.txt");
+        let path = self.config.stats.with_file_name(DRAFTS);
         let written = private_append(&path).and_then(|mut f| writeln!(f, "--- {host}\n{draft}"));
         match written {
             Ok(()) => log!("· ô nhập có sẵn chữ, đã sao lưu vào {}", path.display()),
