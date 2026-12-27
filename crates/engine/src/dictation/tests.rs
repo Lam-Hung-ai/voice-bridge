@@ -28,6 +28,8 @@ struct Desk {
     pasted: SyncMutex<Vec<String>>,
     copied: SyncMutex<Vec<String>>,
     tell: SyncMutex<Option<Tell>>,
+    /// Các phím đang bị giữ cho ta.
+    watched: Arc<SyncMutex<Vec<String>>>,
     cancel_key_held: Arc<SyncMutex<bool>>,
 }
 
@@ -49,10 +51,15 @@ impl UserDesktop for Desk {
         self.copied.lock().unwrap().push(text.into());
         Ok(())
     }
-    fn watch_keys(&self, _: &Shortcut, tell: &Tell) -> Done<Box<dyn KeyWatch>> {
+    fn watch_keys(&self, talk: &Shortcut, tell: &Tell) -> Done<Box<dyn KeyWatch>> {
         tell(UserEvent::KeyStatus(KeyStatus::Ready));
         *self.tell.lock().unwrap() = Some(Arc::clone(tell));
-        Ok(Box::new(HeldKeys(Arc::clone(&self.cancel_key_held))))
+        self.watched.lock().unwrap().push(talk.to_string());
+        Ok(Box::new(HeldKeys {
+            cancel: Arc::clone(&self.cancel_key_held),
+            talk: talk.to_string(),
+            watched: Arc::clone(&self.watched),
+        }))
     }
     fn notify(&self, _: &str, _: &str, _: u32) -> Done<()> {
         Ok(())
@@ -62,11 +69,22 @@ impl UserDesktop for Desk {
     }
 }
 
-struct HeldKeys(Arc<SyncMutex<bool>>);
+struct HeldKeys {
+    cancel: Arc<SyncMutex<bool>>,
+    talk: String,
+    watched: Arc<SyncMutex<Vec<String>>>,
+}
 
 impl KeyWatch for HeldKeys {
     fn hold_cancel_key(&self, hold: bool) {
-        *self.0.lock().unwrap() = hold;
+        *self.cancel.lock().unwrap() = hold;
+    }
+}
+
+impl Drop for HeldKeys {
+    fn drop(&mut self) {
+        std::thread::sleep(Duration::from_millis(30)); // trả phím lại cho hệ thống cũng mất thời gian
+        self.watched.lock().unwrap().retain(|k| *k != self.talk);
     }
 }
 
@@ -740,6 +758,97 @@ async fn when_the_history_cannot_be_written_the_words_still_arrive() {
         b.until(|s| s.history.as_ref().is_some_and(|h| !h.failing))
             .await;
         assert_eq!(b.history().await[0].content, said());
+    })
+    .await;
+}
+
+// ---------- đổi cài đặt lúc đang chạy ----------
+
+fn with_key(key: &str) -> Settings {
+    let mut settings = Settings::default();
+    settings.talk_key = key.into();
+    settings
+}
+
+fn key_is(key: &str) -> impl Fn(&EngineState) -> bool {
+    move |s| {
+        let ready = |k: &TalkKeyState| k.shortcut == key && k.status == KeyStatus::Ready;
+        s.talk_key.as_ref().is_some_and(ready)
+    }
+}
+
+#[tokio::test]
+async fn a_new_talk_key_works_at_once_and_the_old_one_is_given_back() {
+    on_bench(async |b| {
+        let old = b.desk.tell.lock().unwrap().clone().unwrap();
+        b.press();
+        b.overlay(LISTENING).await;
+        ms(450).await;
+        // Đổi phím khi đang giữ phím cũ: micro phải đóng, câu đang nói không mất.
+        b.dictation.apply(&with_key("Ctrl+Alt+Space"));
+        b.until(key_is("Ctrl+Alt+Space")).await;
+        b.microphone_closes().await;
+        b.words_were(Place::Pasted).await;
+        assert_eq!(*b.desk.watched.lock().unwrap(), ["Ctrl+Alt+Space"]);
+
+        old(UserEvent::Press { at: Instant::now() });
+        ms(100).await;
+        assert_eq!(open_now(), 0, "phím cũ không còn tác dụng");
+        b.desk.pasted.lock().unwrap().clear();
+        b.speak().await;
+        b.words_were(Place::Pasted).await;
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn changing_the_key_many_times_ends_with_only_the_last_one() {
+    on_bench(async |b| {
+        for key in ["F10", "F11", "F9", "F8", "F9"] {
+            b.dictation.apply(&with_key(key));
+            ms(7).await;
+        }
+        ms(400).await;
+        b.until(key_is("F9")).await;
+        assert_eq!(*b.desk.watched.lock().unwrap(), ["F9"]);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn history_can_be_turned_off_and_on_again_while_running() {
+    on_bench(async |b| {
+        let keep = |keep_history| {
+            let mut settings = Settings::default();
+            settings.keep_history = keep_history;
+            settings
+        };
+        let kept_for =
+            |wanted| move |s: &EngineState| s.history.as_ref().is_some_and(|h| h.keep == wanted);
+        b.speak().await;
+        b.words_were(Place::Pasted).await;
+        assert_eq!(b.history().await.len(), 1);
+
+        // Tắt ngay khi đang nói: câu này vẫn ra chữ, nhưng không còn gì trên đĩa.
+        b.desk.pasted.lock().unwrap().clear();
+        b.press();
+        b.overlay(LISTENING).await;
+        ms(300).await;
+        b.dictation.apply(&keep(KeepHistory::Nothing));
+        b.until(kept_for(KeepHistory::Nothing)).await;
+        ms(200).await;
+        b.release();
+        b.words_were(Place::Pasted).await;
+        ms(50).await;
+        assert!(!b.data.join("history").exists());
+        b.overlay(Overlay::Hidden).await;
+
+        b.dictation.apply(&keep(KeepHistory::OneDay));
+        b.until(kept_for(KeepHistory::OneDay)).await;
+        b.desk.pasted.lock().unwrap().clear();
+        b.speak().await;
+        b.words_were(Place::Pasted).await;
+        assert_eq!(b.history().await.len(), 1);
     })
     .await;
 }

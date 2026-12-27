@@ -3,22 +3,17 @@
 use serde::{Deserialize, Serialize};
 use tauri::State;
 use tokio::sync::watch;
+use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_engine::Fail;
 use voice_bridge_engine::client::Client;
 use voice_bridge_engine::dictation::Command;
 use voice_bridge_engine::history::{EntryId, HistoryPage};
-use voice_bridge_engine::settings::InterfaceLanguage;
 use voice_bridge_engine::state::EngineView;
 
 /// Trạng thái lúc này. Các lần đổi sau đó tới bằng sự kiện `engine-view`.
 #[tauri::command]
 pub fn engine_view(views: State<'_, watch::Receiver<EngineView>>) -> EngineView {
     views.borrow().clone()
-}
-
-#[tauri::command]
-pub fn interface_language(language: State<'_, InterfaceLanguage>) -> InterfaceLanguage {
-    *language
 }
 
 /// Những gì nút trên khung nổi làm được. Nhấn và nhả phím không đi qua giao diện.
@@ -36,11 +31,17 @@ pub struct CommandError {
     code: &'static str,
 }
 
+impl From<ErrorCode> for CommandError {
+    fn from(code: ErrorCode) -> Self {
+        Self {
+            code: code.as_str(),
+        }
+    }
+}
+
 impl From<Fail> for CommandError {
     fn from(e: Fail) -> Self {
-        Self {
-            code: e.code.as_str(),
-        }
+        e.code.into()
     }
 }
 

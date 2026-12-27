@@ -8,6 +8,7 @@
 )]
 
 use serde_json::{Value, json};
+use std::path::Path;
 use std::sync::mpsc;
 use std::time::Duration;
 use tauri::ipc::{CallbackFn, InvokeBody};
@@ -16,13 +17,18 @@ use tauri::webview::InvokeRequest;
 use tauri::{App, Listener, Manager};
 use tokio::sync::watch;
 use voice_bridge_engine::client::Client;
-use voice_bridge_engine::settings::InterfaceLanguage;
+use voice_bridge_engine::settings::Settings;
 use voice_bridge_engine::state::EngineView;
-use voice_bridge_lib::{assemble, connect_interface};
+use voice_bridge_lib::{Preferences, assemble, connect_interface};
 
 const VIEWS: &str = include_str!("../../tests/contract/engine-view.json");
 
+/// Không bài thử nào được đọc hay ghi cài đặt thật.
 fn app() -> (App<MockRuntime>, watch::Sender<EngineView>) {
+    app_with_settings(&std::env::temp_dir().join("voice-bridge-interface-test/settings.json"))
+}
+
+fn app_with_settings(file: &Path) -> (App<MockRuntime>, watch::Sender<EngineView>) {
     let app = assemble(mock_builder())
         .build(tauri::generate_context!())
         .unwrap();
@@ -30,7 +36,8 @@ fn app() -> (App<MockRuntime>, watch::Sender<EngineView>) {
     // Không có engine nào ở đây: lệnh gửi đi phải thành mã lỗi, không treo.
     let nowhere = std::env::temp_dir().join("voice-bridge-interface-test.sock");
     let client = Client::new(nowhere);
-    connect_interface(app.handle(), views, client, InterfaceLanguage::Vi);
+    let preferences = Preferences::new(file.into(), Settings::default(), Some("vi-VN".into()));
+    connect_interface(app.handle(), views, client, preferences);
     (app, send)
 }
 
@@ -81,7 +88,71 @@ fn every_change_reaches_the_interface_and_can_be_asked_for() {
 #[test]
 fn the_interface_is_told_which_language_to_use() {
     let (app, _engine) = app();
-    assert_eq!(call(&app, "main", "interface_language"), Ok("vi".into()));
+    for window in ["main", "overlay"] {
+        assert_eq!(call(&app, window, "interface_language"), Ok("vi".into()));
+    }
+}
+
+fn change(app: &App<MockRuntime>, kind: &str, value: Value) -> Result<Value, Value> {
+    let change = json!({"change": {"kind": kind, "value": value}});
+    call_with(app, "main", "change_preferences", change)
+}
+
+#[test]
+fn a_change_is_written_shown_and_told_to_every_window() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("settings.json");
+    let (app, _engine) = app_with_settings(&file);
+    let (heard, events) = mpsc::channel();
+    app.listen_any("interface-language", move |e| {
+        heard.send(e.payload().to_owned()).unwrap();
+    });
+    for (kind, value) in [
+        ("language", json!("en")),
+        ("talkKey", json!("ctrl + alt+space")),
+        ("keepHistory", json!("oneDay")),
+    ] {
+        assert_eq!(change(&app, kind, value), Ok(Value::Null), "{kind}");
+    }
+    let shown = json!({"language": "en", "talkKey": "Ctrl+Alt+Space", "keepHistory": "oneDay", "startAtLogin": false});
+    assert_eq!(call(&app, "main", "preferences"), Ok(shown));
+    assert_eq!(
+        events.recv_timeout(Duration::from_secs(5)).unwrap(),
+        "\"en\""
+    );
+    assert_eq!(call(&app, "overlay", "interface_language"), Ok("en".into()));
+    let written: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    assert_eq!(written["talkKey"], "Ctrl+Alt+Space");
+    assert_eq!(written["keepHistory"], "oneDay");
+}
+
+#[test]
+fn a_change_that_cannot_be_used_or_saved_changes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let blocked = dir.path().join("a-file");
+    std::fs::write(&blocked, "").unwrap();
+    let (app, _engine) = app_with_settings(&blocked.join("settings.json"));
+    let before = call(&app, "main", "preferences").unwrap();
+    for (kind, value, code) in [
+        ("talkKey", json!("a"), "BAD_SHORTCUT"),
+        ("talkKey", json!("F9\" }) os.execute("), "BAD_SHORTCUT"),
+        ("talkKey", json!("F10"), "SETTINGS_NOT_SAVED"),
+        ("startAtLogin", json!(true), "UNSUPPORTED"), // cửa sổ giả không có phần này
+    ] {
+        assert_eq!(change(&app, kind, value), Err(json!({"code": code})));
+    }
+    let odd = change(&app, "keepHistory", json!("forEver")).unwrap_err();
+    assert!(odd.to_string().contains("unknown variant"), "{odd}");
+    assert_eq!(call(&app, "main", "preferences"), Ok(before));
+}
+
+#[test]
+fn the_overlay_cannot_read_or_change_the_settings() {
+    let (app, _engine) = app();
+    for command in ["preferences", "change_preferences"] {
+        let e = call(&app, "overlay", command).unwrap_err();
+        assert!(e.to_string().contains("not allowed"), "{e}");
+    }
 }
 
 #[test]

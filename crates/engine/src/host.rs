@@ -81,7 +81,7 @@ async fn keep_running(
 ) {
     let mut last_reason = String::new();
     loop {
-        match Server::bind(config.clone()).await {
+        match Server::bind(config.up_to_date()).await {
             Ok(server) => {
                 let pages = ChatPages::new(client.clone(), desktop::detect(), config);
                 let stop = async {

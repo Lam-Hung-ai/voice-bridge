@@ -2,6 +2,13 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 27/12/2026: màn hình cài đặt
+
+- **Trước:** muốn đổi phím, ngôn ngữ hay thời hạn lịch sử phải sửa tệp JSON rồi mở lại ứng dụng.
+- **Đã đổi:** cửa sổ chính có phần Cài đặt: phím nói (bấm phím mới để đổi), ngôn ngữ, giữ lịch sử, khởi động cùng máy. Đổi là có tác dụng ngay, kể cả ở khay và khung nổi. Tắt lịch sử thì hỏi lại, vì việc đó xóa hết câu cũ.
+- **Bài thử bắt được:** đổi phím khi đang giữ phím cũ thì phím mới không ăn trong 1,2 giây đầu, vì bị coi là phím cũ lặp lại.
+- **Đã thử:** `cargo e2e keys` có thêm phép đổi phím lúc đang chạy; bấm phím thật qua Hyprland trong cửa sổ ứng dụng. **Chưa thử:** Windows, macOS.
+
 ## 27/12/2026: không mất câu — lịch sử, thử lại, khôi phục
 
 Extension không đổi, vẫn là 0.27.0.

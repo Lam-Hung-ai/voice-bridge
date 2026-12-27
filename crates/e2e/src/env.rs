@@ -534,6 +534,18 @@ impl<'a> Env<'a> {
             .push((name.to_owned(), Some(value.to_owned())));
     }
 
+    /// Ghi tệp cài đặt của nhóm này, như giao diện ghi.
+    pub fn write_settings(&self, settings: &Value) -> Res {
+        Ok(std::fs::write(
+            self.path("settings.json"),
+            settings.to_string(),
+        )?)
+    }
+
+    pub fn unset(&mut self, name: &str) {
+        self.cli.vars.push((name.to_owned(), None));
+    }
+
     pub fn devtools_port(&self) -> u16 {
         self.devtools
     }

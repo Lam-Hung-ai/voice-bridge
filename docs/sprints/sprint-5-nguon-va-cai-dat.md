@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Trạng thái | Chưa bắt đầu |
+| Trạng thái | Đang làm |
 | Phụ thuộc | S2-DOC-01, S2-RUST-07, S2-RUST-08 |
 | Chạy song song với | S3, S4 |
 | Vùng mã | `ext/` (sau khi S1 nộp Store), `crates/core/src/sources.rs`, phần cửa sổ chat của `crates/engine/src/desktop/`, phần nguồn tách từ `engine.rs`, `src/features/sources/` và `src/features/settings/` (mới) |
@@ -18,7 +18,7 @@ Firefox, vì cách đưa âm thanh vào trang chỉ có ở Chromium. Hai tài k
 
 | Mã | Việc | Nghiệm thu | Trạng thái |
 |---|---|---|---|
-| S5-RUST-01 | Tự tìm **trình duyệt và profile** trên máy. Chỉ đọc tên, không đọc mật khẩu hay cookie | Bài thử với thư mục cấu hình giả của cả ba hệ | ☐ |
+| S5-RUST-01 | Tự tìm **trình duyệt và profile** trên máy. Chỉ đọc tên, không đọc mật khẩu hay cookie | Bài thử với thư mục cấu hình giả của cả ba hệ | ☑ |
 | S5-RUST-02 | Nhận đúng cửa sổ của Chrome, Chromium, Brave (L-22) | Mỗi trình duyệt mở, ẩn, đóng được cửa sổ chat | ☐ |
 | S5-RUST-03 | Nhớ nguồn theo bộ ba (trình duyệt, profile, trang), nhận ra nhau bằng mã trong địa chỉ mở trang (L-07, L-08) | Cùng trang ở hai profile: lệnh tới đúng cái đã chọn; chương trình khác giả làm extension thì bị từ chối | ☐ |
 | S5-RUST-04 | Bốn trạng thái nguồn, một chính một dự phòng. Phân biệt "chưa đăng nhập" với "trang đổi giao diện" | | ☐ |
@@ -27,7 +27,7 @@ Firefox, vì cách đưa âm thanh vào trang chỉ có ở Chromium. Hai tài k
 | S5-EXT-01 | Từ khóa nhận nút gửi từ ứng dụng sang extension (L-11). Trang dùng ngôn ngữ chưa hỗ trợ thì nói rõ (L-23) | Không nới lỏng `danger()`, `stopBtn()`, `find()`; từ khóa sai không làm bấm nhầm nút gửi | ☐ |
 | S5-UI-01 | Màn hình "Bạn đang dùng Claude ở đâu?", trình duyệt và profile chung một danh sách; dẫn cài extension vào đúng profile đã chọn | | ☐ |
 | S5-UI-02 | Màn hình đầu nói rõ, và người dùng phải đồng ý: giọng nói được gửi tới trang chat, nhà cung cấp có thể hạn chế tài khoản dùng kiểu này (RR-08) | Chưa đồng ý thì không mở micro | ☐ |
-| S5-UI-03 | Bốn mục cài đặt: Nguồn, Phím và micro, Chung, Lịch sử | Đủ tiếng Việt và tiếng Anh, dùng được bằng bàn phím | ☐ |
+| S5-UI-03 | Bốn mục cài đặt: Nguồn, Phím và micro, Chung, Lịch sử | Đủ tiếng Việt và tiếng Anh, dùng được bằng bàn phím | ☐ Đã xong phím nói, ngôn ngữ, giữ lịch sử, khởi động cùng máy, lịch sử. Còn nguồn, chọn micro, vị trí khung nổi |
 
 Mục "Phím" cần cách kiểm phím của S3, mục "Lịch sử" cần màn hình của S4. Hai phần đó chưa xong thì làm các mục khác trước.
 
@@ -55,6 +55,8 @@ Cột Windows và macOS là cách dự kiến, chưa thử.
 
 | Ngày | Việc | Mã |
 |---|---|---|
+| 27/12/2026 | Đổi cài đặt là dùng được ngay, không chạy lại engine: giao diện ghi tệp rồi gửi `applySettings`, engine đọc lại tệp | S5-UI-03 |
+| 27/12/2026 | Tìm trình duyệt và profile cho cả ba hệ, thử được cả ba trên một máy nhờ tách chỗ để tệp ra khỏi cách tìm | S5-RUST-01 |
 
 ## Tổng kết
 Chưa đóng.

@@ -87,6 +87,11 @@ impl Client {
         self.send(&request).await.map(drop)
     }
 
+    /// Tệp cài đặt vừa đổi: engine đang chạy đọc lại và dùng ngay.
+    pub async fn apply_settings(&self) -> Result<(), Fail> {
+        self.send(&json!({"op": "applySettings"})).await.map(drop)
+    }
+
     /// Một trang lịch sử, mới nhất trước. `before`: câu cuối của trang trước.
     pub async fn history(&self, before: Option<EntryId>) -> Result<HistoryPage, Fail> {
         let request = json!({"op": "history", "before": before});

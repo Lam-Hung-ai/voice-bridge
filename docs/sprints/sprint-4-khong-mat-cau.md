@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Trạng thái | Xong mã, chờ dùng thử |
+| Trạng thái | Đã gộp vào `main` (PR #13), chờ dùng thử |
 | Phụ thuộc | S2-DOC-01, S2-RUST-08 |
 | Chạy song song với | S3, S5 |
 | Vùng mã | Kho lịch sử trong `crates/engine/` (mới), phần thu và giữ bản thu, `src/features/history/` (mới) |

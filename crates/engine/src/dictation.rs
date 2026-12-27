@@ -8,6 +8,7 @@ use crate::config;
 use crate::desktop::{KeyWatch, SleepWatch, Tell, UserDesktop, UserEvent, WindowId};
 use crate::engine::Engine;
 use crate::history::EntryId;
+use crate::settings::Settings;
 use crate::state::{KeyStatus, Notice, Overlay, TalkKeyState};
 use crate::turn::{Fail, Turn};
 use serde_json::Value;
@@ -20,6 +21,7 @@ use tokio::sync::{Mutex, Notify};
 use tokio::task::{spawn_blocking, spawn_local};
 use tokio::time::{sleep, sleep_until};
 use voice_bridge_core::error_code::ErrorCode;
+use voice_bridge_core::shortcut::Shortcut;
 use voice_bridge_core::talk_key::{Action, Input, TalkKey};
 
 /// Bao lâu xem lại một lần, trong lúc thu, màn hình có bị khóa hay máy vừa ngủ không.
@@ -68,6 +70,8 @@ impl Command {
 /// Thứ vào hàng đợi, kèm lúc nó thật sự xảy ra.
 enum Message {
     User(UserEvent),
+    /// Từ nguồn phím thứ mấy, xem `keys_id`.
+    Key(u64, UserEvent),
     Command(Command, Instant),
 }
 
@@ -104,7 +108,12 @@ pub struct Dictation {
     hints_left: Cell<u32>,
     /// Số lượt chưa xong.
     unfinished: Cell<usize>,
+    talk_key: RefCell<Option<Shortcut>>,
     keys: RefCell<Option<Box<dyn KeyWatch>>>,
+    /// Tăng mỗi lần đổi phím nói, để bỏ qua tin tới muộn từ phím cũ.
+    keys_id: Cell<u64>,
+    /// Đổi phím lần lượt: nghe phím mới khi phím cũ chưa trả xong thì có thể tự thấy phím đó "đã có chủ".
+    switching: Mutex<()>,
     sleep: RefCell<Option<SleepWatch>>,
     /// Hai câu xong gần nhau thì dán lần lượt.
     pasting: Mutex<()>,
@@ -127,13 +136,19 @@ impl Dictation {
             message_id: Cell::new(0),
             hints_left: Cell::new(HINTS),
             unfinished: Cell::new(0),
+            talk_key: RefCell::new(engine.config.talk_key.clone()),
             keys: RefCell::default(),
+            keys_id: Cell::new(0),
+            switching: Mutex::new(()),
             sleep: RefCell::default(),
             pasting: Mutex::new(()),
             wake: Notify::new(),
         });
         spawn_local(Rc::clone(&this).run(inbox));
-        spawn_local(Rc::clone(&this).listen_to_the_desktop());
+        if this.talk_key.borrow().is_some() {
+            this.watch_for_sleep();
+        }
+        spawn_local(Rc::clone(&this).listen_to_the_keyboard());
         spawn_local(Rc::clone(&this).offer_recovery());
         this
     }
@@ -147,18 +162,55 @@ impl Dictation {
         let _ = self.queue.send(message); // hàng đợi sống lâu bằng `self`
     }
 
-    async fn listen_to_the_desktop(self: Rc<Self>) {
+    /// Dùng cài đặt mới ngay, không phải chạy lại engine.
+    pub fn apply(self: &Rc<Self>, settings: &Settings) {
+        self.engine.history.set_keep(settings.keep_history);
+        let talk = config::talk_key(settings);
+        if *self.talk_key.borrow() == talk {
+            return;
+        }
+        self.interrupted(); // đang giữ phím cũ thì lần nhả sẽ không bao giờ tới
+        self.key.take(); // và lần nhấn phím mới không phải là phím cũ lặp lại
+        self.talk_key.replace(talk);
+        spawn_local(Rc::clone(self).listen_to_the_keyboard());
+    }
+
+    fn watch_for_sleep(&self) {
+        if self.sleep.borrow().is_some() {
+            return;
+        }
         let queue = self.queue.clone();
         let tell: Tell = Arc::new(move |event| {
             let _ = queue.send(Message::User(event)); // engine đã tắt thì không còn ai cần nghe
         });
-        let Some(talk) = self.engine.config.talk_key.clone() else {
-            return;
+        self.sleep.replace(Some(SleepWatch::start(&tell)));
+    }
+
+    /// Trả phím cũ lại cho hệ thống rồi mới nghe phím mới.
+    async fn listen_to_the_keyboard(self: Rc<Self>) {
+        let id = self.keys_id.get() + 1;
+        self.keys_id.set(id);
+        let _in_turn = self.switching.lock().await;
+        if self.keys_id.get() != id {
+            return; // vừa đổi thêm lần nữa
+        }
+        let old = self.keys.take();
+        let talk = self.talk_key.borrow().clone();
+        let Some(talk) = talk else {
+            self.engine.show(|shown| shown.talk_key = None);
+            return drop(spawn_blocking(|| drop(old)).await);
         };
         self.show_key(KeyStatus::Starting);
-        self.sleep.replace(Some(SleepWatch::start(&tell)));
+        let queue = self.queue.clone();
+        let tell: Tell = Arc::new(move |event| {
+            let _ = queue.send(Message::Key(id, event));
+        });
         let desktop = Arc::clone(&self.desktop);
-        match spawn_blocking(move || desktop.watch_keys(&talk, &tell)).await {
+        let watch = move || {
+            drop(old);
+            desktop.watch_keys(&talk, &tell)
+        };
+        match spawn_blocking(watch).await {
             Ok(Ok(keys)) => drop(self.keys.replace(Some(keys))),
             Ok(Err(e)) => {
                 log::warn!("không nghe được phím nói: {e}");
@@ -186,6 +238,10 @@ impl Dictation {
 
     fn receive(self: &Rc<Self>, message: Message) {
         match message {
+            Message::Key(id, event) if id == self.keys_id.get() => {
+                self.receive(Message::User(event));
+            }
+            Message::Key(..) => {}
             Message::User(UserEvent::Press { at }) => self.input(Input::Press, at),
             Message::User(UserEvent::Release { at }) => self.input(Input::Release, at),
             Message::User(UserEvent::Cancel { at }) => self.input(Input::Cancel, at),
@@ -496,8 +552,8 @@ impl Dictation {
     }
 
     fn show_key(&self, status: KeyStatus) {
-        let shortcut = self.engine.config.talk_key.as_ref();
-        let talk_key = shortcut.map(|s| TalkKeyState {
+        let shortcut = self.talk_key.borrow();
+        let talk_key = shortcut.as_ref().map(|s| TalkKeyState {
             shortcut: s.to_string(),
             status,
         });

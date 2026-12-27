@@ -40,6 +40,20 @@ export interface Messages {
     draft: (site: string) => string;
     seconds: (seconds: number) => string;
   };
+  settings: {
+    title: string;
+    change: string;
+    cancel: string;
+    talkKey: string;
+    pressKeys: string;
+    language: string;
+    languages: Record<"system" | "vi" | "en", string>;
+    keepHistory: string;
+    keep: Record<HistoryState["keep"], string>;
+    eraseWarning: string;
+    erase: string;
+    startAtLogin: string;
+  };
   listening: string;
   processing: string;
   statusLabel: string;
@@ -108,6 +122,26 @@ const en: Messages = {
     draft: (site) => `Text that was already in the ${site} message box`,
     seconds: (seconds) => `${String(seconds)} s of speech`,
   },
+  settings: {
+    title: "Settings",
+    change: "Change",
+    cancel: "Cancel",
+    talkKey: "Talk key",
+    pressKeys: "Press the new key…",
+    language: "Language",
+    languages: { system: "Same as the system", vi: "Tiếng Việt", en: "English" },
+    keepHistory: "Keep history",
+    keep: {
+      nothing: "Do not keep",
+      oneDay: "1 day",
+      fourteenDays: "14 days",
+      forever: "Forever",
+    },
+    eraseWarning:
+      "Everything in your history is deleted now. From then on nothing you say is saved, so an unfinished sentence cannot be recovered.",
+    erase: "Delete and turn off",
+    startAtLogin: "Start when I sign in",
+  },
   listening: "Listening",
   processing: "Turning speech into text",
   statusLabel: "Status",
@@ -154,6 +188,9 @@ const en: Messages = {
     PAGE_FAILED: "The chat page failed.",
     HISTORY_UNAVAILABLE: "The history could not be opened.",
     RECORDING_GONE: "The recording of this sentence has been deleted, so it cannot be tried again.",
+    BAD_SHORTCUT:
+      "That key cannot be the talk key. Use a function key such as F9, or add Ctrl, Alt or Super.",
+    SETTINGS_NOT_SAVED: "The settings could not be saved. The disk may be full.",
     UNSUPPORTED: "This is not supported on your system yet.",
     DESKTOP_FAILED: "The system refused to open the window or to paste the text.",
     FILE_UNREADABLE: "The audio file could not be read.",
@@ -219,6 +256,26 @@ const vi: Messages = {
     draft: (site) => `Chữ có sẵn trong ô nhập của ${site}`,
     seconds: (seconds) => `${String(seconds)} giây nói`,
   },
+  settings: {
+    title: "Cài đặt",
+    change: "Đổi",
+    cancel: "Thôi",
+    talkKey: "Phím nói",
+    pressKeys: "Hãy bấm phím mới…",
+    language: "Ngôn ngữ",
+    languages: { system: "Theo hệ thống", vi: "Tiếng Việt", en: "English" },
+    keepHistory: "Giữ lịch sử",
+    keep: {
+      nothing: "Không lưu",
+      oneDay: "1 ngày",
+      fourteenDays: "14 ngày",
+      forever: "Mãi mãi",
+    },
+    eraseWarning:
+      "Mọi câu trong lịch sử sẽ bị xóa ngay. Từ đó không có gì bạn nói được lưu, nên không khôi phục được câu đang nói dở.",
+    erase: "Xóa và tắt lịch sử",
+    startAtLogin: "Khởi động cùng máy",
+  },
   listening: "Đang nghe",
   processing: "Đang chuyển thành chữ",
   statusLabel: "Trạng thái",
@@ -265,6 +322,9 @@ const vi: Messages = {
     PAGE_FAILED: "Trang chat bị lỗi.",
     HISTORY_UNAVAILABLE: "Không mở được lịch sử.",
     RECORDING_GONE: "Bản thu của câu này đã bị xóa nên không thử lại được.",
+    BAD_SHORTCUT:
+      "Không dùng phím đó làm phím nói được. Hãy chọn phím chức năng như F9, hoặc bấm kèm Ctrl, Alt hay Super.",
+    SETTINGS_NOT_SAVED: "Không ghi được cài đặt. Có thể đĩa đã đầy.",
     UNSUPPORTED: "Hệ điều hành của bạn chưa được hỗ trợ việc này.",
     DESKTOP_FAILED: "Hệ thống không cho mở cửa sổ hoặc dán chữ.",
     FILE_UNREADABLE: "Không đọc được tệp âm thanh.",

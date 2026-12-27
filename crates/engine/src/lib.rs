@@ -4,6 +4,7 @@
 //!
 //! Nhật ký đi qua `log`; chương trình gọi quyết định ghi ở đâu. Không bao giờ đưa nội dung nói vào nhật ký, trừ mức `trace`.
 
+pub mod browsers;
 pub mod chat_pages;
 pub mod client;
 pub mod config;

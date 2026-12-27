@@ -59,6 +59,11 @@ codes! {
     HistoryUnavailable = "HISTORY_UNAVAILABLE",
     /// Câu này hoặc bản thu của nó đã quá hạn và bị xóa.
     RecordingGone = "RECORDING_GONE",
+    // ---------- cài đặt ----------
+    /// Tổ hợp phím không dùng làm phím nói được, ví dụ một chữ cái đứng một mình.
+    BadShortcut = "BAD_SHORTCUT",
+    /// Không ghi được tệp cài đặt.
+    SettingsNotSaved = "SETTINGS_NOT_SAVED",
     // ---------- khác ----------
     Unsupported = "UNSUPPORTED",
     DesktopFailed = "DESKTOP_FAILED",

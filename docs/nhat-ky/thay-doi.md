@@ -15,3 +15,4 @@ Ghi khi đổi phạm vi, thứ tự, hoặc **thứ sprint khác đang dựa v�
 | TD-S4-02 | 27/12/2026 | `Config::with_talk_key` đổi thành `with_settings`: nhận cả phím nói và thời hạn giữ lịch sử. Cài đặt có khóa mới `keepHistory` | Cùng lấy từ một tệp | S5 |
 | TD-S4-03 | 27/12/2026 | `drafts.txt` không còn được ghi; bản nháp vào lịch sử với `kind` là `draft` | L-10 | S6 |
 | TD-S4-04 | 27/12/2026 | Giao diện theo dõi engine bằng `useEngineView()` trong `src/shared/ipc/` | Hai màn hình cùng dùng | S5 |
+| TD-S5-01 | 27/12/2026 | Lệnh socket mới `applySettings`. `Config` có thêm `settings_file`; phím nói đang dùng nằm ở `Dictation`, `Config::talk_key` chỉ còn là giá trị lúc mới chạy. Mã lỗi mới `BAD_SHORTCUT`, `SETTINGS_NOT_SAVED` | Đổi cài đặt lúc đang chạy | S6, S7 |

@@ -145,7 +145,7 @@ fn without_one_tear(heard: &str) -> String {
 }
 
 fn keep_nothing(e: &Env) -> Res {
-    std::fs::write(e.path("settings.json"), r#"{"keepHistory": "nothing"}"#)?;
+    e.write_settings(&json!({"keepHistory": "nothing"}))?;
     e.stop_daemon("-TERM")?;
     e.start_daemon()?;
     e.wait_tabs()?;

@@ -1,7 +1,7 @@
 //! Nơi duy nhất đọc biến môi trường.
 
 use crate::history;
-use crate::settings::{KeepHistory, Settings};
+use crate::settings::{self, KeepHistory, Settings};
 use std::env;
 use std::path::{Path, PathBuf};
 use voice_bridge_core::shortcut::Shortcut;
@@ -23,7 +23,9 @@ pub struct Config {
     pub extension_dir: Option<PathBuf>,
     pub tail_frames: usize,
     pub trail_ms: Option<usize>,
-    /// Phím nói engine tự nghe. `None`: chỉ nghe lệnh, ví dụ trong bài thử.
+    /// Nơi đọc lại cài đặt khi giao diện báo là đã đổi.
+    pub settings_file: PathBuf,
+    /// Phím nói lúc mới chạy. `None`: chỉ nghe lệnh, ví dụ trong bài thử.
     pub talk_key: Option<Shortcut>,
     /// `None`: engine này không giữ lịch sử và không đụng tới lịch sử có sẵn, ví dụ trong bài thử.
     pub keep_history: Option<KeepHistory>,
@@ -43,21 +45,27 @@ impl Config {
             extension_dir: var("WEBSTT_EXT").map(PathBuf::from),
             tail_frames: var("WEBSTT_TAIL").and_then(|v| v.parse().ok()).unwrap_or(2),
             trail_ms: var("WEBSTT_TRAIL").and_then(|v| v.parse().ok()),
+            settings_file: settings_file(),
             talk_key: None,
             keep_history: None,
             notify: false,
         }
     }
 
-    /// Nghe phím nói và giữ lịch sử như người dùng chọn. `VOICE_BRIDGE_TALK_KEY` thay cho phím trong cài đặt; đặt rỗng là
-    /// không nghe phím nào.
+    /// Nghe phím nói và giữ lịch sử như người dùng chọn.
     pub fn with_settings(mut self, settings: &Settings) -> Self {
         self.keep_history = Some(settings.keep_history);
-        self.talk_key = match env::var("VOICE_BRIDGE_TALK_KEY") {
-            Err(_) => settings.shortcut(),
-            Ok(chosen) => chosen.parse().ok(),
-        };
+        self.talk_key = talk_key(settings);
         self
+    }
+
+    /// Như lúc mới chạy, nhưng theo cài đặt của lúc này. Không đọc được thì giữ cài đặt đang có.
+    pub fn up_to_date(&self) -> Self {
+        let follows_settings = self.keep_history.is_some();
+        match settings::load(&self.settings_file) {
+            Ok(loaded) if follows_settings => self.clone().with_settings(&loaded.settings),
+            _ => self.clone(),
+        }
     }
 
     pub fn history_dir(&self) -> PathBuf {
@@ -83,6 +91,14 @@ impl Config {
             home().join(".local/state") // bản cũ không xét XDG_STATE_HOME
         };
         move_files(&old.join("webstt"), &new)
+    }
+}
+
+/// `VOICE_BRIDGE_TALK_KEY` thay cho phím trong cài đặt; đặt rỗng là không nghe phím nào.
+pub fn talk_key(settings: &Settings) -> Option<Shortcut> {
+    match env::var("VOICE_BRIDGE_TALK_KEY") {
+        Err(_) => settings.shortcut(),
+        Ok(chosen) => chosen.parse().ok(),
     }
 }
 
