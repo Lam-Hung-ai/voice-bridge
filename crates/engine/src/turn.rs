@@ -8,33 +8,42 @@ use std::rc::Rc;
 use std::time::Instant;
 use tokio::sync::{Notify, watch};
 use voice_bridge_core::audio::Recording;
+use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_core::pacer::Pacer;
 
 /// Lượt nói không thành. `retry`: đáng thử lại, trên trang này hoặc trang khác.
 #[derive(Debug, Clone)]
 pub struct Fail {
+    pub code: ErrorCode,
+    /// Chi tiết cho nhật ký và dòng lệnh. Giao diện không đọc câu này.
     pub message: String,
     pub retry: bool,
 }
 
 impl Fail {
-    pub fn new(message: impl Into<String>) -> Self {
+    pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
         Self {
+            code,
             message: message.into(),
             retry: false,
         }
     }
 
-    pub fn retry(message: impl Into<String>) -> Self {
+    pub fn retry(code: ErrorCode, message: impl Into<String>) -> Self {
         Self {
-            message: message.into(),
             retry: true,
+            ..Self::new(code, message)
         }
     }
-}
 
-pub fn error(message: impl Into<String>) -> Object {
-    object(json!({"type": "error", "error": message.into()}))
+    pub fn to_object(&self) -> Object {
+        let mut o =
+            object(json!({"type": "error", "code": self.code.as_str(), "error": self.message}));
+        if self.retry {
+            o.insert("retry".into(), json!(true));
+        }
+        o
+    }
 }
 
 pub fn object(v: Value) -> Object {
@@ -55,6 +64,9 @@ pub enum Mode {
 }
 
 pub struct Turn {
+    pub id: u64,
+    /// Đánh thức nơi báo trạng thái cho giao diện.
+    changed: Rc<Notify>,
     pub plan: Vec<String>,
     pub file: Option<PathBuf>,
     pub mode: Mode,
@@ -73,17 +85,17 @@ pub struct Turn {
 }
 
 impl Turn {
-    pub fn new(plan: Vec<String>, file: Option<PathBuf>, mode: Mode) -> Self {
-        Self::replay(plan, file, mode, Rc::new(RefCell::new(Recording::new())))
-    }
-
-    pub fn replay(
+    pub fn new(
+        id: u64,
+        changed: Rc<Notify>,
         plan: Vec<String>,
         file: Option<PathBuf>,
         mode: Mode,
         recording: Rc<RefCell<Recording>>,
     ) -> Self {
         Self {
+            id,
+            changed,
             plan,
             file,
             mode,
@@ -104,6 +116,7 @@ impl Turn {
     pub fn end(&self) {
         if self.stopped_at.get().is_none() {
             self.stopped_at.set(Some(Instant::now()));
+            self.changed.notify_one();
         }
     }
 
@@ -140,6 +153,7 @@ impl Turn {
         );
         self.result.send_replace(Some(r));
         self.ready.send_replace(true);
+        self.changed.notify_one();
     }
 
     pub fn outcome(&self) -> Option<Object> {
@@ -153,7 +167,7 @@ impl Turn {
             .await
             .ok()
             .and_then(|r| r.clone())
-            .unwrap_or_else(|| error("lượt nói bị bỏ dở"))
+            .unwrap_or_else(|| Fail::new(ErrorCode::Internal, "lượt nói bị bỏ dở").to_object())
     }
 
     pub async fn wait_ready(&self) {

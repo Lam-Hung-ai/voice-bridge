@@ -2,7 +2,7 @@
 
 use super::{Engine, flag, millis, number, private_append, text, within};
 use crate::Object;
-use crate::turn::{Attempt, Fail, Mode, Turn, error};
+use crate::turn::{Attempt, Fail, Mode, Turn};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use serde_json::{Value, json};
@@ -13,6 +13,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::task::spawn_local;
 use tokio::time::{sleep, timeout};
 use voice_bridge_core::audio::{FRAME_MS, FRAME_SAMPLES, Frame};
+use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_core::pacer::{Pacer, Progress};
 use voice_bridge_core::sources::trail_ms;
 use voice_bridge_core::text::{drop_final_stop, looks_cut, single_line};
@@ -90,7 +91,7 @@ impl Engine {
         if t.stopped_at.get().is_none() {
             t.wait_ready().await; // chưa có micro thì đừng đụng tới trang
         }
-        let mut last_error = String::new();
+        let mut last_error = Fail::new(ErrorCode::NoChatPage, "chưa mở trang nào");
         let mut empty = 0;
         let same_site = t.plan.windows(2).all(|w| w[0] == w[1]);
         for (n, host) in t.plan.iter().enumerate() {
@@ -103,15 +104,19 @@ impl Engine {
             log!("! {host}: {}", e.message);
             let mut s = self.state.borrow_mut();
             s.failed.insert(host.clone(), Instant::now());
-            empty += u32::from(e.message.contains("không trả chữ"));
-            last_error = e.message;
+            empty += u32::from(e.code == ErrorCode::PageReturnedNothing);
+            let give_up = !e.retry && same_site;
+            last_error = e;
             if empty == 2 {
-                last_error = "hai trang đều không nghe ra lời nào".into();
+                last_error = Fail::new(
+                    ErrorCode::PageReturnedNothing,
+                    "hai trang đều không nghe ra lời nào",
+                );
                 s.failed.remove(host);
                 s.failed.remove(&t.plan[0]);
                 break;
             }
-            if !e.retry && same_site {
+            if give_up {
                 break;
             }
         }
@@ -119,11 +124,11 @@ impl Engine {
             best.insert("nghi_thieu".into(), json!(true));
             return self.deliver(&t, best);
         }
-        t.finish(error(if t.cancelled.get() {
-            "đã hủy".into()
-        } else {
-            last_error
-        }));
+        if t.cancelled.get() {
+            last_error = cancelled();
+        }
+        last_error.retry = false;
+        t.finish(last_error.to_object());
         if t.file.is_some() {
             t.cancel();
         }
@@ -138,7 +143,10 @@ impl Engine {
         };
         let limit = Duration::from_millis(if patient { 12_000 } else { 500 });
         if !self.wait_tab(host, limit).await {
-            return Err(Fail::retry(format!("tab {host} không còn kết nối")));
+            return Err(Fail::retry(
+                ErrorCode::PageDisconnected,
+                format!("tab {host} không còn kết nối"),
+            ));
         }
         let trail = self.config.trail_ms.unwrap_or_else(|| trail_ms(host));
         let pacer = Pacer::new(self.config.tail_frames, trail);
@@ -205,11 +213,12 @@ impl Engine {
                 }
             };
             if want == "cancel" {
-                t.finish(error(if t.cancelled.get() {
-                    "đã hủy"
+                let why = if t.cancelled.get() {
+                    cancelled()
                 } else {
-                    "không có tiếng nói nào trong lượt này"
-                }));
+                    Fail::new(ErrorCode::NoSpeech, "không có tiếng nói nào trong lượt này")
+                };
+                t.finish(why.to_object());
             }
             if matches!(want, "end" | "cancel") && a.ended_at.get().is_none() {
                 a.ended_at.set(Some(Instant::now()));
@@ -231,13 +240,19 @@ impl Engine {
                 && t.mode != Mode::Learn
                 && begun.elapsed() > Duration::from_secs(15)
             {
-                return Err(Fail::retry("trang không phản hồi"));
+                return Err(Fail::retry(
+                    ErrorCode::PageNotResponding,
+                    "trang không phản hồi",
+                ));
             }
             if limit.is_some_and(|l| Instant::now() > l) {
                 if t.finished() {
                     break;
                 }
-                return Err(Fail::retry("hết giờ chờ trang"));
+                return Err(Fail::retry(
+                    ErrorCode::PageNotResponding,
+                    "hết giờ chờ trang",
+                ));
             }
             let _ = timeout(TICK, a.wake.notified()).await;
         }
@@ -250,8 +265,9 @@ impl Engine {
                 .as_ref()
                 .filter(|m| m.contains_key("error"))
                 .map_or_else(
-                    || Fail::retry("trang kết thúc bất thường"),
+                    || Fail::retry(ErrorCode::PageFailed, "trang kết thúc bất thường"),
                     |m| Fail {
+                        code: ErrorCode::from_page(text(m, "code")),
                         message: text(m, "error").into(),
                         retry: flag(m, "retry"),
                     },
@@ -286,8 +302,10 @@ impl Engine {
             } else {
                 ""
             };
-            a.reply
-                .replace(Some(retry(format!("trang không trả chữ nào{hint}"))));
+            a.reply.replace(Some(retry(
+                ErrorCode::PageReturnedNothing,
+                format!("trang không trả chữ nào{hint}"),
+            )));
             return false;
         }
         let mut r = self.pack(t, a, &reply, begun, backlog);
@@ -301,8 +319,10 @@ impl Engine {
             if elsewhere && rec.seconds() < 20.0 {
                 let chars = text(&r, "text").chars().count();
                 t.best.replace(Some(r));
-                a.reply
-                    .replace(Some(retry(format!("nghi thiếu chữ ({chars} ký tự)"))));
+                a.reply.replace(Some(retry(
+                    ErrorCode::PageTextIncomplete,
+                    format!("nghi thiếu chữ ({chars} ký tự)"),
+                )));
                 return false;
             }
             r.insert("nghi_thieu".into(), json!(true));
@@ -433,16 +453,18 @@ impl Engine {
 
 impl Attempt {
     pub(super) fn lost(&self, why: &str) {
-        self.answer(retry(why));
+        self.answer(retry(ErrorCode::PageDisconnected, why));
         self.clean.set(true);
         self.wake.notify_one();
     }
 }
 
-fn retry(message: impl Into<String>) -> Object {
-    let mut m = error(message);
-    m.insert("retry".into(), json!(true));
-    m
+fn retry(code: ErrorCode, message: impl Into<String>) -> Object {
+    Fail::retry(code, message).to_object()
+}
+
+fn cancelled() -> Fail {
+    Fail::new(ErrorCode::Cancelled, "đã hủy")
 }
 
 fn encode(frame: Option<&Frame>) -> String {

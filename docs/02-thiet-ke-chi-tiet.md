@@ -170,7 +170,7 @@ Mỗi profile Chrome có extension là **một kết nối riêng**. `State.owne
 | ← | `tabs {hosts, version, protocol, consent}` | Danh sách tab. Engine chỉ đòi khớp `protocol`, không đòi trùng `version`. Lệch thì từ chối lượt nói và nói rõ bên nào phải cập nhật. `consent: false`: cài từ Store mà người dùng chưa đồng ý, engine cũng từ chối |
 | ← | `info {host, ready, start, mic, active, visible}` | Tình trạng trang |
 | ← | `mic {id, open}` | Trang bắt đầu nghe, hoặc tự đóng giữa lượt |
-| ← | `result {id, text, ms, api, uses}` / `error {id, error, retry}` | Kết quả |
+| ← | `result {id, text, ms, api, uses}` / `error {id, code, error, retry}` | Kết quả |
 | ← | `late {id, text}` | Trang ra thêm chữ sau khi đã trả |
 | ← | `clean {id, clean, reload}` | Trang đã về trạng thái nghỉ; `reload`: sắp tự tải lại |
 | ← | `pos {id, i, n, gaps, lead, want}` | Trang đã phát tới đâu, chỉ khi `input=page` |

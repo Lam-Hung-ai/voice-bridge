@@ -4,7 +4,7 @@ use crate::client::{MAX_LINE, name};
 use crate::config::{Config, beside};
 use crate::desktop::{self, ChatWindows};
 use crate::engine::Engine;
-use crate::turn::{error, object};
+use crate::turn::{Fail, object};
 use futures_util::{SinkExt, StreamExt};
 use interprocess::local_socket::ListenerOptions;
 use interprocess::local_socket::tokio::{Stream, prelude::*};
@@ -22,6 +22,7 @@ use tokio_tungstenite::accept_hdr_async;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tokio_tungstenite::tungstenite::http::StatusCode;
+use voice_bridge_core::error_code::ErrorCode;
 
 /// Chạy tới khi `stop` xong. Mọi trạng thái nằm trên một luồng, nên không có khóa nào để kẹt.
 pub async fn serve(config: Config, stop: impl Future<Output = ()>) -> io::Result<()> {
@@ -73,6 +74,8 @@ async fn run(
             e.ping(); // giữ service worker của extension không ngủ
         }
     });
+    let e = Rc::clone(&engine);
+    spawn_local(async move { e.report_changes().await });
     log!("webstt sẵn sàng");
     stop.await;
     log!("đã tắt webstt");
@@ -108,16 +111,42 @@ async fn command(engine: Rc<Engine>, stream: Stream) {
     let read = BufReader::new((&stream).take(MAX_LINE))
         .read_line(&mut line)
         .await;
-    let reply = match (read, serde_json::from_str(&line)) {
+    let request = serde_json::from_str(&line).map(object);
+    if let Ok(r) = &request
+        && r.get("op").is_some_and(|op| op == "watch")
+    {
+        return stream_state(&engine, &stream).await;
+    }
+    let reply = match (read, request) {
         (Ok(_), Ok(request)) => engine
-            .command(object(request))
+            .command(request)
             .await
-            .unwrap_or_else(|e| error(e.message)),
-        _ => error("lệnh không đọc được"),
+            .unwrap_or_else(|e| e.to_object()),
+        _ => Fail::new(ErrorCode::BadCommand, "lệnh không đọc được").to_object(),
     };
     let text = format!("{}\n", serde_json::Value::Object(reply));
     // Bên hỏi có thể đã bỏ đi; kết quả vẫn lấy lại được bằng lệnh `last`.
     let _ = (&stream).write_all(text.as_bytes()).await;
+}
+
+/// Lệnh `watch`: giữ kết nối, mỗi lần trạng thái đổi là một dòng JSON. Chạy tới khi bên kia đóng.
+async fn stream_state(engine: &Engine, stream: &Stream) {
+    let mut states = engine.watch();
+    let (mut from_peer, mut to_peer) = (stream, stream);
+    let mut ignored = [0; 64];
+    loop {
+        let line = match serde_json::to_string(&*states.borrow_and_update()) {
+            Ok(json) => json + "\n",
+            Err(e) => return log!("! không gửi được trạng thái: {e}"),
+        };
+        if to_peer.write_all(line.as_bytes()).await.is_err() {
+            return;
+        }
+        tokio::select! {
+            changed = states.changed() => if changed.is_err() { return },
+            read = from_peer.read(&mut ignored) => if !matches!(read, Ok(n) if n > 0) { return },
+        }
+    }
 }
 
 async fn extension(engine: Rc<Engine>, stream: TcpStream) {

@@ -1,0 +1,112 @@
+//! Trạng thái engine cho giao diện. Mỗi lần đổi là gửi cả trạng thái, nên bên nhận chậm hay nối giữa chừng cũng không bị lệch.
+//!
+//! Không bao giờ có nội dung nói ở đây. Mẫu chung với giao diện: `tests/contract/engine-state.json`.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineState {
+    pub extension: ExtensionStatus,
+    /// Theo thứ tự trang nối tới.
+    pub sources: Vec<Source>,
+    /// Lượt đang thu. Có thể cùng lúc với `processing`: nói câu sau khi câu trước chưa xong.
+    pub recording: Option<RecordingTurn>,
+    pub processing: Option<ProcessingTurn>,
+    pub last_turn: Option<FinishedTurn>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ExtensionStatus {
+    #[default]
+    Disconnected,
+    /// Extension cũ hơn ứng dụng.
+    Outdated,
+    /// Ứng dụng cũ hơn extension.
+    AppOutdated,
+    NeedsConsent,
+    Connected,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Source {
+    pub host: String,
+    pub status: SourceStatus,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SourceStatus {
+    Opening,
+    Ready,
+    /// Không thấy nút đọc chính tả: chưa đăng nhập, có hộp thoại che, hoặc trang đổi giao diện.
+    NoDictation,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordingTurn {
+    /// Số lượt. Tăng dần, luôn nhỏ hơn 2^53 nên JavaScript giữ được chính xác.
+    pub turn: u64,
+    pub elapsed_ms: u64,
+    /// Độ to giọng nói, 0 tới 1. Tiếng ồn nền là 0.
+    pub level: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProcessingTurn {
+    pub turn: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FinishedTurn {
+    pub turn: u64,
+    pub outcome: Outcome,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Outcome {
+    Succeeded {
+        host: String,
+        characters: usize,
+        /// Trang trả ít chữ bất thường so với thời gian nói.
+        maybe_incomplete: bool,
+    },
+    Failed {
+        /// Một mã trong `voice_bridge_core::error_code`.
+        code: String,
+    },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Value;
+    use voice_bridge_core::error_code::ErrorCode;
+
+    const SAMPLE: &str = include_str!("../../../tests/contract/engine-state.json");
+
+    /// Giao diện đọc cùng tệp này. Đổi tên trường ở một bên là một trong hai bài thử hỏng.
+    #[test]
+    fn the_shared_sample_is_exactly_what_we_send() {
+        let sample: Value = serde_json::from_str(SAMPLE).unwrap();
+        let states: Vec<EngineState> = serde_json::from_value(sample.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&states).unwrap(), sample);
+        assert_eq!(states[0], EngineState::default(), "mẫu đầu là lúc vừa bật");
+        for state in &states {
+            if let Some(FinishedTurn {
+                outcome: Outcome::Failed { code },
+                ..
+            }) = &state.last_turn
+            {
+                assert!(ErrorCode::parse(code).is_some(), "{code}");
+            }
+        }
+    }
+}

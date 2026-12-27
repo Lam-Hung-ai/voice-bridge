@@ -3909,6 +3909,7 @@ dependencies = [
  "futures-util",
  "handy-recorder",
  "interprocess",
+ "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.24",

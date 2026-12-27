@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::spawn_blocking;
 use tokio::time::timeout;
+use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_core::sources::{COOLDOWN, Candidate, host_of, plan};
 
 /// Phiên bản giao thức với extension. Chỉ tăng khi đổi theo cách làm bản cũ hỏng; phiên bản extension thì đổi tự do.
@@ -23,10 +24,12 @@ impl Engine {
         s.seq += 1;
         let id = s.seq;
         s.conns.insert(id, tx);
+        self.changed.notify_one();
         id
     }
 
     pub fn disconnected(&self, id: u64) {
+        self.changed.notify_one();
         let mut s = self.state.borrow_mut();
         s.conns.remove(&id);
         let mine: Vec<String> = s
@@ -63,6 +66,9 @@ impl Engine {
     pub fn on_message(self: &Rc<Self>, conn: u64, m: Object) {
         let host = text(&m, "host").to_owned();
         let current = self.state.borrow().attempt.clone();
+        if matches!(text(&m, "type"), "tabs" | "info" | "gone") {
+            self.changed.notify_one();
+        }
         match text(&m, "type") {
             "tabs" => self.on_tabs(conn, &m),
             "info" => {
@@ -212,11 +218,13 @@ impl Engine {
         match s.protocol {
             Some(p) if p < PROTOCOL => {
                 return Err(Fail::new(
+                    ErrorCode::ExtensionOutdated,
                     "tiện ích Chrome quá cũ so với ứng dụng, hãy cập nhật tiện ích",
                 ));
             }
             Some(p) if p > PROTOCOL => {
                 return Err(Fail::new(
+                    ErrorCode::AppOutdated,
                     "ứng dụng quá cũ so với tiện ích Chrome, hãy cập nhật ứng dụng",
                 ));
             }
@@ -224,11 +232,13 @@ impl Engine {
         }
         if s.no_consent {
             return Err(Fail::new(
+                ErrorCode::ConsentNeeded,
                 "tiện ích Chrome chưa được bật: mở trang giới thiệu của tiện ích Voice bridge và bấm đồng ý",
             ));
         }
         if s.tabs.is_empty() && !within(s.lost.as_ref(), Duration::from_secs(10)) {
             return Err(Fail::new(
+                ErrorCode::ExtensionNotConnected,
                 "tiện ích chưa kết nối (đã nạp ở chrome://extensions và chạy `open` chưa?)",
             ));
         }
@@ -238,10 +248,10 @@ impl Engine {
             let coming = within(s.reloading.get(host), Duration::from_secs(15));
             if !s.tabs.is_empty() && !known && !coming {
                 let open: Vec<&str> = s.tabs.iter().map(|(h, _)| h.as_str()).collect();
-                return Err(Fail::new(format!(
-                    "chưa mở tab {host}; đang có: {}",
-                    open.join(", ")
-                )));
+                return Err(Fail::new(
+                    ErrorCode::NoChatPage,
+                    format!("chưa mở tab {host}; đang có: {}", open.join(", ")),
+                ));
             }
             return Ok(vec![host.into(); 2]);
         }
@@ -266,6 +276,6 @@ impl Engine {
         hosts
             .into_iter()
             .next()
-            .ok_or_else(|| Fail::new("chưa mở trang nào"))
+            .ok_or_else(|| Fail::new(ErrorCode::NoChatPage, "chưa mở trang nào"))
     }
 }

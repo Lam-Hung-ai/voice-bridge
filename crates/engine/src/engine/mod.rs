@@ -1,14 +1,17 @@
-//! Bộ điều phối: giữ trạng thái chung và nhận lệnh. Chọn trang ở `pages`, thu tiếng ở `capture`, điều khiển trang ở `drive`.
+//! Bộ điều phối: giữ trạng thái chung và nhận lệnh. Chọn trang ở `pages`, thu tiếng ở `capture`, điều khiển trang ở `drive`,
+//! báo trạng thái ở `report`.
 //!
 //! Chạy trên một luồng. Không giữ `borrow` của `state` qua `.await` (clippy chặn).
 
 mod capture;
 mod drive;
 mod pages;
+mod report;
 
 use crate::Object;
 use crate::config::Config;
 use crate::desktop::ChatWindows;
+use crate::state::{EngineState, FinishedTurn};
 use crate::turn::{Attempt, Fail, Mode, Turn, object};
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -18,9 +21,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::mpsc::UnboundedSender;
-use tokio::sync::{Mutex, Notify};
+use tokio::sync::{Mutex, Notify, watch};
 use tokio::task::spawn_local;
 use tokio::time::{sleep, timeout};
+use voice_bridge_core::audio::Recording;
+use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_core::pacer::Pacer;
 
 /// Lệnh dừng tới trước lệnh bắt đầu trong khoảng này là một cú chạm quá nhanh, không phải muốn nói.
@@ -37,6 +42,9 @@ struct State {
     recording: Option<Rc<Turn>>,
     last_turn: Option<Rc<Turn>>,
     last: Option<Object>,
+    /// Các lượt chưa có kết quả, cũ trước.
+    unfinished: Vec<Rc<Turn>>,
+    finished: Option<FinishedTurn>,
     lost: Option<Instant>,
     extension: Option<String>,
     /// Giao thức của extension đang nối; `None` là chưa có cái nào.
@@ -59,6 +67,9 @@ pub struct Engine {
     /// Một lượt điều khiển trang tại một thời điểm; lượt sau vẫn đang được thu.
     page: Mutex<()>,
     tabs_changed: Notify,
+    /// Có gì đó giao diện cần biết đã đổi, xem `report`.
+    changed: Rc<Notify>,
+    feed: watch::Sender<EngineState>,
 }
 
 fn within(t: Option<&Instant>, d: Duration) -> bool {
@@ -95,19 +106,34 @@ impl Engine {
             }),
             page: Mutex::new(()),
             tabs_changed: Notify::new(),
+            changed: Rc::default(),
+            feed: watch::Sender::default(),
         }
     }
 
     fn begin(self: &Rc<Self>, plan: Vec<String>, file: Option<PathBuf>, mode: Mode) -> Rc<Turn> {
-        let t = Rc::new(Turn::new(plan, file, mode));
-        {
-            // Ghi nhận lượt ngay, trước mọi bước chờ: lệnh dừng tới sát sau vẫn thấy lượt để dừng.
-            let mut s = self.state.borrow_mut();
-            s.recording = Some(Rc::clone(&t));
-            s.last_turn = Some(Rc::clone(&t));
-        }
+        let t = self.new_turn(plan, file, mode, Rc::default());
+        // Ghi nhận lượt ngay, trước mọi bước chờ: lệnh dừng tới sát sau vẫn thấy lượt để dừng.
+        self.state.borrow_mut().recording = Some(Rc::clone(&t));
         spawn_local(Rc::clone(self).capture(Rc::clone(&t)));
         spawn_local(Rc::clone(self).drive(Rc::clone(&t)));
+        t
+    }
+
+    fn new_turn(
+        &self,
+        plan: Vec<String>,
+        file: Option<PathBuf>,
+        mode: Mode,
+        recording: Rc<RefCell<Recording>>,
+    ) -> Rc<Turn> {
+        let mut s = self.state.borrow_mut();
+        s.seq += 1;
+        let changed = Rc::clone(&self.changed);
+        let t = Rc::new(Turn::new(s.seq, changed, plan, file, mode, recording));
+        s.last_turn = Some(Rc::clone(&t));
+        s.unfinished.push(Rc::clone(&t));
+        self.changed.notify_one();
         t
     }
 
@@ -118,7 +144,7 @@ impl Engine {
             "status" => Ok(self.status()),
             "last" => {
                 let last = self.state.borrow().last.clone();
-                last.ok_or_else(|| Fail::new("chưa có lượt nào"))
+                last.ok_or_else(|| Fail::new(ErrorCode::NothingToRetry, "chưa có lượt nào"))
             }
             "start" => self.start(site).await,
             op @ ("file" | "learn" | "trace") => {
@@ -139,7 +165,7 @@ impl Engine {
                 // Nhả phím không được cắt ngang một lượt đọc từ file.
                 let Some(t) = current.filter(|t| op == "cancel" || t.file.is_none()) else {
                     self.state.borrow_mut().stray_stop = Some(Instant::now());
-                    return Err(Fail::new("chưa bắt đầu"));
+                    return Err(Fail::new(ErrorCode::NotRecording, "chưa bắt đầu"));
                 };
                 self.state.borrow_mut().recording = None;
                 if op == "cancel" {
@@ -153,16 +179,12 @@ impl Engine {
                 let old = self.state.borrow().last_turn.clone();
                 let old = old
                     .filter(|o| o.recording.borrow().closed())
-                    .ok_or_else(|| Fail::new("chưa có lượt nào để phát lại"))?;
-                let again = Turn::replay(
-                    self.plan(site)?,
-                    None,
-                    Mode::Dictate,
-                    Rc::clone(&old.recording),
-                );
-                again.end();
-                let t = Rc::new(again);
-                self.state.borrow_mut().last_turn = Some(Rc::clone(&t));
+                    .ok_or_else(|| {
+                        Fail::new(ErrorCode::NothingToRetry, "chưa có lượt nào để phát lại")
+                    })?;
+                let plan = self.plan(site)?;
+                let t = self.new_turn(plan, None, Mode::Dictate, Rc::clone(&old.recording));
+                t.end();
                 Rc::clone(self).drive(Rc::clone(&t)).await;
                 Ok(t.result().await)
             }
@@ -174,7 +196,7 @@ impl Engine {
                 self.press_key(&host, text(&c, "file")).await;
                 Ok(object(json!({"type": "ok"})))
             }
-            op => Err(Fail::new(format!("lệnh lạ: {op}"))),
+            op => Err(Fail::new(ErrorCode::BadCommand, format!("lệnh lạ: {op}"))),
         }
     }
 
@@ -193,7 +215,10 @@ impl Engine {
 
     fn must_be_free(&self) -> Result<(), Fail> {
         match self.state.borrow().recording {
-            Some(_) => Err(Fail::new("đang thu một lượt khác")),
+            Some(_) => Err(Fail::new(
+                ErrorCode::AlreadyRecording,
+                "đang thu một lượt khác",
+            )),
             None => Ok(()),
         }
     }
@@ -204,7 +229,10 @@ impl Engine {
             self.state.borrow_mut().stray_stop.take().as_ref(),
             STRAY_STOP,
         ) {
-            return Err(Fail::new("chạm quá nhanh, hãy giữ phím trong lúc nói"));
+            return Err(Fail::new(
+                ErrorCode::TappedTooFast,
+                "chạm quá nhanh, hãy giữ phím trong lúc nói",
+            ));
         }
         let t = self.begin(self.plan(site)?, None, Mode::Dictate);
         t.wait_ready().await;
@@ -220,7 +248,7 @@ impl Engine {
 
     async fn ask_page(self: &Rc<Self>, op: &str, site: Option<&str>) -> Result<Object, Fail> {
         if self.state.borrow().attempt.is_some() {
-            return Err(Fail::new("đang bận"));
+            return Err(Fail::new(ErrorCode::Busy, "đang bận"));
         }
         let host = self.first_host(site)?;
         let a = self.new_attempt(&host, Rc::default(), Pacer::new(0, 0));
@@ -234,7 +262,7 @@ impl Engine {
         self.state.borrow_mut().attempt = None;
         a.reply
             .take()
-            .ok_or_else(|| Fail::new("trang không trả lời"))
+            .ok_or_else(|| Fail::new(ErrorCode::PageNotResponding, "trang không trả lời"))
     }
 }
 

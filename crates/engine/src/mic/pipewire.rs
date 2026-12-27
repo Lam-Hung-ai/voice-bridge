@@ -8,6 +8,7 @@ use tokio::io::AsyncReadExt;
 use tokio::process::{Child, ChildStdout, Command};
 use tokio::time::timeout;
 use voice_bridge_core::audio::{FRAME_SAMPLES, Frame};
+use voice_bridge_core::error_code::ErrorCode;
 
 pub struct Mic {
     process: Child,
@@ -17,7 +18,12 @@ pub struct Mic {
 impl Mic {
     pub async fn open() -> Result<Self, Fail> {
         let source = choose_source().await?;
-        let failed = || Fail::new("không mở được micro (PipeWire có đang chạy không?)");
+        let failed = || {
+            Fail::new(
+                ErrorCode::MicrophoneFailed,
+                "không mở được micro (PipeWire có đang chạy không?)",
+            )
+        };
         let mut process = Command::new("pw-record")
             .args([
                 "--raw",
@@ -54,7 +60,7 @@ impl Mic {
                     i16::from_le_bytes(samples[i])
                 })))
             }
-            _ => Err(Fail::new("micro bị ngắt")),
+            _ => Err(Fail::new(ErrorCode::MicrophoneLost, "micro bị ngắt")),
         }
     }
 
@@ -82,7 +88,8 @@ async fn choose_source() -> Result<String, Fail> {
     );
     let default = String::from_utf8_lossy(&default).trim().to_owned();
     let sources: Vec<Value> = serde_json::from_slice(&list).unwrap_or_default();
-    pick(&sources, &default).ok_or_else(|| Fail::new("không có micro nào đang cắm"))
+    pick(&sources, &default)
+        .ok_or_else(|| Fail::new(ErrorCode::NoMicrophone, "không có micro nào đang cắm"))
 }
 
 fn pick(sources: &[Value], default: &str) -> Option<String> {

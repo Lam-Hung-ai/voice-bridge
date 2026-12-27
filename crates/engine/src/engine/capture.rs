@@ -2,13 +2,14 @@
 
 use super::Engine;
 use crate::mic::Mic;
-use crate::turn::{Fail, Turn, error};
+use crate::turn::{Fail, Turn};
 use std::process::Stdio;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use tokio::io::AsyncReadExt;
 use tokio::time::sleep_until;
 use voice_bridge_core::audio::{FRAME_MS, FRAME_SAMPLES, Frame, HANG};
+use voice_bridge_core::error_code::ErrorCode;
 
 const FRAME: Duration = Duration::from_millis(FRAME_MS as u64);
 /// Nhả phím sớm khi chưa dứt lời: thu thêm tối đa chừng này.
@@ -19,7 +20,7 @@ impl Engine {
     pub(super) async fn capture(self: Rc<Self>, t: Rc<Turn>) {
         if let Err(e) = self.record(&t).await {
             if t.recording.borrow().is_empty() {
-                t.finish(error(e.message));
+                t.finish(e.to_object());
                 t.cancel();
             } else {
                 t.warnings.borrow_mut().push(e.message);
@@ -89,7 +90,7 @@ enum Source {
 
 impl Source {
     async fn file(path: &std::path::Path) -> Result<Self, Fail> {
-        let unreadable = || Fail::new("không đọc được file âm thanh");
+        let unreadable = || Fail::new(ErrorCode::FileUnreadable, "không đọc được file âm thanh");
         let mut ffmpeg = tokio::process::Command::new("ffmpeg")
             .args(["-loglevel", "error", "-i"])
             .arg(path)

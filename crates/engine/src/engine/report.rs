@@ -1,0 +1,150 @@
+//! Báo trạng thái cho giao diện: gom từ `State`, gửi khi có gì đổi. Không ai nghe thì gần như không tốn gì.
+
+use super::pages::PROTOCOL;
+use super::{Engine, State, flag, text};
+use crate::Object;
+use crate::state::{
+    EngineState, ExtensionStatus, FinishedTurn, Outcome, ProcessingTurn, RecordingTurn, Source,
+    SourceStatus,
+};
+use serde_json::Value;
+use std::time::Duration;
+use tokio::sync::watch;
+use tokio::time::timeout;
+use voice_bridge_core::error_code::ErrorCode;
+
+/// Nhịp của sóng âm và đồng hồ khi đang thu.
+const WHILE_RECORDING: Duration = Duration::from_millis(50);
+/// Lúc rảnh vẫn xem lại chừng này một lần, phòng khi có chỗ đổi trạng thái mà quên báo.
+const WHEN_IDLE: Duration = Duration::from_secs(1);
+
+impl Engine {
+    /// Nhận trạng thái hiện tại rồi mọi thay đổi sau đó. Bên nhận chậm thì bỏ qua các bản cũ, chỉ thấy bản mới nhất.
+    pub fn watch(&self) -> watch::Receiver<EngineState> {
+        self.feed.subscribe()
+    }
+
+    /// Chạy suốt đời engine.
+    pub async fn report_changes(&self) {
+        loop {
+            let recording = self.state.borrow().recording.is_some();
+            let pause = if recording {
+                WHILE_RECORDING
+            } else {
+                WHEN_IDLE
+            };
+            let _ = timeout(pause, self.changed.notified()).await;
+            let now = self.state.borrow_mut().report();
+            self.feed.send_if_modified(|old| {
+                let changed = *old != now;
+                if changed {
+                    *old = now;
+                }
+                changed
+            });
+        }
+    }
+}
+
+impl State {
+    fn report(&mut self) -> EngineState {
+        self.unfinished.retain(|t| {
+            let Some(result) = t.outcome() else {
+                return true;
+            };
+            self.finished = Some(FinishedTurn {
+                turn: t.id,
+                outcome: outcome(&result),
+            });
+            false
+        });
+        let recording = self
+            .recording
+            .as_ref()
+            .filter(|t| t.stopped_at.get().is_none() && !t.finished());
+        let processing = self
+            .unfinished
+            .iter()
+            .find(|t| t.stopped_at.get().is_some());
+        EngineState {
+            extension: self.extension_status(),
+            sources: self.tabs.iter().map(source).collect(),
+            recording: recording.map(|t| RecordingTurn {
+                turn: t.id,
+                elapsed_ms: t.started.elapsed().as_millis() as u64,
+                level: (t.recording.borrow().meter() * 100.0).round() / 100.0,
+            }),
+            processing: processing.map(|t| ProcessingTurn { turn: t.id }),
+            last_turn: self.finished.clone(),
+        }
+    }
+
+    fn extension_status(&self) -> ExtensionStatus {
+        match self.protocol {
+            _ if self.conns.is_empty() => ExtensionStatus::Disconnected,
+            Some(p) if p < PROTOCOL => ExtensionStatus::Outdated,
+            Some(p) if p > PROTOCOL => ExtensionStatus::AppOutdated,
+            _ if self.no_consent => ExtensionStatus::NeedsConsent,
+            _ => ExtensionStatus::Connected,
+        }
+    }
+}
+
+fn source((host, tab): &(String, Object)) -> Source {
+    let status = if tab.is_empty() {
+        SourceStatus::Opening
+    } else if flag(tab, "ready") && !text(tab, "start").is_empty() {
+        SourceStatus::Ready
+    } else {
+        SourceStatus::NoDictation
+    };
+    Source {
+        host: host.clone(),
+        status,
+    }
+}
+
+fn outcome(result: &Object) -> Outcome {
+    if text(result, "type") == "error" {
+        let code = ErrorCode::parse(text(result, "code")).unwrap_or(ErrorCode::Internal);
+        return Outcome::Failed {
+            code: code.as_str().to_owned(),
+        };
+    }
+    Outcome::Succeeded {
+        host: text(result, "trang").to_owned(),
+        characters: text(result, "text").chars().count(),
+        maybe_incomplete: result.get("nghi_thieu") == Some(&Value::Bool(true)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::turn::Fail;
+    use serde_json::json;
+
+    #[test]
+    fn what_was_said_never_reaches_the_interface() {
+        let result = crate::turn::object(
+            json!({"type": "result", "text": "bí mật", "trang": "claude.ai", "nghi_thieu": true}),
+        );
+        let shown = outcome(&result);
+        assert_eq!(
+            shown,
+            Outcome::Succeeded {
+                host: "claude.ai".into(),
+                characters: 6,
+                maybe_incomplete: true
+            }
+        );
+        assert!(!serde_json::to_string(&shown).unwrap().contains("mật"));
+        let failed = Fail::new(ErrorCode::PageButtonUnknown, "Các nút: bí mật").to_object();
+        assert_eq!(
+            outcome(&failed),
+            Outcome::Failed {
+                code: "PAGE_BUTTON_UNKNOWN".into()
+            }
+        );
+    }
+}
