@@ -23,11 +23,30 @@ Người lạ tự cài và nói được trong 5 phút, rồi **công khai cho 
 | S6-QA-01 | Thử tự động trên cửa sổ thật. Phần điều khiển chỉ có trong bản thử (L-24) | Bản phát hành không chứa nó | ☑ `pnpm test:native`. Không dùng WebdriverIO, xem [09](../09-khung-ung-dung-desktop.md), mục 7 |
 | S6-APP-01 | Báo có bản mới: mỗi ngày hỏi GitHub một lần, tắt được, không gửi gì về người dùng (L-25) | Mất mạng thì im lặng | ☑ |
 | S6-APP-02 | Nút "Báo lỗi": gom phiên bản, tình trạng nguồn, nhật ký; cho xem trước rồi mới gửi | Không có nội dung nói, tên hay email tài khoản | ☑ |
-| S6-QA-02 | Kiểm bốn trang thật mỗi ngày trên máy của người dùng, báo sớm khi trang đổi giao diện (RR-06) | Không gửi tin nhắn, không chen vào lúc họ đang nói | ☐ |
+| S6-QA-02 | Kiểm bốn trang thật mỗi ngày trên máy của người dùng, báo sớm khi trang đổi giao diện (RR-06) | Không gửi tin nhắn, không chen vào lúc họ đang nói | ☑ `scripts/check-real-pages.sh`, thử với `vbctl` giả. Chưa chạy với trang thật đã đăng nhập; người dùng tự bật, xem [03](../03-van-hanh-go-loi.md), mục 2 |
 | S6-QA-03 | Cài mới, nâng cấp từ bản trước, gỡ trên máy Omarchy sạch. Gỡ thì dọn phím đã gán, cửa sổ ẩn, màn hình ảo; hỏi trước khi xóa lịch sử | Lịch sử còn nguyên sau khi nâng cấp | ☐ |
 | S6-DOC-01 | Hướng dẫn cho người dùng, Việt và Anh, ghi rõ phiên bản Omarchy và trình duyệt đã thử | README hiện viết cho người phát triển | ☑ Thêm ảnh chụp trước khi công khai |
-| S6-QA-04 | Rà danh sách trước phát hành trong [hướng dẫn Tauri](../TAURI2_PRODUCTION_ENGINEERING_GUIDE.md), mục 17.2 | Mục nào không áp dụng thì ghi lý do | ☐ |
+| S6-QA-04 | Rà danh sách trước phát hành trong [hướng dẫn Tauri](../TAURI2_PRODUCTION_ENGINEERING_GUIDE.md), mục 17.2 | Mục nào không áp dụng thì ghi lý do | ☑ Bảng dưới. Rà lại lần nữa ngay trước khi công khai |
 | S6-QA-05 | Một người dùng Omarchy chưa biết dự án tự cài | Nói được câu đầu trong 5 phút, không dùng dòng lệnh | ☐ |
+
+## Rà danh sách trước phát hành (S6-QA-04)
+
+Rà ngày 27/12/2026, theo [hướng dẫn Tauri](../TAURI2_PRODUCTION_ENGINEERING_GUIDE.md), mục 17.2.
+
+| Mục | Kết quả |
+|---|---|
+| Mọi kiểm tra bắt buộc đạt trên commit phát hành | Có. `release.yml` không tạo bản nháp nếu `quality-gate` của commit đó chưa đạt, hoặc commit không nằm trên `main` |
+| Đã xác nhận hệ điều hành, kiến trúc, WebView | Omarchy 4.6, x86_64, WebKitGTK 2.54. ARM và bản khác: chưa thử, README ghi rõ |
+| Thử cửa sổ thật và gói đã cài | Có, `pnpm test:native` và `release.yml` |
+| Quyền và CSP trong bản đã đóng gói | Có, trong `tests/native`: khung nổi bị từ chối, trang lạ không mở được, `eval` và mạng ngoài bị chặn |
+| Không có công cụ thử, giao diện giả trong bản phát hành | Có. Trình điều khiển nằm ngoài ứng dụng. WebKit chỉ cho lái khi biến `TAURI_WEBVIEW_AUTOMATION` được đặt lúc mở |
+| Chuyển dữ liệu cũ, khôi phục | Có bài thử cho lịch sử và cài đặt. **Chưa** thử nâng cấp từ một bản đã công khai, vì chưa có bản nào |
+| Hỏng mạng, hủy giữa chừng, thử lại | Có, `cargo e2e` |
+| Lỗ hổng đã biết đều có quyết định | Một ngoại lệ trong `deny.toml` (RUSTSEC-2026-0724, ảnh hưởng nhỏ). **Cần chủ dự án đồng ý** |
+| Khóa ký | Không áp dụng: chưa có tự cập nhật. Gói có mã SHA-256 và giấy chứng nhận nguồn gốc của GitHub |
+| Phiên bản, mã kiểm tra, nguồn gốc | Có |
+| Riêng tư, nhật ký, cách tìm lỗi | Có, `PRIVACY.md`, nút "Báo lỗi", [03](../03-van-hanh-go-loi.md) |
+| Lùi về bản cũ | Cài đè gói cũ được. **Chưa** thử lùi khi bản mới đã đổi cấu trúc lịch sử; chưa có lần đổi nào |
 
 ## Xong khi
 - S6-QA-05 đạt, và cả ba tiêu chí ở [08](../08-muc-tieu-ung-dung-desktop.md), mục 7 đạt **trên bản cài từ gói**.
