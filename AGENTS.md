@@ -7,8 +7,11 @@
 - `docs/04-kinh-nghiem.md`: lỗi đã gặp và **giả thuyết đã bị bác bỏ**. Đọc trước khi chẩn đoán.
 - `docs/11-dut-tu-va-bo-dem-chromium.md`: vì sao đường âm thanh trong `page.js` làm như vậy. Đọc trước khi sửa `play()`, `flush()`, `idle()`, `prime()`.
 - `docs/08-muc-tieu-ung-dung-desktop.md`: quyết định đã chốt cho ứng dụng desktop. Đọc trước khi viết mã giao diện, phím tắt hay lịch sử.
-- `docs/10-ke-hoach-sprint.md`: đang ở sprint nào, tiêu chí kết thúc, vấn đề đã biết. Đọc trước khi bắt đầu việc mới.
-- `docs/09-khung-ung-dung-desktop.md`: cấu trúc, ranh giới và kiểm tra của ứng dụng desktop. Cần lý do sâu hơn thì tra đúng mục trong `docs/TAURI2_PRODUCTION_ENGINEERING_GUIDE.md`, đừng đọc cả tệp.
+- `docs/10-ke-hoach-sprint.md`: đang ở sprint nào, sprint nào giữ vùng mã nào, mức hỗ trợ từng hệ điều hành. Đọc trước khi bắt đầu việc mới, rồi đọc tệp của sprint đó trong `docs/sprints/`.
+- `docs/nhat-ky/loi.md`: lỗi đang mở và cách báo lỗi cho sprint khác. Xem lỗi giao cho sprint của mình khi bắt đầu và trước khi mở PR.
+- `docs/09-khung-ung-dung-desktop.md`: cấu trúc, ranh giới và kiểm tra của ứng dụng desktop.
+- `docs/TAURI2_PRODUCTION_ENGINEERING_GUIDE.md`: **chuẩn bắt buộc cho mã**. Trước mỗi việc đọc mục 14 và mục của phần đang sửa; bảng tra ở `docs/09`, mục 7. Đừng đọc cả tệp.
+- Mã nguồn Handy (`~/code/Handy`): dự án cùng loại, đã chạy trên cả ba hệ điều hành. Xem họ giải ra sao trước khi tự nghĩ; phần nào ở đâu và cách mượn: `docs/09`, mục 8.
 
 ## Bản đồ mã
 **Lõi Rust là bản chính**, F9 và `start.sh` dùng nó: `crates/core` logic thuần · `crates/engine` chạy lượt nói, lệnh `vbctl`, phần riêng từng hệ điều hành ở `src/desktop/` và `src/mic/`.
@@ -45,3 +48,5 @@ pnpm verify                           # mọi kiểm tra của ứng dụng desk
 11. Giao diện chỉ hiển thị. Gọi Rust qua `src/shared/ipc`; Rust không tin dữ liệu từ giao diện, socket hay tệp.
 12. Không làm yếu việc kiểm tra để cho qua: không `any`, không tắt lint, không nới CSP hay `capabilities/`, không sửa kỳ vọng của bài thử cho khớp với lỗi.
 13. Báo đúng lệnh đã chạy và kết quả. Chưa chạy thì nói chưa chạy.
+14. Viết cho cả Linux, Windows và macOS ngay từ đầu; phần riêng từng hệ chỉ nằm ở `src/desktop/`, `src/mic/` và `config.rs`. Windows, macOS mới biên dịch được thì ghi là chưa thử.
+15. Chỉ sửa trong vùng mã của sprint mình. Lỗi ở vùng khác thì ghi vào `docs/nhat-ky/loi.md`, không tự sửa.

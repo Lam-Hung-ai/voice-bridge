@@ -1,6 +1,6 @@
 # Ứng dụng desktop: mục tiêu và quyết định
 
-Ghi những gì đã thống nhất ngày 26/12/2026, trước khi viết mã. Mục 1–7 và 10 **đã chốt**. Mục 8–9 là kế hoạch, được đổi khi làm thấy cần.
+Ghi những gì đã thống nhất ngày 26/12/2026, trước khi viết mã; bổ sung ngày 27/12/2026: ba hệ điều hành, chọn trình duyệt, hai ngôn ngữ, Omarchy trước. Mục 1–7 và 10 **đã chốt**. Mục 8–9 là kế hoạch, được đổi khi làm thấy cần.
 
 ## 1. Mục tiêu
 
@@ -20,7 +20,8 @@ Người dùng cần ba điều: nói là ra chữ, không mất câu đã nói,
 ## 2. Trình duyệt và tài khoản
 
 - **Mặc định dùng profile sẵn có.** Không phải đăng nhập lại; chọn profile nào là dùng tài khoản đó, kể cả gói trả phí. "Đăng nhập riêng cho ứng dụng này" là lựa chọn phụ.
-- Màn hình đầu hỏi **"Bạn đang dùng Claude ở đâu?"**, không nhắc chữ "profile". Máy chỉ có một profile thì tự chọn.
+- **Chọn được trình duyệt** nhân Chromium, không chỉ Chrome (chốt 27/12/2026). Danh sách của bản đầu: [10](10-ke-hoach-sprint.md), mục 8.
+- Màn hình đầu hỏi **"Bạn đang dùng Claude ở đâu?"**, không nhắc chữ "profile". Trình duyệt và profile gộp trong một danh sách, ví dụ "Chrome · Cá nhân", "Brave". Máy chỉ có một lựa chọn thì tự chọn.
 - Không đọc mật khẩu hay cookie. Không sao chép phiên đăng nhập giữa các profile.
 - Trang chat mở bằng `--app`; mở kiểu thường thì người dùng tắt rồi mở lại Chrome bị mất tab cũ ([04](04-kinh-nghiem.md), mục Chrome).
 - Trên Windows và macOS, Chrome bắt người dùng tự xác nhận cài extension. Giao diện phải dẫn họ qua bước này.
@@ -46,7 +47,7 @@ Người dùng thấy **nguồn** (trang chat + tài khoản), không thấy tab
 
 - Mở sẵn **một nguồn chính và một nguồn dự phòng**. Thêm nguồn thứ hai thì dự phòng tự bật.
 - Chrome tắt hoặc cửa sổ chat bị đóng: **không tự mở lại ngay**. Nhấn phím nói thì mở ngầm, khung nổi báo "Đang mở Claude…". Bản thu bắt đầu từ lúc nhấn nên không mất lời.
-- Bên dưới nhớ nguồn theo **cặp (profile, trang)** ngay từ đầu. Giao diện thêm hai tài khoản cho cùng một trang để sau.
+- Bên dưới nhớ nguồn theo **bộ ba (trình duyệt, profile, trang)** ngay từ đầu. Giao diện thêm hai tài khoản cho cùng một trang để sau.
 - Thứ tự mặc định: Claude, Grok, ChatGPT, Gemini; kéo thả để đổi. Nguồn vừa lỗi lùi xuống cuối 10 phút.
 
 ## 5. Phím và khung nổi
@@ -108,7 +109,7 @@ Quy tắc số 6 trong [`AGENTS.md`](../AGENTS.md) đã đổi theo: nội dung 
 |---|---|
 | **Nguồn** | Danh sách, trạng thái, kéo thả thứ tự, thêm |
 | **Phím và micro** | Đổi phím, chọn micro, ô nói thử |
-| **Chung** | Khởi động cùng máy, ngôn ngữ, vị trí khung nổi, giữ lịch sử |
+| **Chung** | Khởi động cùng máy, ngôn ngữ giao diện (Việt, Anh), vị trí khung nổi, giữ lịch sử |
 | **Lịch sử** | Các câu gần đây, sao chép, thử lại |
 
 ## 7. Tiêu chí kiểm thử bắt buộc
@@ -118,7 +119,7 @@ Người dùng sẽ gỡ ứng dụng nếu gặp một trong ba việc này. M�
 | Không được xảy ra | Bài thử tối thiểu |
 |---|---|
 | **Nói xong mà mất câu** | Trang lỗi, mất mạng, Chrome tắt, ứng dụng bị giết giữa lượt: luôn thử lại hoặc khôi phục được |
-| **Micro mở mà không biết** | Quệt phím, chạm cực nhanh, nhấn nhả sai thứ tự, ứng dụng bị giết: micro phải đóng. Đang thu thì khung nổi phải đang hiện |
+| **Micro mở mà không biết** | Quệt phím, chạm cực nhanh, nhấn nhả sai thứ tự, ứng dụng bị giết, khóa màn hình, máy ngủ: micro phải đóng. Đang thu thì khung nổi phải đang hiện |
 | **Dán nhầm cửa sổ** | Đổi cửa sổ giữa lúc xử lý; khung nổi hiện và ẩn không làm đổi focus |
 
 Hai quy tắc cũ vẫn giữ: không bao giờ gửi tin nhắn, và không tự bật cửa sổ chat lên trước mặt người dùng.
@@ -135,27 +136,30 @@ Hai quy tắc cũ vẫn giữ: không bao giờ gửi tin nhắn, và không t�
 
 **Lõi Rust còn phải thêm:**
 
-| Việc | Ghi chú |
-|---|---|
-| Lệnh theo dõi, giữ kết nối và nhận sự kiện | Trạng thái, thời gian, độ to giọng (`Recording::last_level` đã có sẵn mỗi 20 ms), kết quả, lỗi |
-| Nhận cạnh phím kèm thời điểm | Thay cho `start`/`stop` ở đường phím tắt |
-| Hoàn tác sau khi hủy | Bản thu đã có trong RAM; `retry` hiện dùng được một phần |
-| Phân biệt "chưa đăng nhập" với "trang đổi giao diện" | Hiện cả hai đều là không thấy nút đọc chính tả |
-| Nhớ theo cặp (profile, trang) | `State.owner` và `State.tabs` trong `engine.rs` đang theo tên trang |
-| Tự mở trang khi có lượt nói | Hiện phải gõ `open` |
+| Việc | Ghi chú | Sprint |
+|---|---|---|
+| Chạy trong ứng dụng | Phần nhấn, nhả, dán chữ, mở trang phải chuyển từ lệnh `vbctl` vào thư viện | 2 |
+| Lệnh theo dõi, giữ kết nối và nhận sự kiện | Trạng thái, thời gian, độ to giọng (`Recording::last_level` đã có sẵn mỗi 20 ms), kết quả, lỗi | 2 |
+| Trả mã lỗi thay cho câu tiếng Việt | Để giao diện hiện được hai ngôn ngữ | 2 |
+| Nhận cạnh phím kèm thời điểm | Thay cho `start`/`stop` ở đường phím tắt | 3 |
+| Hoàn tác sau khi hủy | Bản thu đã có trong RAM; `retry` hiện dùng được một phần | 3 |
+| Phân biệt "chưa đăng nhập" với "trang đổi giao diện" | Hiện cả hai đều là không thấy nút đọc chính tả | 5 |
+| Nhớ theo bộ ba (trình duyệt, profile, trang) | `State.owner` và `State.tabs` trong `engine.rs` đang theo tên trang | 5 |
+| Tự mở trang khi có lượt nói | Hiện phải gõ `open` | 5 |
 
 ## 9. Thứ tự làm
 
-Bảy sprint, tiêu chí kết thúc và việc cần người dùng làm: [10](10-ke-hoach-sprint.md).
+Chín sprint (0 tới 8), tiêu chí kết thúc và việc cần người dùng làm: [10](10-ke-hoach-sprint.md).
 
 ## 10. Phát hành
 
 Đã chốt:
 - Tên **Voice bridge**, miễn phí, mã nguồn mở (MIT).
-- **Công khai ngay khi qua tiêu chí ở mục 7**, không qua vòng thử kín. Lần mở đầu tiên phải nói rõ rủi ro tài khoản và việc giọng nói được gửi tới trang chat.
-- Viết mã tổng quát cho mọi hệ điều hành, nhưng hiện chỉ chạy và phát hành trên Linux. Windows để sau, khi làm thì thử trong máy ảo trên máy của người dùng.
-
-Agent đề xuất, người dùng chưa chốt: Linux (Hyprland) công khai trước vì xong sớm nhất, rồi Windows; Chrome trước, rồi Edge và Brave.
+- **Công khai ngay khi qua tiêu chí ở mục 7** và xong sprint 6, không qua vòng thử kín. Lần mở đầu tiên phải nói rõ rủi ro tài khoản và việc giọng nói được gửi tới trang chat.
+- **Ứng dụng làm cho cả Linux, Windows và macOS** (chốt 27/12/2026). Hiện chưa có máy Windows, macOS để thử, nhưng mã vẫn viết cho cả ba ngay từ đầu; chưa chạy thật thì ghi là chưa thử.
+- **Công khai bản Linux trước, chỉ hỗ trợ Omarchy** (chốt 27/12/2026), vì mới chạy thử ở đó. Máy Hyprland khác để sau.
+- **Giao diện có tiếng Việt và tiếng Anh** (chốt 27/12/2026).
+- Windows, macOS: người dùng tự thử khi có máy, agent không dựng máy ảo (chốt 27/12/2026).
 
 ## 11. Căn cứ: các sản phẩm khác làm thế nào
 

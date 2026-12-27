@@ -90,7 +90,12 @@ Cố ý **không** dùng bản mới nhất:
 | `verify:rust` | rustfmt, Clippy, cargo test, và `rust:portable`: kiểm tra kiểu, lint cho Windows và macOS |
 | `verify:security` | cargo-deny, pnpm audit, gitleaks, actionlint, zizmor |
 
-`.github/workflows/quality.yml` chạy đúng ba lệnh này. Việc `quality-gate` chỉ đạt khi cả ba đạt; đặt nó làm điều kiện gộp trên GitHub.
+`.github/workflows/quality.yml` chạy đúng ba lệnh này, và thêm hai việc. Việc `quality-gate` chỉ đạt khi cả năm đạt; nó là điều kiện gộp trên GitHub.
+
+| Việc chỉ có ở CI | Gồm |
+|---|---|
+| `native` | `pnpm rust:native` trên máy Windows và macOS của GitHub: Clippy và bài thử đơn vị cho lõi, engine, vỏ Tauri. Chưa phải là đã chạy ứng dụng |
+| `e2e` | `cargo e2e` với Chromium và PipeWire thật trên `ubuntu-26.04`, chia ba máy. Thêm nhóm thử mới thì phải thêm vào danh sách `groups` ở đó |
 
 SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardrails/fixtures` vì đó là mã cố tình viết sai (`.sonarcloud.properties`).
 
@@ -98,7 +103,54 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 
 ## 6. Giới hạn
 
-- **Chỉ chạy thử trên Linux với Hyprland.** Mã biên dịch được cho Windows và macOS, nhưng ở đó mở cửa sổ, dán chữ và phím báo "chưa hỗ trợ".
-- CI không chạy `cargo e2e` (cần Chrome và PipeWire), chỉ kiểm tra kiểu và lint cho nó. Đổi trả lời `status` của engine thì phải tự chạy `cargo e2e loi1`: nhóm này so server thật với `tests/contract/daemon-status.json`.
+- **Chỉ chạy thử trên Linux với Hyprland** (mức từng phần: [10](10-ke-hoach-sprint.md), mục 3). Mã biên dịch được cho Windows và macOS, nhưng ở đó mở cửa sổ, dán chữ và phím báo "chưa hỗ trợ".
+- CI không chạy hai nhóm `hypr` và `dan`, vì cần Hyprland. Đụng tới cửa sổ hay dán chữ thì phải tự chạy trên máy.
 - Chưa có thử tự động trên cửa sổ thật (WebdriverIO). Hướng dẫn xếp việc này trước lần phát hành đầu.
 - Chưa cài vì chưa cần: TanStack Router và Query, Tailwind, SQLx, tracing, Knip, plugin Tauri.
+
+## 7. Theo hướng dẫn Tauri
+
+[TAURI2_PRODUCTION_ENGINEERING_GUIDE.md](TAURI2_PRODUCTION_ENGINEERING_GUIDE.md) là **chuẩn bắt buộc** (QD-11). "MUST" và "BẮT BUỘC" thì phải theo; "SHOULD" và "NÊN" thì theo, trừ khi có lý do ghi ở [quyết định](nhat-ky/quyet-dinh.md). Mỗi việc đọc mục 14 và mục của phần đang sửa:
+
+| Đang làm | Mục |
+|---|---|
+| Giao diện React, TypeScript | 4.2, 5 |
+| Rust, lỗi, tác vụ nền, plugin | 4.3, 6 |
+| Lệnh giữa giao diện và Rust, sự kiện, mã lỗi | 7 |
+| Lưu dữ liệu, cài đặt, lịch sử | 8 |
+| Bài thử, thử trên cửa sổ thật | 10 |
+| Quyền của cửa sổ, CSP, thư viện mới, dữ liệu từ ngoài vào | 11 |
+| CI, tệp có thể làm yếu việc kiểm tra | 12 |
+| Gói cài, ký số, cập nhật, nhật ký, quyền riêng tư | 13, 17.2 |
+
+**Chỗ dự án cố ý làm khác**, đã có lý do:
+
+| Hướng dẫn | Dự án | Vì sao |
+|---|---|---|
+| Lưu dữ liệu quan hệ: SQLx là mặc định | `rusqlite` | Hướng dẫn cũng cho phép; ít truy vấn, và Handy đã chạy ổn |
+| Phím toàn hệ thống: plugin `global-shortcut` | `ashpd` trên Linux, `handy-keys` trên Windows, macOS | Cần cả lúc nhấn lẫn lúc nhả, và Wayland chỉ cho đi qua cổng hệ thống |
+
+## 8. Tham khảo Handy
+
+[Handy](https://github.com/cjpais/Handy) là ứng dụng đọc chính tả viết bằng Tauri 2, chạy trên Linux, Windows và macOS; bản trên máy này ở `~/code/Handy`. Đọc ở commit `cbde284e` (22/12/2026, bản 0.10.3). Đường dẫn dưới đây tính từ `src-tauri/src/` của họ.
+
+| Việc của ta | Xem ở Handy | Lưu ý |
+|---|---|---|
+| S2: khay, chữ trên khay | `tray.rs`, `tray_i18n.rs` | |
+| S2: chạy cùng máy, cài đặt | `autostart.rs`, `settings.rs` | |
+| S3: giữ, chạm, chống rung phím | `transcription_coordinator.rs`, `shortcut/` | Chống rung 30 ms, đợi 50 ms sau khi nhả |
+| S3: phím trên macOS khi đang mở ô mật khẩu | `secure_input.rs` | macOS chặn phím của mọi ứng dụng nghe ngầm; không xử lý thì phím nói chết lặng |
+| S3: dán rồi trả lại clipboard | `paste_tx/` | **Chỉ có cho Windows và macOS.** Trên Linux họ vẫn chờ một khoảng cố định (`clipboard.rs`), ta phải tự làm |
+| S3: khung nổi | `overlay.rs` | Linux dùng `gtk-layer-shell`. macOS dùng `tauri-nspanel` lấy thẳng từ git, mà `deny.toml` của ta cấm nguồn git |
+| S3: khung nổi bị mờ (L-09) | `webkit_renderer.rs` | |
+| S4: lịch sử, nâng cấp dữ liệu | `managers/history.rs` | Có bài thử mở dữ liệu của bản mới hơn |
+| S6, S8: dựng và phát hành | `.github/workflows/release.yml` (gốc kho) | |
+
+**Cách mượn:**
+- Lấy cách giải trước, chép mã sau. Họ có chỗ trả lỗi bằng `String` và dùng `unsafe`; ta thì không. Hai bên khác nhau thì **theo hướng dẫn Tauri**.
+- Handy theo giấy phép MIT. Chép đoạn mã nào thì ghi ngay trên đoạn đó: nguồn, commit, "Copyright (c) 2025 CJ Pais, MIT"; và đưa toàn văn giấy phép vào gói phát hành.
+- Không dùng tên, logo hay hình ảnh của Handy.
+
+## 9. Biểu tượng
+
+Cây cầu treo với sóng giọng nói đi qua mặt cầu. Nguồn là hai tệp SVG trong `src-tauri/icons/nguon/`: `icon.svg`, và `icon-nho.svg` ít nét hơn cho cỡ 16 tới 32. Sửa nguồn rồi chạy `src-tauri/icons/nguon/dung.sh` để dựng lại mọi cỡ cho ứng dụng và extension; đừng sửa tay các tệp PNG.

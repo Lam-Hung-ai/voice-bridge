@@ -1,0 +1,50 @@
+{
+  "description": {
+    "message": "Dictate anywhere with the web chat you already use. Works with the Voice bridge desktop app, only in the chat windows it opens."
+  },
+  "what_title": {
+    "message": "What it does"
+  },
+  "what": {
+    "message": "While you hold your dictation key, the Voice bridge app records your microphone. This extension plays that recording into the chat window the app opened (Claude, Grok, ChatGPT or Gemini), uses the page's own dictation button, and hands the text back to the app."
+  },
+  "data_title": {
+    "message": "Where your data goes"
+  },
+  "data_voice": {
+    "message": "Your voice goes to the chat provider, under your account and their privacy policy."
+  },
+  "data_us": {
+    "message": "We have no server. Nothing is sent to the makers of Voice bridge."
+  },
+  "data_scope": {
+    "message": "It works only in chat windows opened by the app. It reads and clears the message box there, and never sends a message."
+  },
+  "data_local": {
+    "message": "If the message box already holds a draft, the app saves a copy on this computer before clearing it."
+  },
+  "risk_title": {
+    "message": "Please note"
+  },
+  "risk": {
+    "message": "Chat providers may restrict accounts used this way. Do not dictate confidential content."
+  },
+  "policy": {
+    "message": "Privacy policy"
+  },
+  "agree": {
+    "message": "I agree, turn it on"
+  },
+  "withdraw": {
+    "message": "Turn off and withdraw consent"
+  },
+  "state_on": {
+    "message": "On. You can close this page."
+  },
+  "state_off": {
+    "message": "Off. Nothing runs until you agree."
+  },
+  "state_dev": {
+    "message": "Loaded by hand for development: always on."
+  }
+}

@@ -1,0 +1,5 @@
+# Máy Windows tự đổi xuống dòng thành CRLF thì mẫu dữ liệu và kịch bản lệch với bản trong kho.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary

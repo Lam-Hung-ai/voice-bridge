@@ -1,0 +1,50 @@
+{
+  "description": {
+    "message": "Đọc chính tả ở mọi nơi bằng trang chat bạn đang dùng. Đi cùng ứng dụng Voice bridge, chỉ chạy ở cửa sổ do ứng dụng mở."
+  },
+  "what_title": {
+    "message": "Tiện ích này làm gì"
+  },
+  "what": {
+    "message": "Khi bạn giữ phím nói, ứng dụng Voice bridge thu tiếng từ micro. Tiện ích phát bản thu đó vào cửa sổ chat do ứng dụng mở (Claude, Grok, ChatGPT hoặc Gemini), dùng nút đọc chính tả của chính trang đó, rồi đưa chữ về cho ứng dụng."
+  },
+  "data_title": {
+    "message": "Dữ liệu của bạn đi đâu"
+  },
+  "data_voice": {
+    "message": "Giọng nói được gửi tới nhà cung cấp trang chat, theo tài khoản của bạn và chính sách của họ."
+  },
+  "data_us": {
+    "message": "Chúng tôi không có máy chủ. Không có gì được gửi cho người làm ra Voice bridge."
+  },
+  "data_scope": {
+    "message": "Tiện ích chỉ chạy ở cửa sổ chat do ứng dụng mở. Ở đó nó đọc và dọn ô nhập, không bao giờ gửi tin nhắn."
+  },
+  "data_local": {
+    "message": "Ô nhập đang có sẵn bản nháp thì ứng dụng lưu một bản trên máy này trước khi dọn."
+  },
+  "risk_title": {
+    "message": "Cần lưu ý"
+  },
+  "risk": {
+    "message": "Nhà cung cấp trang chat có thể hạn chế tài khoản dùng theo cách này. Đừng đọc nội dung mật."
+  },
+  "policy": {
+    "message": "Chính sách riêng tư"
+  },
+  "agree": {
+    "message": "Tôi đồng ý, bật lên"
+  },
+  "withdraw": {
+    "message": "Tắt và rút lại đồng ý"
+  },
+  "state_on": {
+    "message": "Đang bật. Bạn đóng trang này được rồi."
+  },
+  "state_off": {
+    "message": "Đang tắt. Chưa đồng ý thì không có gì chạy."
+  },
+  "state_dev": {
+    "message": "Bản nạp tay để phát triển: luôn bật."
+  }
+}

@@ -6,3 +6,4 @@ cargo-deny = "0.22.3"
 gitleaks = "8.30.1"
 actionlint = "1.7.12"
 zizmor = "1.33.1"
+uv = "0.13.17" # chỉ cho bản Python dự phòng, mà cargo e2e có thử tới

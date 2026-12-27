@@ -1,122 +1,97 @@
 # Kế hoạch từ đầu đến khi công khai
 
-Lập ngày 26/12/2026 sau khi rà toàn bộ mã, tài liệu và đọc mã Handy. Quyết định sản phẩm: [08](08-muc-tieu-ung-dung-desktop.md). Cách chạy và kiểm tra: [09](09-khung-ung-dung-desktop.md).
+Lập ngày 26/12/2026 sau khi rà toàn bộ mã, tài liệu và đọc mã Handy; sửa lớn ngày 27/12/2026 ([thay đổi](nhat-ky/thay-doi.md)). Quyết định sản phẩm: [08](08-muc-tieu-ung-dung-desktop.md). Cách chạy và kiểm tra: [09](09-khung-ung-dung-desktop.md).
 
-**Sprint kết thúc khi đạt tiêu chí, không theo số ngày.** Mỗi sprint là một hoặc vài PR vào `main`, và bản đang dùng hằng ngày luôn chạy được.
+Tệp này là bản tổng quan. Việc cụ thể ở [`sprints/`](sprints/), mỗi sprint một tệp. Lỗi, quyết định, rủi ro ở [`nhat-ky/`](nhat-ky/README.md), dùng chung.
+
+**Sprint kết thúc khi đạt tiêu chí, không theo số ngày.** Bản đang dùng hằng ngày luôn chạy được.
 
 ## 1. Đường đi
 
-| Sprint | Kết quả bạn thấy | Phụ thuộc |
-|---|---|---|
-| **0. Chốt âm thanh** | Một cách đưa âm thanh cho mọi hệ điều hành | |
-| **1. Lõi Rust** | F9 chạy bằng Rust, không cần Python | 0 |
-| **2. Phím và khung nổi** | Giữ để nói, chạm hai lần để rảnh tay, `Esc` để hủy, khung sóng âm | 1 |
-| **3. Không mất câu** | Lịch sử, thử lại, khôi phục sau khi tắt đột ngột | 2 |
-| **4. Nguồn và cài đặt** | Người lạ tự cài và nói được trong 5 phút. **Công khai bản Linux (Hyprland)** | 3, extension được duyệt |
-| **5. Windows** (để sau) | Bản Windows đạt cùng tiêu chí | 4 |
-| **6. Phát hành rộng** (để sau) | **Công khai bản Windows**, tự cập nhật | 5 |
-
-**Mã viết tổng quát, chỉ chạy trên Linux** (người dùng quyết ngày 26/12/2026). Phần riêng của từng hệ điều hành nằm sau hai lớp mỏng: `Desktop` (cửa sổ, clipboard, phím, thông báo) và `Mic`. `pnpm rust:portable` kiểm tra kiểu và lint cho Windows và macOS ở mọi PR, nhưng **chưa chạy thử lần nào trên hai hệ đó**. KDE và GNOME cũng để sau vì cần cách ẩn cửa sổ khác Hyprland.
-
-**Hai việc có thể làm đổi kế hoạch:**
-1. **Chrome Web Store có duyệt extension không.** Không được duyệt thì người dùng phải nạp extension bằng tay. Nộp bản không niêm yết càng sớm càng tốt.
-2. **Trang chat có chạy khi cửa sổ bị ẩn trên Windows không.** Chrome ở đó coi cửa sổ bị che như tab nền: [ngừng vẽ và làm chậm mã](https://chromium.googlesource.com/chromium/src/+/master/docs/windows_native_window_occlusion_tracking.md). Phải thử đầu tiên khi bắt đầu sprint 5.
-
-## 2. Vấn đề tìm thấy khi rà soát
-
-| # | Vấn đề | Bằng chứng | Sửa ở |
+| Sprint | Kết quả bạn thấy | Phụ thuộc | Trạng thái |
 |---|---|---|---|
-| 1 | Nhấn và nhả F9 gần như cùng lúc thì **micro kẹt mở**, tới 10 phút | Đo: hai lệnh gửi cùng lúc 4/4 lượt kẹt; cách nhau từ 20 ms trở lên thì 0/20 | 1, **xong** |
-| 2 | Tắt server giữa chừng là **mất câu đang nói** | Bản thu chỉ nằm trong RAM | 3 |
-| 3 | Clipboard cũ được trả lại sau đúng 0,4 giây, và chỉ giữ một định dạng | Đọc mã `insert()`; Handy từng gặp lỗi dán ra nội dung cũ vì hẹn giờ cố định | 2 |
-| 4 | Chữ nhiều dòng dán vào terminal **có thể chạy như lệnh** | Đọc mã: ô nhập nhiều đoạn được ghép bằng dấu xuống dòng. Chưa gặp thật | 1, **xong** |
-| 5 | Câu nói được in nguyên văn ra màn hình server | `deliver()`. Hiện chỉ hiện trong tmux; đóng gói thành ứng dụng thì sẽ vào nhật ký | 1, **xong** |
-| 6 | Extension phải **trùng đúng phiên bản** với server | Store tự cập nhật, nên hai bên lệch nhau là bình thường | 1, **xong** |
-| 7 | Chương trình khác trên máy có thể giả làm extension | Server chỉ xét tiêu đề `Origin` | 4, dùng chung mã ghép cặp với việc phân biệt profile |
-| 8 | Cùng một trang mở ở hai profile thì lệnh tới cái mở sau cùng | `Daemon.owner` theo tên trang | 4 |
-| 9 | Khung nổi trong suốt bị **mờ như bóng ma** trên WebKitGTK 2.54, đúng bản trên máy bạn | Handy đã gặp và có cách sửa (`webkit_renderer.rs`) | 2 |
-| 10 | Bản nháp sao lưu ở `o-nhap-cu.txt` không bao giờ được xóa | Đọc mã | 3 |
-| 11 | Trang chat đổi giao diện thì **mọi người hỏng cùng lúc**, sửa phải chờ Store duyệt | Từ khóa nhận nút nằm trong extension | 4 |
-| 12 | Cửa sổ chat mở nhiều ngày liền có thể cũ hoặc hết đăng nhập | Chưa thử | 4 |
-| 13 | CI không chạy `cargo e2e` | Cần Chrome và PipeWire | 1 |
-| 14 | Bơm trong trang **chậm hơn micro ảo** khi nhả phím đúng lúc dứt lời: Claude khoảng 50–115 ms, ChatGPT 120 ms, Gemini 260–530 ms | Đo trên trang thật ([07](07-nhat-ky-cai-tien.md)) | 1, **xong**: còn ngang nhau |
+| [**S0** Chốt âm thanh](sprints/sprint-0-chot-am-thanh.md) | Một cách đưa âm thanh cho mọi hệ điều hành | | Chờ Q-01 |
+| [**S1** Lõi Rust](sprints/sprint-1-loi-rust.md) | F9 chạy bằng Rust. Extension đã nộp Store | S0 | Đang làm |
+| [**S2** Ứng dụng tự chạy](sprints/sprint-2-ung-dung-tu-chay.md) | Mở ứng dụng là nói được, không cần tmux | Lõi của S1 | Chưa bắt đầu |
+| [**S3** Phím và khung nổi](sprints/sprint-3-phim-va-khung-noi.md) | Giữ để nói, chạm hai lần để rảnh tay, `Esc` để hủy, khung sóng âm | Hợp đồng chung của S2 | Chưa bắt đầu |
+| [**S4** Không mất câu](sprints/sprint-4-khong-mat-cau.md) | Lịch sử, thử lại, khôi phục sau khi tắt đột ngột | Hợp đồng chung của S2 | Chưa bắt đầu |
+| [**S5** Nguồn và cài đặt](sprints/sprint-5-nguon-va-cai-dat.md) | Chọn trình duyệt và tài khoản, đổi phím, đổi ngôn ngữ | Hợp đồng chung của S2 | Chưa bắt đầu |
+| [**S6** Phát hành bản Linux](sprints/sprint-6-phat-hanh-linux.md) | Người lạ tự cài và nói được trong 5 phút. **Công khai cho Omarchy** | S3, S4, S5, Store duyệt | Chưa bắt đầu |
+| [**S7** Windows, macOS](sprints/sprint-7-windows-va-macos.md) | Chạy thật trên hai hệ này | S2 tới S5, có máy | Chờ máy |
+| [**S8** Phát hành rộng](sprints/sprint-8-phat-hanh-rong.md) | **Công khai bản Windows, macOS**, tự cập nhật | S6, S7 | Để sau |
 
-## 3. Các sprint
+```mermaid
+flowchart LR
+    S0 --> S1 --> S2
+    S2 --> S3 & S4 & S5
+    S3 & S4 & S5 --> S6
+    S3 & S4 & S5 --> S7
+    S6 & S7 --> S8
+```
 
-### Sprint 0: chốt cách đưa âm thanh
-- [x] Trang mở kèm micro thật trong lúc nói để Chrome không khóa âm thanh, rồi bỏ hết tiếng đó.
-- [x] Nhóm thử `khoa`: không cờ autoplay, không ai bấm vào trang.
-- [x] Trang thật: nhả phím đúng lúc dứt lời.
-- [x] Trang thật: câu dài.
-- [ ] **Giọng thật của bạn**, ít nhất 5 câu, bằng F9 ở chế độ mới.
+Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn trên Windows, macOS), RR-03 (phím trên Hyprland), ở [rui-ro.md](nhat-ky/rui-ro.md).
 
-**Xong khi** các mục trên đạt. Không đạt thì Linux quay lại micro ảo, phần còn lại của kế hoạch không đổi.
+## 2. Các sprint chạy độc lập thế nào
 
-### Sprint 1: lõi Rust
-Chuyển `daemon.py` và `webstt.py` sang Rust. Extension vẫn là JavaScript vì Chrome bắt buộc, giao diện vẫn là React. Bộ thử `test/run.py` ban đầu giữ bằng Python để có cái mà so; lõi đã khớp rồi mới chuyển sang Rust (`crates/e2e`).
+- **Mỗi sprint một nhánh và một thư mục làm việc riêng** (`git worktree`), tách từ `main`. Mỗi sprint là một hoặc vài PR vào `main`.
+- **Mỗi sprint giữ một vùng mã**, ghi ở đầu tệp sprint. Chỉ sửa trong vùng của mình.
+- **Lỗi nằm ở vùng của sprint khác thì báo, không tự sửa.** Cách báo và cách nhận: [loi.md](nhat-ky/loi.md).
+- **Bắt đầu và trước khi mở PR**, xem lỗi đang giao cho mình trong bản mới nhất của `main`.
 
-- [x] `crates/core`: logic thuần, không mạng, không hệ điều hành.
-- [x] `crates/engine` và lệnh `vbctl`, giữ nguyên giao thức socket.
-- [x] Ứng dụng Tauri hỏi engine qua cùng một thư viện.
-- [x] Vấn đề 1, 4, 5, 6, 14.
-- [x] `test/run.py --exe target/release/vbctl` đạt mọi nhóm; ba trang thật 5/5; độ trễ trong mức cho phép.
-- [x] Kiểm tra kiểu và lint cho Windows, macOS.
-- [x] Chuyển bộ thử sang Rust, đủ mọi phép kiểm của `test/run.py`.
-- [ ] Chạy `cargo e2e` trong CI (vấn đề 13).
-- [x] Thử phần dán chữ của `vbctl`.
-- [ ] Bạn dùng F9 với engine Rust một ngày, kể cả giọng thật. Đã chuyển F9 ngày 26/12/2026.
-- [ ] Nộp extension lên Chrome Web Store, chế độ không niêm yết.
-- [ ] Bỏ `daemon.py`, `webstt.py`, và phần micro ảo. **Đang hoãn:** người dùng muốn giữ làm dự phòng và để đối chiếu (26/12/2026); chỉ xóa khi họ yêu cầu.
+| Vùng mã | Sprint giữ |
+|---|---|
+| `ext/` | S1 tới khi nộp Store, sau đó S5 |
+| `crates/e2e/`, `.github/workflows/` | S1, sau đó S6 |
+| `src-tauri/`, `src/app/`, `src/shared/`, `main.rs`, `server.rs`, `config.rs` | S2 |
+| Trạng thái phím; bàn phím, clipboard, thông báo trong `desktop/`; `src/features/overlay/` | S3 |
+| Phần thu, `crates/engine/src/mic/`, kho lịch sử; `src/features/history/` | S4 |
+| `sources.rs`, phần nguồn của engine, cửa sổ chat trong `desktop/`; `src/features/sources/`, `src/features/settings/` | S5 |
 
-**Xong khi** các mục trên xong. Độ trễ cho phép: Claude và ChatGPT không chậm hơn bản Python dùng micro ảo quá 50 ms.
+**Tệp dùng chung**, sprint nào cũng có lúc phải đụng: `tests/contract/`, `engine.rs`, bảng chữ hai ngôn ngữ, và bốn chỗ khai báo lệnh ở [09](09-khung-ung-dung-desktop.md), mục 2. Sửa những tệp này thì tách thành PR nhỏ, đưa vào `main` trước, và ghi `TD` nếu làm đổi thứ sprint khác đang dựa vào.
 
-### Sprint 2: phím và khung nổi
-- Phím đi qua cổng `GlobalShortcuts` của hệ thống thay vì mở tiến trình mới mỗi lần bấm. Nhấn và nhả tới theo đúng thứ tự trong một kênh. Máy bạn có sẵn cổng này; thử trước, không ổn thì giữ cách gọi lệnh.
-- Máy trạng thái phím: giữ, chạm hai lần, chạm nhầm, hủy, hoàn tác, chống rung 30 ms, đợi 50 ms sau khi nhả.
-- Mất kết nối với nguồn phím khi đang thu thì dừng thu, và vẫn nhận dạng câu đó.
-- Khung nổi: `gtk-layer-shell`, không nhận bàn phím, sóng âm theo giọng thật.
-- Dán chữ: biết chắc ứng dụng đích đã đọc clipboard rồi mới trả lại nội dung cũ (cách của Handy, `paste_tx`).
+**Dùng chung một máy thì phải lần lượt:**
+- `cargo e2e` dùng cổng cố định, hai lần chạy cùng lúc sẽ hỏng lẫn nhau. Khi có nhiều sprint chạy song song thì gọi `flock "$XDG_RUNTIME_DIR/voice-bridge-e2e.lock" cargo e2e`.
+- Trang thật chỉ có một server và một Chrome của người dùng. Mỗi lúc một sprint thử, và không thử khi họ đang nói.
 
-**Xong khi:** qua tiêu chí "micro" và "dán nhầm" ở [08](08-muc-tieu-ung-dung-desktop.md), mục 7; vấn đề 1, 3, 9 có bài thử; bạn dùng thay F9 cũ một ngày.
+## 3. Ba hệ điều hành
 
-### Sprint 3: không mất câu
-- Ghi âm thanh ra đĩa trong lúc nói; mở lại ứng dụng thì hỏi khôi phục câu dở.
-- Lịch sử SQLite: chữ 14 ngày, âm thanh 1 ngày, một lựa chọn duy nhất để đổi.
-- Màn hình lịch sử: sao chép, thử lại. Câu lỗi vẫn có mặt.
-- Khay hệ thống, chạy cùng máy, chỉ một bản chạy. Từ đây không cần tmux nữa.
+Ứng dụng làm cho **Linux, Windows và macOS** (QD-06). Hiện chỉ có máy Linux, nên:
+- **Mã viết cho cả ba ngay trong từng sprint**, không để Windows, macOS lại sau. Logic nằm ở `crates/core`; phần riêng từng hệ nằm sau hai lớp mỏng `Desktop` và `Mic`. Không thêm `cfg(target_os)` ở chỗ khác, trừ `config.rs`.
+- Hệ nào chưa làm được một việc thì báo "chưa hỗ trợ", không im lặng.
+- Linux phải chạy thật mới được coi là xong. Windows, macOS: biên dịch, lint và bài thử đơn vị đạt là đủ để đóng S2 tới S5; chạy thật là việc của S7.
+- Trên Linux, bản đầu chỉ hỗ trợ Omarchy. KDE, GNOME và Hyprland khác để sau.
 
-**Xong khi:** qua tiêu chí "mất câu": trang lỗi, mất mạng, tắt Chrome, giết ứng dụng giữa lượt.
+| Phần | Linux (Omarchy) | Windows | macOS |
+|---|---|---|---|
+| Thu micro | Đạt | Qua bài thử | Qua bài thử |
+| Nói chuyện giữa ứng dụng và engine | Đạt | Qua bài thử | Qua bài thử |
+| Vỏ Tauri | Qua bài thử | Qua bài thử | Qua bài thử |
+| Mở và ẩn cửa sổ chat | Đạt | Chưa viết | Chưa viết |
+| Dán chữ, thông báo | Đạt | Chưa viết | Chưa viết |
+| Phím | Qua cấu hình Hyprland | Chưa viết | Chưa viết |
+| Khung nổi, khay, lịch sử, cài đặt | Chưa viết | Chưa viết | Chưa viết |
 
-### Sprint 4: nguồn, cài đặt, công khai bản Linux
-- Chọn profile bằng câu hỏi "Bạn đang dùng Claude ở đâu?", bốn trạng thái nguồn, một chính một dự phòng.
-- Tự mở trang khi nhấn phím mà trang đang đóng. Phân biệt "chưa đăng nhập" với "trang đổi giao diện".
-- Nhớ nguồn theo cặp (profile, trang), nhận ra nhau bằng mã trong địa chỉ mở trang.
-- Từ khóa nhận nút gửi từ ứng dụng sang extension, nên sửa được mà không chờ Store.
-- Làm mới trang chat khi rảnh nếu đã mở quá lâu.
-- Màn hình đầu nói rõ: giọng nói được gửi tới trang chat, và nhà cung cấp có thể hạn chế tài khoản dùng kiểu này.
-- Bốn mục cài đặt. Gói cài cho Arch và `.deb`.
+**Đạt**: đã chạy thật. **Qua bài thử**: biên dịch, lint và bài thử đơn vị đạt trên máy của hệ đó trong CI, nhưng **chưa ai chạy thật**. Sprint nào đổi mức của một ô thì sửa bảng này trong cùng PR.
 
-**Xong khi:** người chưa biết dự án tự cài và nói được câu đầu trong 5 phút, không dùng dòng lệnh. Sau đó **công khai bản Linux, ghi rõ chỉ hỗ trợ Hyprland**.
+## 4. Khi nào một task được coi là xong
 
-### Sprint 5: Windows
-- Trước hết: chạy `vbctl` trong máy ảo để xem trang chat có chạy khi cửa sổ bị ẩn không.
-- Viết `Desktop` cho Windows: ẩn cửa sổ chat sao cho trang vẫn chạy.
-- Đo lại độ trễ mở micro của `handy-recorder`, vì trên Linux nó quá chậm.
-- Phím bằng `handy-keys`, dán chữ, khung nổi luôn trên cùng mà không nhận focus.
-- Báo rõ khi cửa sổ đích chạy quyền quản trị, vì Windows chặn dán vào đó.
-- Dẫn người dùng cài extension từ Store.
+1. Đạt cột *Nghiệm thu*, có bài thử chặn tái phát.
+2. `pnpm verify` đạt; đụng tới lượt nói, dán chữ hay cửa sổ thì chạy thêm nhóm `cargo e2e` liên quan.
+3. Đụng tới `ext/` hoặc đường đi của lượt nói: thử trên trang thật, ít nhất 5 lượt mỗi trang.
+4. Đủ ba hệ điều hành theo mục 3.
+5. Chữ trên giao diện có đủ tiếng Việt và tiếng Anh.
+6. Tài liệu sửa trong cùng PR; đổi hành vi thì thêm mục vào [07](07-nhat-ky-cai-tien.md).
+7. Lỗi, quyết định, thay đổi phát sinh đã ghi vào [`nhat-ky/`](nhat-ky/README.md).
 
-**Xong khi:** mỗi trang được hỗ trợ đạt 5/5 lượt trong máy ảo; cả ba tiêu chí ở [08](08-muc-tieu-ung-dung-desktop.md), mục 7 đạt trên Windows. Trang nào không chạy khi ẩn thì ghi là không hỗ trợ trên Windows.
+## 5. Mở và đóng một sprint
 
-### Sprint 6: phát hành rộng
-- Bộ cài Windows, tự cập nhật có chữ ký.
-- Ký số: xin [SignPath Foundation](https://signpath.org/terms) (miễn phí cho mã nguồn mở, đòi kho không có thành phần đóng). [Dịch vụ ký của Microsoft](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) chỉ nhận cá nhân ở Mỹ và Canada. Dù ký, Windows vẫn có thể cảnh báo trong thời gian đầu.
-- Trang giới thiệu, chính sách riêng tư, cách báo lỗi không kèm nội dung nói.
-- Extension chuyển sang niêm yết công khai.
+| Lúc | Việc |
+|---|---|
+| Mở | Đọc tệp sprint, câu hỏi chặn, lỗi đang giao cho mình; rà [rủi ro](nhat-ky/rui-ro.md). Đổi trạng thái ở mục 1, ghi `BẮT ĐẦU` vào [dòng thời gian](nhat-ky/README.md) |
+| Trong lúc làm | Đánh dấu ☑ từng task khi đạt nghiệm thu; ghi mục "Nhật ký" của tệp sprint |
+| Đóng | Đạt "Xong khi"; không còn lỗi Nghiêm trọng hay Cao nào giao cho mình; thử lại các lỗi mình đã báo; viết "Tổng kết": làm được gì, đo được gì, khác kế hoạch chỗ nào, còn gì chưa thử. Ghi `KẾT THÚC` |
 
-**Xong khi:** cài mới, nâng cấp và gỡ đều đã thử trên Windows sạch.
-
-## 4. Thư viện dự kiến
+## 6. Thư viện dự kiến
 
 | Việc | Chọn | Vì sao |
 |---|---|---|
@@ -125,25 +100,30 @@ Chuyển `daemon.py` và `webstt.py` sang Rust. Extension vẫn là JavaScript v
 | WebSocket | `tokio-tungstenite` | Cùng nền Tokio với Tauri |
 | Lịch sử | `rusqlite` | Handy cũng dùng; ít truy vấn nên không cần SQLx |
 | Phím trên Linux | `ashpd` | Gọi cổng `GlobalShortcuts` |
-| Phím trên Windows | `handy-keys` | MIT, có cả nhấn, nhả và chặn phím |
+| Phím trên Windows, macOS | [`handy-keys`](https://github.com/handy-computer/handy-keys) | MIT, có cả nhấn, nhả và chặn phím. Trên Linux nó đọc thẳng thiết bị nên đòi quyền cao, vì vậy không dùng |
 | Khung nổi trên Linux | `gtk-layer-shell` | Handy đã chạy ổn trên Hyprland |
 
 Tauri và các plugin ghim 2.x, vì bản mới nhất là 3.0 alpha. Chỉ thêm thư viện ở sprint dùng tới nó.
 
-## 5. Việc cần bạn làm
+## 7. Việc cần bạn làm
+
+Câu hỏi đang chờ bạn trả lời: [quyet-dinh.md](nhat-ky/quyet-dinh.md).
 
 | Khi nào | Việc |
 |---|---|
-| Sprint 0 | Nói thử 5 câu bằng F9 ở chế độ mới |
-| Sprint 1 | Dùng F9 với engine Rust một ngày |
-| Sprint 1 | Mở tài khoản nhà phát triển Chrome Web Store, [phí một lần](https://developer.chrome.com/docs/webstore/register.md), và tự nộp bản tôi chuẩn bị |
-| Khi bắt đầu sprint 5 | `omarchy windows vm install` (hỏi mật khẩu; cần 42 GB trống, máy còn 55 GB), rồi đăng nhập trang chat trong máy ảo |
-| Sprint 2, 3 | Dùng bản mới cả ngày, báo chỗ khó chịu |
-| Sprint 4 | Nhờ một người chưa biết dự án cài thử |
-| Sprint 6 | Xin SignPath, giữ khóa ký bản cập nhật |
+| S0 | Nói thử 5 câu bằng F9 ở chế độ mới |
+| S1 | Dùng F9 với engine Rust một ngày |
+| S1 | Mở tài khoản nhà phát triển Chrome Web Store, [phí một lần](https://developer.chrome.com/docs/webstore/register.md), và tự nộp bản tôi chuẩn bị |
+| S1 | Nạp lại extension một lần khi ID đổi |
+| S2, S3, S4 | Dùng bản mới cả ngày, báo chỗ khó chịu |
+| S5 | Đăng nhập trang chat trong Chromium và Brave để thử |
+| S6 | Nhờ một người dùng Omarchy chưa biết dự án cài thử |
+| S7 | Khi có máy Windows hoặc Mac: chạy các bước thử tôi đưa, gửi lại kết quả |
+| S8 | Xin SignPath, quyết định về tài khoản Apple Developer, giữ khóa ký bản cập nhật |
 
-## 6. Mặc định tôi tự chọn, bạn đổi được
+## 8. Mặc định tôi tự chọn, bạn đổi được
 
-- Chỉ hỗ trợ Chrome ở bản đầu; Edge và Brave sau.
+- Trình duyệt ở bản đầu: Chrome, Chromium, Brave, vì máy bạn có sẵn để thử. Edge đợi bản Windows. Firefox không làm, vì cách đưa âm thanh vào trang chỉ có ở Chromium.
+- Giao diện theo ngôn ngữ hệ thống; máy không dùng tiếng Việt thì hiện tiếng Anh.
 - Vẫn bỏ dấu chấm cuối câu và thêm một dấu cách, như hiện nay.
 - Trang nào kém trên một hệ điều hành thì ẩn trang đó, không trì hoãn cả bản phát hành.

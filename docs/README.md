@@ -10,7 +10,10 @@
 | Số đo độ trễ và việc nên làm tiếp | [05-so-do-do-tre.md](05-so-do-do-tre.md) |
 | Mỗi bản đã cải thiện gì, trước và sau | [07-nhat-ky-cai-tien.md](07-nhat-ky-cai-tien.md) |
 | Mục tiêu ứng dụng desktop, các quyết định đã chốt | [08-muc-tieu-ung-dung-desktop.md](08-muc-tieu-ung-dung-desktop.md) |
-| Kế hoạch từng sprint, vấn đề đã biết, việc đang chờ | [10-ke-hoach-sprint.md](10-ke-hoach-sprint.md) |
+| Kế hoạch tổng quan, sprint nào giữ phần mã nào, ba hệ điều hành | [10-ke-hoach-sprint.md](10-ke-hoach-sprint.md) |
+| Việc cụ thể của một sprint | [sprints/](sprints/) |
+| Lỗi đang mở, báo lỗi cho sprint khác, quyết định, rủi ro | [nhat-ky/](nhat-ky/README.md) |
+| Nộp extension lên Chrome Web Store | [12-cua-hang-chrome.md](12-cua-hang-chrome.md) |
 | Chạy, sửa, kiểm tra ứng dụng desktop | [09-khung-ung-dung-desktop.md](09-khung-ung-dung-desktop.md) |
 | Chuẩn kỹ thuật Tauri 2 đầy đủ mà mục trên áp dụng | [TAURI2_PRODUCTION_ENGINEERING_GUIDE.md](TAURI2_PRODUCTION_ENGINEERING_GUIDE.md) |
 | Các dự án tương tự, rủi ro điều khoản | [06-khao-sat.md](06-khao-sat.md) |

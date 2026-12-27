@@ -1,0 +1,4 @@
+# actionlint 1.7.12 chưa biết máy này, dù GitHub đã có. Bỏ tệp khi lên bản có https://github.com/rhysd/actionlint/pull/743
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

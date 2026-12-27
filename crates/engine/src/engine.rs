@@ -51,7 +51,10 @@ struct State {
     last: Option<Object>,
     lost: Option<Instant>,
     extension: Option<String>,
-    outdated: bool,
+    /// Giao thức của extension đang nối; `None` là chưa có cái nào.
+    protocol: Option<u64>,
+    /// Extension cài từ Store mà người dùng chưa bấm đồng ý.
+    no_consent: bool,
     reloads: u32,
     waiting: u32,
     failed: HashMap<String, Instant>,
@@ -222,7 +225,8 @@ impl Engine {
         let version = text(m, "version");
         if !hosts.is_empty() || s.extension.is_none() {
             s.extension = Some(version.to_owned());
-            s.outdated = number(m, "protocol") < PROTOCOL as f64;
+            s.protocol = Some(number(m, "protocol") as u64);
+            s.no_consent = m.get("consent") == Some(&json!(false));
         }
         // Chỉ khi nạp tay lúc phát triển: mã trên đĩa mới hơn bản đang chạy.
         if let Some(on_disk) = self.extension_on_disk()
@@ -775,9 +779,22 @@ impl Engine {
 
     fn plan(&self, site: Option<&str>) -> Result<Vec<String>, Fail> {
         let s = self.state.borrow();
-        if s.outdated {
+        match s.protocol {
+            Some(p) if p < PROTOCOL => {
+                return Err(Fail::new(
+                    "tiện ích Chrome quá cũ so với ứng dụng, hãy cập nhật tiện ích",
+                ));
+            }
+            Some(p) if p > PROTOCOL => {
+                return Err(Fail::new(
+                    "ứng dụng quá cũ so với tiện ích Chrome, hãy cập nhật ứng dụng",
+                ));
+            }
+            _ => {}
+        }
+        if s.no_consent {
             return Err(Fail::new(
-                "tiện ích Chrome quá cũ so với ứng dụng, hãy cập nhật",
+                "tiện ích Chrome chưa được bật: mở trang giới thiệu của tiện ích Voice bridge và bấm đồng ý",
             ));
         }
         if s.tabs.is_empty() && !within(s.lost.as_ref(), Duration::from_secs(10)) {
@@ -1176,5 +1193,36 @@ mod tests {
         pressed.sort();
         assert_eq!(pressed, ["0x1 F24", "0x1 Return"]);
         assert_eq!(Rc::strong_count(&engine), 1, "xong thì thôi giữ");
+    }
+
+    /// Store tự cập nhật extension, nên bên nào cũng có thể là bên cũ. Phải nói đúng bên cần cập nhật.
+    #[test]
+    fn whichever_side_is_too_old_is_named() {
+        let engine = Rc::new(Engine::new(
+            Config::from_env(),
+            Arc::new(SlowKeys::default()),
+        ));
+        let conn = engine.connected(unbounded_channel().0);
+        let refused = |protocol: Value| {
+            let tabs =
+                json!({"type": "tabs", "hosts": ["x"], "version": "1", "protocol": protocol});
+            engine.on_message(conn, tabs.as_object().unwrap().clone());
+            engine.plan(None).err().map(|e| e.message)
+        };
+        let old_extension = Some("tiện ích Chrome quá cũ so với ứng dụng, hãy cập nhật tiện ích");
+        let old_app = Some("ứng dụng quá cũ so với tiện ích Chrome, hãy cập nhật ứng dụng");
+        assert_eq!(refused(json!(PROTOCOL)), None);
+        assert_eq!(refused(json!(PROTOCOL - 1)).as_deref(), old_extension);
+        assert_eq!(
+            refused(Value::Null).as_deref(),
+            old_extension,
+            "bản không gửi số nào"
+        );
+        assert_eq!(refused(json!(PROTOCOL + 1)).as_deref(), old_app);
+        assert_eq!(
+            refused(json!(PROTOCOL)),
+            None,
+            "cập nhật xong là dùng được ngay"
+        );
     }
 }
