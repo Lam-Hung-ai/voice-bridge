@@ -12,8 +12,8 @@ Tệp này là bản tổng quan. Việc cụ thể ở [`sprints/`](sprints/), 
 |---|---|---|---|
 | [**S0** Chốt âm thanh](sprints/sprint-0-chot-am-thanh.md) | Một cách đưa âm thanh cho mọi hệ điều hành | | Chờ Q-01 |
 | [**S1** Lõi Rust](sprints/sprint-1-loi-rust.md) | F9 chạy bằng Rust. Extension đã nộp Store | S0 | Đang làm |
-| [**S2** Ứng dụng tự chạy](sprints/sprint-2-ung-dung-tu-chay.md) | Mở ứng dụng là nói được, không cần tmux | Lõi của S1 | Đang làm: xong mã, chờ dùng thử một ngày |
-| [**S3** Phím và khung nổi](sprints/sprint-3-phim-va-khung-noi.md) | Giữ để nói, chạm hai lần để rảnh tay, `Esc` để hủy, khung sóng âm | Hợp đồng chung của S2 | Chưa bắt đầu |
+| [**S2** Ứng dụng tự chạy](sprints/sprint-2-ung-dung-tu-chay.md) | Mở ứng dụng là nói được, không cần tmux | Lõi của S1 | Đang làm: đã vào `main`, chờ dùng thử một ngày |
+| [**S3** Phím và khung nổi](sprints/sprint-3-phim-va-khung-noi.md) | Giữ để nói, chạm hai lần để rảnh tay, `Esc` để hủy, khung sóng âm | Hợp đồng chung của S2 | Đang làm: xong mã, chờ dùng thử một ngày |
 | [**S4** Không mất câu](sprints/sprint-4-khong-mat-cau.md) | Lịch sử, thử lại, khôi phục sau khi tắt đột ngột | Hợp đồng chung của S2 | Chưa bắt đầu |
 | [**S5** Nguồn và cài đặt](sprints/sprint-5-nguon-va-cai-dat.md) | Chọn trình duyệt và tài khoản, đổi phím, đổi ngôn ngữ | Hợp đồng chung của S2 | Chưa bắt đầu |
 | [**S6** Phát hành bản Linux](sprints/sprint-6-phat-hanh-linux.md) | Người lạ tự cài và nói được trong 5 phút. **Công khai cho Omarchy** | S3, S4, S5, Store duyệt | Chưa bắt đầu |
@@ -43,7 +43,7 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 | `ext/` | S1 tới khi nộp Store, sau đó S5 |
 | `crates/e2e/`, `.github/workflows/` | S1, sau đó S6 |
 | `src-tauri/`, `src/app/`, `src/shared/`, `main.rs`, `server.rs`, `config.rs` | S2 |
-| Trạng thái phím; `dictation.rs`, `UserDesktop` (`desktop/hyprland/user_desktop.rs`); `src/features/overlay/` | S3 |
+| Trạng thái phím; `dictation.rs`, `UserDesktop` (`desktop/hyprland/`: `user_desktop.rs`, `keys.rs`, `clipboard.rs`; `portable.rs`, `logind.rs`), `crates/native/`; `src/features/overlay/`, `src-tauri/src/overlay.rs` | S3 |
 | `engine/capture.rs`, `crates/engine/src/mic/`, kho lịch sử; `src/features/history/` | S4 |
 | `sources.rs`, `engine/pages.rs`, `chat_pages.rs`, `ChatWindows` (`desktop/hyprland/chat_windows.rs`); `src/features/sources/`, `src/features/settings/` | S5 |
 
@@ -67,11 +67,12 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 | Nói chuyện giữa ứng dụng và engine | Đạt | Qua bài thử | Qua bài thử |
 | Vỏ Tauri | Qua bài thử | Qua bài thử | Qua bài thử |
 | Mở và ẩn cửa sổ chat | Đạt | Chưa viết | Chưa viết |
-| Dán chữ, thông báo | Đạt | Chưa viết | Chưa viết |
-| Phím | Qua cấu hình Hyprland | Chưa viết | Chưa viết |
-| Khung nổi, khay, lịch sử, cài đặt | Chưa viết | Chưa viết | Chưa viết |
+| Dán chữ | Đạt | Qua bài thử | Qua bài thử |
+| Phím | Qua bài thử | Qua bài thử | Qua bài thử |
+| Khung nổi, khay | Qua bài thử | Qua bài thử | Qua bài thử |
+| Lịch sử, màn hình cài đặt | Chưa viết | Chưa viết | Chưa viết |
 
-**Đạt**: đã chạy thật. **Qua bài thử**: biên dịch, lint và bài thử đơn vị đạt trên máy của hệ đó trong CI, nhưng **chưa ai chạy thật**. Sprint nào đổi mức của một ô thì sửa bảng này trong cùng PR.
+**Đạt**: đã chạy thật. **Qua bài thử**: bài thử đạt nhưng **chưa ai dùng thật**. Với Windows, macOS đó chỉ là biên dịch, lint và bài thử đơn vị trên máy của CI; với Linux là cả đường ống trong một Hyprland riêng. Sprint nào đổi mức của một ô thì sửa bảng này trong cùng PR.
 
 ## 4. Khi nào một task được coi là xong
 
@@ -99,9 +100,11 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 | Socket nội bộ | `interprocess` | Một cách gọi cho Unix socket và named pipe |
 | WebSocket | `tokio-tungstenite` | Cùng nền Tokio với Tauri |
 | Lịch sử | `rusqlite` | Handy cũng dùng; ít truy vấn nên không cần SQLx |
-| Phím trên Linux | `ashpd` | Gọi cổng `GlobalShortcuts` |
+| Phím và clipboard trên Linux | `wayland-client` và giao thức gốc | Có giờ của từng phím, và biết ai đọc clipboard. Không cần `ashpd`: nó chỉ bọc quanh cùng giao thức ([04](04-kinh-nghiem.md)) |
+| Biết máy sắp ngủ | `zbus` | Đã có sẵn trong cây thư viện của Tauri |
+| Clipboard, phím dán trên Windows, macOS | `clipboard-rs`, `enigo` | Giữ được chữ, HTML, RTF, ảnh, tệp; API an toàn |
 | Phím trên Windows, macOS | [`handy-keys`](https://github.com/handy-computer/handy-keys) | MIT, có cả nhấn, nhả và chặn phím. Trên Linux nó đọc thẳng thiết bị nên đòi quyền cao, vì vậy không dùng |
-| Khung nổi trên Linux | `gtk-layer-shell` | Handy đã chạy ổn trên Hyprland |
+| Khung nổi | Linux: thư viện C `gtk-layer-shell`, gọi qua `crates/native`. macOS: `tauri-nspanel` | Bản Rust của `gtk-layer-shell` đã ngừng bảo trì và không hợp GTK 0.19 của Tauri 2.13 |
 
 Tauri và các plugin ghim 2.x, vì bản mới nhất là 3.0 alpha. Chỉ thêm thư viện ở sprint dùng tới nó.
 

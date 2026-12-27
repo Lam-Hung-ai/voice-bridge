@@ -2,8 +2,6 @@
 //!
 //! Cửa sổ thường không làm được việc này trên Wayland: hiện ra là giành focus của cửa sổ người dùng đang gõ.
 
-#![cfg(target_os = "linux")]
-
 use gtk::glib::object::{Cast, IsA};
 use gtk::glib::translate::ToGlibPtr;
 use gtk::prelude::{GtkWindowExt, WidgetExt};

@@ -30,9 +30,20 @@ const APP: &str = "voice-bridge";
 /// Tên hiện trong danh sách phím của Omarchy, và để nhận ra lệnh gán của chính ta.
 const TALK: &str = "Voice bridge: talk";
 const CANCEL: &str = "Voice bridge: cancel";
-/// Ứng dụng chết khi đang giữ `Esc` thì phím đó chết theo, nên lệnh gán tự hết hạn; còn thu thì gia hạn.
-const LEASE_MS: u32 = 5000;
-const RENEW: Duration = Duration::from_secs(2);
+/// Ứng dụng bị giết thì lệnh gán vẫn còn và nuốt phím của người dùng. Vì vậy mọi lệnh gán đều có hạn, còn dùng thì gia hạn.
+const TALK_LEASE: Lease = Lease {
+    ms: 15_000,
+    renew: Duration::from_secs(5),
+};
+const CANCEL_LEASE: Lease = Lease {
+    ms: 5000,
+    renew: Duration::from_secs(2),
+};
+
+struct Lease {
+    ms: u32,
+    renew: Duration,
+}
 
 enum Order {
     /// Cấu hình vừa nạp lại: Hyprland quên hết những gì gán lúc chạy.
@@ -166,30 +177,33 @@ fn keep_bound(talk: &Shortcut, tell: &Tell, inbox: &Receiver<Order>) {
         if status.as_ref() != Some(&new) {
             log::info!("phím {talk}: {new:?}");
             tell(UserEvent::KeyStatus(new.clone()));
-            status = Some(new);
+            status = Some(new.clone());
         }
+        new == KeyStatus::Ready
     };
-    bind();
+    let mut ours = bind();
     let mut holding = false;
     loop {
-        let order = if holding {
-            inbox.recv_timeout(RENEW)
-        } else {
-            inbox.recv().map_err(|_| RecvTimeoutError::Disconnected)
-        };
-        match order {
-            Ok(Order::Reloaded) => bind(),
-            Ok(Order::HoldCancel(hold)) => holding = hold,
+        let lease = if holding { CANCEL_LEASE } else { TALK_LEASE };
+        match inbox.recv_timeout(lease.renew) {
+            Ok(Order::Reloaded) => ours = bind(),
+            Ok(Order::HoldCancel(hold)) => {
+                holding = hold;
+                if !hold {
+                    run(&release("cancel"));
+                }
+            }
             Err(RecvTimeoutError::Timeout) => {}
             Ok(Order::Stop) | Err(RecvTimeoutError::Disconnected) => {
-                run(&release_all());
+                run(&format!("{} {}", release("talk"), release("cancel")));
                 return;
             }
         }
+        if ours {
+            run(&hold("talk", &hyprland_keys(talk), TALK, &TALK_LEASE));
+        }
         if holding && !is_taken("Escape", 0, CANCEL) {
-            run(&hold_cancel());
-        } else {
-            run(&release("cancel"));
+            run(&hold("cancel", "Escape", CANCEL, &CANCEL_LEASE));
         }
     }
 }
@@ -209,15 +223,13 @@ fn run(lua: &str) -> bool {
 }
 
 fn bind_talk(talk: &Shortcut) -> KeyStatus {
-    let (keys, mask) = (hyprland_keys(talk), mask(talk));
-    if let Some(by) = taken_by(hyprland_key(talk), mask, TALK) {
+    if let Some(by) = taken_by(hyprland_key(talk), mask(talk), TALK) {
         run(&release("talk"));
         return KeyStatus::Taken { by };
     }
-    let lua = format!(
-        r#"{} voice_bridge.talk = hl.bind("{keys}", hl.dsp.global("{APP}:talk"), {{ description = "{TALK}" }})"#,
-        release("talk")
-    );
+    // Bỏ cái cũ trước: lần chạy trước có thể chết khi đang dùng một phím khác.
+    let hold = hold("talk", &hyprland_keys(talk), TALK, &TALK_LEASE);
+    let lua = format!("{} {hold}", release("talk"));
     if run(&lua) {
         KeyStatus::Ready
     } else {
@@ -225,25 +237,22 @@ fn bind_talk(talk: &Shortcut) -> KeyStatus {
     }
 }
 
-/// Bỏ lệnh gán cũ nếu có, kể cả của lần chạy trước bị chết giữa chừng: biến Lua còn đó tới khi cấu hình nạp lại.
+/// Bỏ lệnh gán nếu có. Biến Lua còn đó tới khi cấu hình nạp lại, nên bỏ được cả cái của lần chạy trước.
 fn release(name: &str) -> String {
     format!(
         "voice_bridge = voice_bridge or {{}} if voice_bridge.{name} then pcall(function() voice_bridge.{name}:remove() end) voice_bridge.{name} = nil end"
     )
 }
 
-fn release_all() -> String {
-    format!("{} {}", release("talk"), release("cancel"))
-}
-
-fn hold_cancel() -> String {
+/// Gán nếu chưa gán, và dời hạn. Lua đếm số lần dời: chỉ hẹn giờ mới nhất mới được bỏ lệnh gán.
+fn hold(name: &str, keys: &str, description: &str, lease: &Lease) -> String {
+    let (ms, drop) = (lease.ms, release(name));
     format!(
         r#"voice_bridge = voice_bridge or {{}}
-        if not voice_bridge.cancel then voice_bridge.cancel = hl.bind("Escape", hl.dsp.global("{APP}:cancel"), {{ description = "{CANCEL}" }}) end
-        voice_bridge.lease = (voice_bridge.lease or 0) + 1
-        local mine = voice_bridge.lease
-        hl.timer(function() if voice_bridge.lease == mine then {} end end, {{ timeout = {LEASE_MS}, type = "oneshot" }})"#,
-        release("cancel")
+        if not voice_bridge.{name} then voice_bridge.{name} = hl.bind("{keys}", hl.dsp.global("{APP}:{name}"), {{ description = "{description}" }}) end
+        voice_bridge.{name}_lease = (voice_bridge.{name}_lease or 0) + 1
+        local mine = voice_bridge.{name}_lease
+        hl.timer(function() if voice_bridge.{name}_lease == mine then {drop} end end, {{ timeout = {ms}, type = "oneshot" }})"#
     )
 }
 

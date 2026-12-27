@@ -68,7 +68,7 @@ Người dùng thấy **nguồn** (trang chat + tài khoản), không thấy tab
 - Tối đa 10 phút mỗi lượt, báo trước 1 phút.
 - Nói câu sau khi câu trước đang xử lý vẫn được, như hiện nay.
 - Ngưỡng tính bằng mili giây không đưa vào giao diện.
-- `Esc` trên Hyprland: phải thử. Handy tắt nó trên Linux vì không ổn định, Wispr Flow và Superwhisper thì có. Nút ✕ luôn có để dự phòng.
+- `Esc` trên Hyprland: đã thử, dùng được (27/12/2026). Chỉ giữ phím này trong lúc đang nghe. Nút ✕ có khi nói rảnh tay.
 
 Vì sao chạm hai lần: chạm một lần thì lỡ quệt vào phím là micro mở mà không hay biết.
 
@@ -87,7 +87,7 @@ Lỗi            ( !  Claude không phản hồi   Thử lại )
 - Hiện ngay khi nhấn; sóng âm chỉ nhảy khi micro thật sự có tiếng.
 - Xong thì biến mất luôn, không báo thành công.
 - Lỗi và "Đã hủy" ở lại vài giây. "Thử lại" và "Hoàn tác" dùng bản thu cũ, không phải nói lại.
-- Chữ dán vào cửa sổ đang dùng lúc kết thúc câu. Cửa sổ đã đổi thì không dán, báo "Chữ đã nằm trong clipboard".
+- Chữ dán vào cửa sổ đang dùng lúc kết thúc câu. Cửa sổ đã đổi, màn hình đang khóa, hoặc không có ô nào nhận chữ thì để chữ ở clipboard và báo "Chữ đã nằm trong clipboard".
 
 ## 6. Lịch sử và cài đặt
 

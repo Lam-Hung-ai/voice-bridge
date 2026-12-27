@@ -441,6 +441,14 @@ fn a_killed_engine_gives_everything_back(d: &Desk) -> Res {
         got == "\u{1b}",
         format!("{got:?}"),
     );
+    pause(10_000); // F9 có hạn 15 giây
+    d.keys("-P F9 -p F9")?;
+    let got = d.received(1000)?;
+    e.check(
+        "rồi F9 cũng vậy, không bị nuốt mãi",
+        got == "\u{1b}[20~",
+        format!("{got:?}"),
+    );
     e.start_daemon()?;
     e.wait_tabs()?;
     let again = d.until("phím nói sẵn sàng", key_is("ready"));

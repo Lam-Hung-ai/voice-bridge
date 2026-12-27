@@ -1,6 +1,6 @@
 # webstt: hướng dẫn cho agent
 
-Đọc chính tả toàn hệ thống trên Linux/Hyprland: giữ `F9`, nói, nhả, chữ hiện ở con trỏ. Nguồn nhận dạng là nút đọc chính tả của web chat đã đăng nhập; lõi Rust thu micro rồi đưa âm thanh thẳng vào trang qua một Chrome extension. Trao đổi với người dùng bằng **tiếng Việt**.
+Đọc chính tả toàn hệ thống trên Linux/Hyprland: giữ `F9`, nói, nhả, chữ hiện ở con trỏ; chạm hai lần thì nói rảnh tay. Nguồn nhận dạng là nút đọc chính tả của web chat đã đăng nhập; lõi Rust thu micro rồi đưa âm thanh thẳng vào trang qua một Chrome extension. Trao đổi với người dùng bằng **tiếng Việt**.
 
 ## Đọc trước khi sửa
 - `docs/01-thiet-ke-tong-the.md`: bức tranh chung. `docs/02-thiet-ke-chi-tiet.md`: mã, giao thức, hằng số.
@@ -14,7 +14,7 @@
 - Mã nguồn Handy (`~/code/Handy`): dự án cùng loại, đã chạy trên cả ba hệ điều hành. Xem họ giải ra sao trước khi tự nghĩ; phần nào ở đâu và cách mượn: `docs/09`, mục 8.
 
 ## Bản đồ mã
-**Lõi Rust là bản chính**, F9 và `start.sh` dùng nó: `crates/core` logic thuần · `crates/engine` chạy lượt nói, lệnh `vbctl`, phần riêng từng hệ điều hành ở `src/desktop/` và `src/mic/`.
+**Lõi Rust là bản chính**, F9 và `start.sh` dùng nó: `crates/core` logic thuần · `crates/engine` chạy lượt nói, lệnh `vbctl`, phần riêng từng hệ điều hành ở `src/desktop/` và `src/mic/` · `crates/native` nơi duy nhất được dùng `unsafe`.
 
 Trong Chrome: `ext/page.js` chạy trong trang · `ext/background.js`, `bridge.js` chuyển tin. Kiểm thử cả đường ống: `crates/e2e`, chạy bằng `cargo e2e`; trang giả ở `test/www`.
 
@@ -27,7 +27,8 @@ Trong Chrome: `ext/page.js` chạy trong trang · `ext/background.js`, `bridge.j
 ./start.sh                            # dựng vbctl, mở tmux "webstt": tab server + tab test
 target/release/vbctl status | inspect <trang> | trace <audio> <trang> | file <audio> [trang] | stats
 cargo e2e [nhóm...]                   # cả đường ống, ~1,5 phút, tự dựng vbctl, tách riêng khỏi máy thật; cargo e2e --help: danh sách nhóm
-pnpm build && cargo e2e --app [nhóm...]  # cùng bộ thử, với engine chạy trong ứng dụng desktop
+cargo e2e paste keys                  # dán chữ, phím: trong một Hyprland riêng, CI không chạy được
+pnpm build && cargo e2e --app [nhóm...]  # cùng bộ thử, với engine chạy trong ứng dụng desktop; `--app keys` thử cả khung nổi
 cargo e2e --exe webstt.py [nhóm...]   # cùng bộ thử, cho bản Python dự phòng; chỉ cần khi sửa ext/ hoặc chính nó
 pnpm tauri dev                        # ứng dụng desktop
 pnpm verify                           # mọi kiểm tra của ứng dụng desktop, giống CI
@@ -41,7 +42,7 @@ pnpm verify                           # mọi kiểm tra của ứng dụng desk
 5. Mọi bước chờ trong một lượt dùng `during()`. Mọi lối thoát phải đóng micro và gửi `clean`.
 6. Nội dung nói chỉ được ghi vào kho lịch sử của ứng dụng desktop (`docs/08`, mục 6; chưa làm). Không bao giờ ghi vào nhật ký hay số đo. `trace` và `drafts.txt` có thể chứa nội dung riêng tư.
 7. Người dùng muốn server chạy **trước mắt trong tmux**, không chạy nền. Không khởi động lại server khi họ đang nói thử.
-8. Bài thử không được đụng dữ liệu, socket hay trang chat thật: tự đặt `WEBSTT_SOCK`, `WEBSTT_PORT`, `WEBSTT_STATS`, `VOICE_BRIDGE_SITES`. Dọn tiến trình thử theo đúng PID hoặc thư mục tạm. Không `pkill -f` mẫu rộng, dễ trúng server thật.
+8. Bài thử không được đụng dữ liệu, socket hay trang chat thật: tự đặt `WEBSTT_SOCK`, `WEBSTT_PORT`, `WEBSTT_STATS`, `VOICE_BRIDGE_SITES`, và `VOICE_BRIDGE_TALK_KEY=` để không giành phím của máy. Dọn tiến trình thử theo đúng PID hoặc thư mục tạm. Không `pkill -f` mẫu rộng, dễ trúng server thật.
 9. Đổi hành vi thì sửa tài liệu trong cùng lần sửa, và ghi vào `docs/07-nhat-ky-cai-tien.md`: trước ra sao, đổi gì, đo được gì.
 
 ### Riêng ứng dụng desktop
@@ -49,6 +50,6 @@ pnpm verify                           # mọi kiểm tra của ứng dụng desk
 11. Giao diện chỉ hiển thị. Gọi Rust qua `src/shared/ipc`; Rust không tin dữ liệu từ giao diện, socket hay tệp.
 12. Không làm yếu việc kiểm tra để cho qua: không `any`, không tắt lint, không nới CSP hay `capabilities/`, không sửa kỳ vọng của bài thử cho khớp với lỗi.
 13. Báo đúng lệnh đã chạy và kết quả. Chưa chạy thì nói chưa chạy.
-14. Viết cho cả Linux, Windows và macOS ngay từ đầu; phần riêng từng hệ chỉ nằm ở `src/desktop/`, `src/mic/` và `config.rs`. Windows, macOS mới biên dịch được thì ghi là chưa thử.
+14. Viết cho cả Linux, Windows và macOS ngay từ đầu; phần riêng từng hệ chỉ nằm ở `src/desktop/`, `src/mic/`, `config.rs`, `crates/native`, và phần cửa sổ của `src-tauri/src/overlay.rs`. Windows, macOS mới biên dịch được thì ghi là chưa thử.
 15. **Từ sprint 2, mọi tên trong mã là tiếng Anh chuẩn:** biến, hàm, kiểu, tệp, thư mục, kịch bản, khóa JSON, cột dữ liệu, mã lỗi, tên bài thử và nhóm thử. Không viết tiếng Việt không dấu (`dang_thu`, `dong-goi.sh`). Tài liệu và ghi chú trong mã viết tiếng Việt, giữ nguyên thuật ngữ chuyên ngành tiếng Anh (event, socket, worktree, thread…), đừng dịch gượng; câu hiện cho người dùng có cả Việt và Anh. Gặp tên cũ trong đoạn đang sửa thì đổi luôn.
 16. Chỉ sửa trong vùng mã của sprint mình. Lỗi ở vùng khác thì ghi vào `docs/nhat-ky/loi.md`, không tự sửa.

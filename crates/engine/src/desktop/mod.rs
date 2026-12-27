@@ -5,6 +5,9 @@
 mod hyprland;
 #[cfg(target_os = "linux")]
 mod logind;
+#[cfg(any(windows, target_os = "macos"))]
+mod portable;
+#[cfg(not(any(windows, target_os = "macos")))]
 mod unsupported;
 
 use crate::state::KeyStatus;
@@ -124,6 +127,9 @@ pub fn detect() -> Arc<dyn Desktop> {
     if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
         return Arc::new(hyprland::Hyprland::default());
     }
+    #[cfg(any(windows, target_os = "macos"))]
+    return Arc::new(portable::Portable::default());
+    #[cfg(not(any(windows, target_os = "macos")))]
     Arc::new(unsupported::Unsupported)
 }
 

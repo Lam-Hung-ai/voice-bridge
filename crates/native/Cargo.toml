@@ -1,16 +1,30 @@
 [package]
-name = "voice-bridge-layer-shell"
+name = "voice-bridge-native"
 version.workspace = true
 license.workspace = true
 repository.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish = false
-description = "Keeps a GTK window floating above everything without ever taking the keyboard. Linux only; calls libgtk-layer-shell."
+description = "The few operating system calls that no safe library offers. The only crate allowed to use unsafe."
 
 # Phải cùng bản GTK với Tauri. Thư viện `gtk-layer-shell` trên crates.io đã ngừng bảo trì và dừng ở GTK 0.18.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.19.0"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", features = ["NSRunningApplication", "NSWorkspace"] }
+objc2-core-foundation = { version = "0.3.2", features = ["CFDictionary", "CFNumber", "CFString"] }
+objc2-core-graphics = { version = "0.3.2", features = ["CGSession"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_RemoteDesktop",
+  "Win32_System_Threading",
+  "Win32_UI_WindowsAndMessaging",
+] }
 
 # Crate duy nhất được dùng `unsafe`, nên không thừa hưởng lint chung (chỗ đó cấm hẳn). Mỗi khối phải nói vì sao đúng.
 [lints.rust]

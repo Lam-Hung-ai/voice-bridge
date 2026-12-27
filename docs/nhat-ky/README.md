@@ -42,3 +42,4 @@ Chỉ ghi mốc của cả dự án: `BẮT ĐẦU`, `KẾT THÚC`, `PHÁT HÀNH
 | 27/12/2026 | — | ĐỔI KẾ HOẠCH | Từ 7 lên 9 sprint, thêm phần còn thiếu để phát hành | TD-01 |
 | 27/12/2026 | — | ĐỔI KẾ HOẠCH | Làm cho cả ba hệ điều hành; Windows và macOS chờ có máy mới thử | TD-02, QD-06 |
 | 27/12/2026 | — | ĐỔI KẾ HOẠCH | Tách `sprints/` và `nhat-ky/` để các sprint chạy độc lập | TD-03 |
+| 27/12/2026 | S3 | BẮT ĐẦU | Phím nói riêng, khung nổi | |

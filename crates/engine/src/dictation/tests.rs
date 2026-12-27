@@ -363,6 +363,13 @@ async fn locking_the_screen_closes_the_microphone_and_pastes_nothing() {
         b.overlay(notice(Notice::Copied)).await;
         // Không dán vào đâu cả, nhưng câu đang nói không mất.
         b.words_were(Place::Copied).await;
+        ms(5500).await;
+        let still = b.until(|_| true).await.overlay;
+        assert_eq!(
+            still,
+            notice(Notice::Copied),
+            "đang khóa thì chưa ai thấy lời nhắn"
+        );
         // Đang khóa mà phím vẫn tới: đóng ngay.
         b.press();
         b.microphone_closes().await;

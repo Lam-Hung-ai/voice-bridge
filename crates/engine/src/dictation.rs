@@ -81,6 +81,8 @@ pub struct Dictation {
     kept: RefCell<Option<Rc<Turn>>>,
     /// Lời nhắn đang hiện thì tự hết lúc nào.
     message_until: Cell<Option<Instant>>,
+    /// Tăng mỗi lần đổi lời nhắn.
+    message_id: Cell<u64>,
     hints_left: Cell<u32>,
     /// Số lượt chưa xong.
     unfinished: Cell<usize>,
@@ -104,6 +106,7 @@ impl Dictation {
             current: RefCell::default(),
             kept: RefCell::default(),
             message_until: Cell::new(None),
+            message_id: Cell::new(0),
             hints_left: Cell::new(HINTS),
             unfinished: Cell::new(0),
             keys: RefCell::default(),
@@ -285,13 +288,12 @@ impl Dictation {
     async fn watch_the_screen(self: Rc<Self>, t: Rc<Turn>) {
         let began = (Instant::now(), SystemTime::now());
         while t.stopped_at.get().is_none() {
-            let desktop = Arc::clone(&self.desktop);
-            let locked = spawn_blocking(move || desktop.locked()).await;
+            let locked = self.screen_is_locked().await;
             let slept = began
                 .1
                 .elapsed()
                 .is_ok_and(|real| real.saturating_sub(began.0.elapsed()) > SLEPT);
-            if (slept || locked.unwrap_or(false)) && t.stopped_at.get().is_none() {
+            if (slept || locked) && t.stopped_at.get().is_none() {
                 log::info!("màn hình khóa hoặc máy vừa ngủ: ngừng nghe");
                 return self.interrupted();
             }
@@ -300,6 +302,12 @@ impl Dictation {
                 () = t.wait_stopped() => {}
             }
         }
+    }
+
+    async fn screen_is_locked(&self) -> bool {
+        let desktop = Arc::clone(&self.desktop);
+        let locked = spawn_blocking(move || desktop.locked()).await;
+        locked.unwrap_or(false)
     }
 
     // ---------- chữ ----------
@@ -335,7 +343,7 @@ impl Dictation {
         }
     }
 
-    async fn deliver(&self, t: &Rc<Turn>, result: &Object, target: Option<WindowId>) {
+    async fn deliver(self: &Rc<Self>, t: &Rc<Turn>, result: &Object, target: Option<WindowId>) {
         if result.get("type").is_some_and(|kind| kind == "error") {
             let code = result.get("code").and_then(Value::as_str);
             let code = code
@@ -364,7 +372,9 @@ impl Dictation {
                 self.notice(Notice::MaybeIncomplete);
             }
             Ok(Ok(Delivery::Pasted)) => {}
-            Ok(Ok(Delivery::CopiedOnly)) => self.notice(Notice::Copied),
+            Ok(Ok(Delivery::CopiedOnly)) => {
+                spawn_local(Rc::clone(self).say_copied());
+            }
             Ok(Err(e)) => {
                 log::warn!("không đưa được chữ ra ngoài: {e}");
                 self.kept.replace(Some(Rc::clone(t)));
@@ -424,6 +434,19 @@ impl Dictation {
         self.engine.show(|shown| shown.hands_free = hands_free);
     }
 
+    /// Đang khóa màn hình thì không ai thấy lời nhắn: giữ nó tới khi mở khóa.
+    async fn say_copied(self: Rc<Self>) {
+        let notice = Notice::Copied;
+        self.say(Overlay::Notice { notice }, None);
+        let mine = self.message_id.get();
+        while self.message_id.get() == mine && self.screen_is_locked().await {
+            sleep(CHECK_SCREEN).await;
+        }
+        if self.message_id.get() == mine {
+            self.notice(notice);
+        }
+    }
+
     fn notice(&self, notice: Notice) {
         self.say(Overlay::Notice { notice }, Some(5));
     }
@@ -436,6 +459,7 @@ impl Dictation {
     fn say(&self, message: Overlay, seconds: Option<u64>) {
         let until = seconds.map(|s| Instant::now() + Duration::from_secs(s));
         self.message_until.set(until);
+        self.message_id.set(self.message_id.get() + 1);
         self.engine.show(|shown| shown.message = message);
         self.wake.notify_one(); // vòng lặp phải tính lại lúc hết giờ
     }

@@ -27,7 +27,7 @@ tokio = { workspace = true, features = ["macros", "signal", "sync"] }
 voice-bridge-engine.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
-voice-bridge-layer-shell.workspace = true
+voice-bridge-native.workspace = true
 
 # Khung nổi là bảng không kích hoạt ứng dụng; Tauri chưa có sẵn.
 [target.'cfg(target_os = "macos")'.dependencies]

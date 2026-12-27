@@ -149,9 +149,44 @@ Bản đầu dùng `AudioContext` + `MediaStreamAudioDestinationNode`; từ 0.24
 
 ### Hyprland
 - Nạp lại cấu hình sẽ xếp lại màn hình ảo sát màn hình thật, trừ khi có quy tắc `hl.monitor`.
-- `wtype` không kích hoạt phím tắt Hyprland, phím đi thẳng vào ứng dụng. Muốn thử phím tắt thì gọi trực tiếp lệnh của nó.
+- `wtype` không kích hoạt phím tắt Hyprland, vì bảng mã phím ảo của nó khác bàn phím thật. Đặt `input.resolve_binds_by_sym = true` trong Hyprland dùng để thử thì được.
 - Dán trên Omarchy: `hyprctl dispatch 'o.universal_paste'` tự chọn đúng phím cho terminal.
 - Muốn thử chèn chữ mà không đụng người dùng: chạy một Hyprland lồng nhau trong workspace ẩn. `cargo e2e paste` làm đúng việc này. Đặt `XDG_RUNTIME_DIR` riêng và `HYPRLAND_NO_SD_VARS=1`, `HYPRLAND_NO_SD_TARGET=1`, `HYPRLAND_NO_SD_NOTIFY=1` để nó không đụng phiên thật. `sway` không màn hình không chứa được Hyprland 0.57 vì thiếu `xdg_wm_base` bản 6.
+
+### Phím trên Hyprland (27/12/2026, đóng L-15 và RR-03)
+Ứng dụng **tự gán được phím lúc chạy**, không phải sửa tệp cấu hình của người dùng. Thử trên Hyprland 0.57.2, trong một phiên lồng nhau:
+
+| Câu hỏi | Kết quả |
+|---|---|
+| Gán phím lúc chạy | `hyprctl eval 'hl.bind("F9", hl.dsp.global("voice-bridge:talk"))'`, 4 ms |
+| Nhận nhấn và nhả | Giao thức Wayland `hyprland_global_shortcuts_v1`. Hai sự kiện tới cùng một kết nối nên **luôn đúng thứ tự**, kèm giờ của phím (đồng hồ đều), trễ khoảng 0,06 ms |
+| Bấm phím khác, thả phím bổ trợ khi đang giữ | Vẫn nhận được nhả. Gán kiểu `release` thông thường thì có lúc không |
+| Nạp lại cấu hình | Mọi thứ gán lúc chạy mất hết. Đang giữ phím thì Hyprland báo nhả ngay. Có sự kiện `configreloaded` ở `.socket2.sock` để gán lại |
+| Phím đã có người dùng | `hyprctl binds -j` cho biết, kèm tên. Ta không giành |
+| Khóa màn hình | Nhấn thì không tới (không gán cờ `locked`), nhả thì vẫn tới |
+| Ứng dụng chết khi đang giữ phím | Lệnh gán còn đó và **nuốt phím**, cờ `auto_consuming` không giúp được. Vì vậy mọi lệnh gán đều có hạn bằng `hl.timer` và được gia hạn: `F9` 15 giây, `Esc` 5 giây và chỉ gán khi đang nghe |
+
+- Hyprland **không báo** màn hình bị khóa. Hỏi `hyprctl monitors -j`: `solitaryBlockedBy` có `LOCK`. Omarchy cũng làm vậy. logind không biết, vì Omarchy không đặt `LockedHint`.
+- Không cần cổng `GlobalShortcuts` (`ashpd`): nó chỉ là một lớp bọc quanh đúng giao thức này, mà vẫn không tự gán phím.
+
+### Dán chữ (27/12/2026, L-03)
+Tự làm chủ clipboard thì biết **lúc nào có người đọc** (`ext-data-control`, sự kiện `send`). Đo được:
+
+| Ai đọc | Lúc nào |
+|---|---|
+| Trình lịch sử clipboard của Omarchy (`wl-paste --watch`) | 0,3 tới 3 ms sau khi clipboard đổi, kể cả khi đã đánh dấu nhạy cảm. Đợi 20 ms rồi mới gửi phím dán là phân biệt được |
+| foot | Một lần, 5 ms sau phím dán |
+| Chromium | **Hai lần**: tiến trình chính dò ngay sau 4 ms, trang đọc thật khi rảnh. Trang bận 1,5 giây thì lần thật cách lần dò 1,5 giây |
+
+- Vì vậy trả clipboard cũ ngay sau lần đọc đầu là **sai**: trang bận sẽ dán ra nội dung cũ. Handy đợi 200 ms sau lần đọc cuối, vẫn không đủ. Ta đợi 200 ms khi đã có hai lần đọc, 2 giây khi mới có một.
+- Không ai đọc trong 2 giây là không có ô nào nhận chữ: để chữ ở clipboard và báo, đừng trả nội dung cũ.
+- Đã thấy Chromium dò cả khi trang không có ô nào đang chọn, nên "đã đọc" chưa chắc là chữ đã vào ô.
+- Trang web chỉ chép được vào clipboard khi có phím bấm thật, vì Wayland đòi số hiệu của sự kiện phím. Bài thử phải gửi `Ctrl+C` bằng `wtype`.
+
+### Khung nổi (27/12/2026, L-09)
+- Cửa sổ thường trên Wayland hiện ra là giành focus. Phải dùng lớp nổi (`gtk-layer-shell`, `KEYBOARD_MODE_NONE`): 50 lần hiện và ẩn, cửa sổ đang dùng không đổi lần nào, bấm nút trên khung cũng không đổi.
+- Lỗi "bóng ma" lặp lại được: WebKitGTK 2.54 với `WEBKIT_DISABLE_DMABUF_RENDERER=1` (người dùng card NVIDIA hay đặt) chỉ vẽ phần vừa đổi, phần còn lại trong suốt. Mặc định thì không bị. `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1` tránh được lỗi card đồ họa mà vẫn vẽ đủ.
+- Phần trong suốt của cửa sổ vẫn chặn chuột của ứng dụng bên dưới, nên cửa sổ phải to đúng bằng phần nhìn thấy.
 
 ## 5. Bẫy khi đo và kiểm thử
 
@@ -172,6 +207,8 @@ Bản đầu dùng `AudioContext` + `MediaStreamAudioDestinationNode`; từ 0.24
 | Môi trường khởi động dở không được dọn | Lần chạy sau hỏng dây chuyền |
 | `pkill -f` theo mẫu rộng | Giết nhầm server khác, hoặc chính lệnh đang chạy |
 | Người dùng bấm F9 đúng lúc agent đang chạy `file` | Lượt thử bị cắt ngang. Đã chặn: `stop` chỉ dừng lượt thu từ micro |
+| Thử dán bằng ứng dụng rảnh | Không bao giờ thấy lỗi dán ra nội dung cũ. Phải làm trang bận thật rồi mới dán |
+| Trang giả trả lời tức thì | Trạng thái "đang xử lý" không kịp hiện, bài thử lúc đạt lúc không |
 | Chạy server từ phiên của agent | Phiên bị ngắt thì server tắt theo |
 
 Cách làm tốt: "nhận dạng" bằng nốt nhạc. Biết chính xác từ nào mất, mất bao nhiêu ms đầu và cuối, không phụ thuộc chất lượng nhận dạng.

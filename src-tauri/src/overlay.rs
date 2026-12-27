@@ -77,7 +77,7 @@ mod platform {
     use super::{MARGIN, WebviewWindow};
     use std::os::unix::process::CommandExt;
     use std::process::Command;
-    use voice_bridge_layer_shell as layer_shell;
+    use voice_bridge_native::layer_shell;
 
     /// Người dùng card NVIDIA hay đặt biến này để WebKit khỏi hỏng. Từ WebKitGTK 2.54 nó làm cửa sổ trong suốt chỉ còn phần vừa đổi.
     const GHOSTING: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";

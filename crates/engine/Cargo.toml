@@ -36,7 +36,11 @@ zbus = { version = "5.19.0", default-features = false, features = ["blocking-api
 
 # Linux thu bằng pw-record, xem src/mic/pipewire.rs.
 [target.'cfg(not(target_os = "linux"))'.dependencies]
+clipboard-rs = "0.3.6" # giữ được chữ, HTML, RTF, ảnh và tệp
+enigo = "0.6.1" # gửi phím dán
+handy-keys = "0.3.6" # có cả nhấn, nhả và giữ phím lại cho riêng ta
 handy-recorder = "0.1.2"
+voice-bridge-native.workspace = true
 
 [lints]
 workspace = true

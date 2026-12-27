@@ -2,6 +2,26 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 27/12/2026: phím nói riêng, nói rảnh tay, khung nổi, dán chắc hơn
+
+Extension không đổi, vẫn là 0.27.0.
+
+- **Trước:** phải tự gán `F9` trong Hyprland; mỗi lần nhấn, nhả là một tiến trình `vbctl`; chỉ có giữ để nói; biết đang nghe nhờ thông báo của hệ thống; clipboard cũ được trả lại sau đúng 0,4 giây và chỉ giữ một định dạng.
+- **Đã đổi:**
+  - Ứng dụng (và `vbctl serve`) tự gán phím lúc chạy. Phím đã có người dùng thì không giành, nói rõ của ai.
+  - Chạm hai lần để nói rảnh tay, `Esc` để hủy, hủy rồi vẫn hoàn tác được, lỗi thì thử lại không phải nói lại.
+  - Khung nổi ở cạnh dưới màn hình, sóng âm theo giọng thật, không bao giờ giành focus.
+  - Khóa màn hình hay máy ngủ thì ngừng nghe; câu đang nói vẫn thành chữ, để ở clipboard.
+  - Dán: chỉ trả clipboard cũ sau khi ứng dụng đích đọc xong, giữ đủ mọi định dạng. Không có ô nào nhận chữ thì để chữ ở clipboard và báo.
+  - `vbctl press`, `release`, `toggle` chỉ gửi cạnh phím; engine lo phần còn lại. `vbctl` bản cũ vẫn dùng được với engine mới.
+- **Bài thử bắt được lỗi thật:**
+  - Trả clipboard cũ 200 ms sau lần đọc cuối, như Handy, thì trang đang bận vẫn dán ra nội dung cũ, vì Chromium dò trước rồi mới đọc thật.
+  - Khung nổi hiện "Đang chuyển thành chữ" cho cả cú chạm đã bỏ.
+  - Ứng dụng bị bảo tắt (`SIGTERM`) thì chết ngay, để lại phím bị nuốt.
+- **Đo được** (Hyprland lồng nhau, trang giả): khung nổi hiện chưa tới 8 ms sau khi bấm phím. Tổng trễ trung vị so với bản trước, ba vòng xen kẽ, mỗi bên 93 lượt đều đủ chữ: Claude 760–776 so với 798–816 ms, Grok 833–859 so với 859–915, ChatGPT 1671–1727 so với 1789–1831.
+- **Cái giá:** khung nổi phải dựng sẵn mới hiện kịp, nên ứng dụng chạy ngầm chiếm khoảng 244 MB, trước là 117 MB. Engine cũng nặng thêm 2 MB trên đĩa.
+- **Đã thử:** `cargo e2e paste keys`, `cargo e2e --app keys`. **Chưa thử:** bàn phím thật, trang chat thật, cho máy ngủ thật, nhiều màn hình, và chưa ai chạy trên Windows, macOS.
+
 ## 0.27.0 — 27/12/2026: khóa JSON bằng tiếng Anh
 
 - **Trước:** trả lời của engine, số đo của extension và `turns.jsonl` dùng khóa tiếng Việt không dấu (`dang_thu`, `trang`, `cho_on_dinh`…).
