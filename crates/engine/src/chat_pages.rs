@@ -4,10 +4,11 @@ use crate::browsers::{Browser, Launch};
 use crate::client::Client;
 use crate::config::{self, Config};
 use crate::desktop::{self, ChatWindow, ChatWindows, DesktopError, WindowId};
-use crate::settings::ChatSource;
+use crate::settings::{ChatSource, private_replace};
 use crate::turn::Fail;
-use serde_json::Value;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -68,6 +69,16 @@ impl Page {
     }
 }
 
+/// Một cửa sổ chat ta đã mở.
+#[derive(Clone, Serialize, Deserialize)]
+struct Opened {
+    /// Trống là trình duyệt đang mở, chưa thấy cửa sổ.
+    window: WindowId,
+    /// Mã ngẫu nhiên nằm trong địa chỉ mở trang; extension đọc rồi gửi lại. Nhờ nó engine biết đúng là cửa sổ này: không phải cùng
+    /// trang ở profile khác, cũng không phải chương trình khác giả làm extension.
+    token: String,
+}
+
 #[derive(Clone)]
 pub struct ChatPages {
     windows: Arc<dyn ChatWindows>,
@@ -80,7 +91,7 @@ impl ChatPages {
     pub fn new(windows: Arc<dyn ChatWindows>, config: &Config) -> Self {
         Self {
             windows,
-            saved: config.windows_file(),
+            saved: config.pages_file(),
         }
     }
 
@@ -96,18 +107,32 @@ impl ChatPages {
     /// Mở trang và nhớ cửa sổ của nó. Mở lần lượt: hai trang cùng lúc thì không biết cửa sổ nào của trang nào.
     pub async fn open(&self, page: Page, hidden: bool) -> Result<(), Fail> {
         self.run(move |this| {
-            let window = this.windows.open_chat(&ChatWindow {
-                url: &format!("{}#webstt", page.url),
+            let host = page.host().to_owned();
+            let token = new_token()?;
+            let url = format!("{}#webstt={token}", page.url);
+            // Ghi mã trước khi mở: trang có thể nối về trước cả lúc ta thấy cửa sổ của nó.
+            this.remember(&host, WindowId::new(), token.clone())?;
+            let opened = this.windows.open_chat(&ChatWindow {
+                url: &url,
                 browser: &page.browser,
                 profile: &page.profile,
                 hidden,
                 needs_frames: page.host() == NEEDS_FRAMES,
-            })?;
-            let mut known = this.known();
-            known.insert(page.host().to_owned(), window);
-            this.save(&known)
+            });
+            this.remember(&host, opened?, token)
         })
         .await
+    }
+
+    fn remember(&self, host: &str, window: WindowId, token: String) -> Result<(), Fail> {
+        let mut known = self.known();
+        known.insert(host.to_owned(), Opened { window, token });
+        self.save(&known)
+    }
+
+    /// Mã ghép cặp của trang này, nếu ta đã mở nó.
+    pub fn token_of(&self, host: &str) -> Option<String> {
+        self.known().remove(host).map(|opened| opened.token)
     }
 
     /// Cửa sổ ta đã mở cho trang này còn đó không.
@@ -143,7 +168,7 @@ impl ChatPages {
         work: impl FnOnce(&dyn ChatWindows, &WindowId) -> desktop::Result<T>,
     ) -> Result<Option<T>, Fail> {
         let known = self.known();
-        let done = known.get(host).map(|window| work(&*self.windows, window));
+        let done = known.get(host).map(|o| work(&*self.windows, &o.window));
         Ok(done.transpose()?)
     }
 
@@ -161,8 +186,8 @@ impl ChatPages {
         let mut known = self.known();
         let mut closed = Vec::new();
         for host in hosts {
-            if let Some(window) = known.remove(&host) {
-                match self.windows.close_chat(&window) {
+            if let Some(opened) = known.remove(&host) {
+                match self.windows.close_chat(&opened.window) {
                     // Người dùng đã tự đóng cửa sổ này rồi: vẫn phải đóng nốt các cửa sổ còn lại.
                     Err(DesktopError::Refused(why)) => log::info!("{host}: {why}"),
                     done => done?,
@@ -177,25 +202,35 @@ impl ChatPages {
         Ok(closed)
     }
 
-    fn known(&self) -> BTreeMap<String, WindowId> {
+    fn known(&self) -> BTreeMap<String, Opened> {
         std::fs::read(&self.saved)
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default()
     }
 
-    fn save(&self, known: &BTreeMap<String, WindowId>) -> Result<(), Fail> {
-        let known: serde_json::Map<String, Value> = known
-            .iter()
-            .map(|(host, window)| (host.clone(), Value::from(window.as_str())))
-            .collect();
-        std::fs::write(&self.saved, Value::Object(known).to_string()).map_err(|e| {
+    /// Có mã ghép cặp trong đó, nên chỉ chủ tài khoản đọc được.
+    fn save(&self, known: &BTreeMap<String, Opened>) -> Result<(), Fail> {
+        let saved = private_replace(&self.saved, |file| {
+            serde_json::to_writer(file, known).map_err(io::Error::from)
+        });
+        saved.map_err(|e| {
             Fail::new(
                 ErrorCode::Internal,
                 format!("không nhớ được cửa sổ đã mở: {e}"),
             )
         })
     }
+}
+
+/// 128 bit, dạng hex: đi vào địa chỉ trang nên chỉ gồm chữ và số.
+fn new_token() -> Result<String, Fail> {
+    let mut bytes = [0; 16];
+    getrandom::fill(&mut bytes).map_err(|e| {
+        let why = format!("hệ điều hành không cho số ngẫu nhiên: {e}");
+        Fail::new(ErrorCode::Internal, why)
+    })?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 // ---------- dòng lệnh ----------

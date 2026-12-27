@@ -73,6 +73,7 @@ export interface Messages {
     place: (site: string) => string;
     status: Record<SourceStatus, string>;
     signIn: string;
+    look: string;
     moveUp: (site: string) => string;
     remove: (site: string) => string;
     add: (site: string) => string;
@@ -187,10 +188,13 @@ const en: Messages = {
       opening: "Opening",
       noExtension: "This browser does not have the Voice bridge extension yet.",
       ready: "Ready",
-      noDictation: "No dictation button. You may need to sign in.",
+      needsSignIn: "Sign in to use this page.",
+      noDictation:
+        "No dictation button. Close any message on that page. If the page is not in English, Vietnamese or Chinese, try switching it to English.",
       failing: "It failed a moment ago, so another page is used first.",
     },
     signIn: "Sign in",
+    look: "Show page",
     moveUp: (site) => `Move ${site} up`,
     remove: (site) => `Stop using ${site}`,
     add: (site) => `Add ${site}`,
@@ -223,8 +227,8 @@ const en: Messages = {
     BUSY: "The chat page is busy.",
     PAGE_DISCONNECTED: "The chat page was closed or reloaded.",
     PAGE_NOT_RESPONDING: "The chat page is not responding.",
-    PAGE_NOT_READY:
-      "The chat page is not ready. You may need to sign in, or close a message on that page.",
+    SIGN_IN_NEEDED: "The chat page is asking you to sign in. Open Voice bridge to do that.",
+    PAGE_NOT_READY: "The chat page is not ready. There may be a message to close on that page.",
     PAGE_BUTTON_UNKNOWN: "The chat page has changed and the dictation button could not be found.",
     PAGE_MICROPHONE_FAILED: "The chat page could not start dictation.",
     PAGE_RETURNED_NOTHING: "The chat page returned no text.",
@@ -348,10 +352,13 @@ const vi: Messages = {
       opening: "Đang mở",
       noExtension: "Trình duyệt này chưa cài tiện ích Voice bridge.",
       ready: "Sẵn sàng",
-      noDictation: "Không thấy nút đọc chính tả. Có thể bạn cần đăng nhập.",
+      needsSignIn: "Cần đăng nhập trang này.",
+      noDictation:
+        "Không thấy nút đọc chính tả. Hãy đóng thông báo trên trang đó nếu có. Trang không dùng tiếng Việt, Anh hay Trung thì thử đổi nó sang tiếng Anh.",
       failing: "Vừa bị lỗi nên tạm dùng trang khác trước.",
     },
     signIn: "Đăng nhập",
+    look: "Xem trang",
     moveUp: (site) => `Đưa ${site} lên trên`,
     remove: (site) => `Thôi dùng ${site}`,
     add: (site) => `Thêm ${site}`,
@@ -384,8 +391,8 @@ const vi: Messages = {
     BUSY: "Trang chat đang bận.",
     PAGE_DISCONNECTED: "Trang chat đã đóng hoặc tải lại.",
     PAGE_NOT_RESPONDING: "Trang chat không phản hồi.",
-    PAGE_NOT_READY:
-      "Trang chat chưa sẵn sàng. Có thể bạn cần đăng nhập, hoặc đóng một thông báo trên trang đó.",
+    SIGN_IN_NEEDED: "Trang chat đang đòi đăng nhập. Hãy mở Voice bridge để đăng nhập.",
+    PAGE_NOT_READY: "Trang chat chưa sẵn sàng. Có thể có một thông báo cần đóng trên trang đó.",
     PAGE_BUTTON_UNKNOWN: "Trang chat đã đổi giao diện nên không tìm thấy nút đọc chính tả.",
     PAGE_MICROPHONE_FAILED: "Trang chat không bật được đọc chính tả.",
     PAGE_RETURNED_NOTHING: "Trang chat không trả về chữ nào.",

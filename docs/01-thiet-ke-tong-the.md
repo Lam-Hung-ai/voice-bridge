@@ -36,7 +36,7 @@ Giữ một phím ở **bất kỳ ứng dụng nào**, nói, nhả phím, chữ
    micro thật                                                  ▼
 ┌ Chrome đã đăng nhập ─────────────────────────────────────────────────────┐
 │  background.js  định tuyến theo tên miền, lưu công thức                  │
-│  bridge.js      cầu nối, chỉ chạy trên tab có #webstt                    │
+│  bridge.js      cầu nối, chỉ chạy trên tab do ứng dụng mở                │
 │  page.js        trong trang: bấm nút, bơm âm thanh, đọc và dọn ô nhập    │
 │  [Claude] [Grok] [ChatGPT]  workspace ẩn    [Gemini]  màn hình ảo WEBSTT │
 └──────────────────────────────────────────────────────────────────────────┘
@@ -98,7 +98,7 @@ Bằng chứng cho từng quyết định: [04-kinh-nghiem.md](04-kinh-nghiem.md
 
 **Không gây hại trên trang**
 - Không bao giờ bấm nút gửi. Bốn lớp: loại theo nhãn; "Submit" trơn chỉ được coi là nút dừng khi ô nhập trống; hai ứng viên ngang nhau thì không bấm; chặn sự kiện `submit` trong lúc có lượt.
-- Chỉ hoạt động trên tab mở bằng `#webstt`. Tab chat bình thường không bị đụng.
+- Chỉ hoạt động trên cửa sổ do ứng dụng mở, nhận ra nhau bằng mã ngẫu nhiên trong địa chỉ. Tab chat bình thường không bị đụng, và một chương trình khác giả làm extension thì không nhận được giọng nói.
 - Chữ lạ có sẵn trong ô nhập được sao lưu trước khi dọn.
 
 **Micro**

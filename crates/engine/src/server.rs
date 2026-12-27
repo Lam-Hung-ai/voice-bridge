@@ -5,7 +5,7 @@ use crate::client::{MAX_LINE, name};
 use crate::config::{self, Config, beside};
 use crate::desktop::{self, Desktop, UserDesktop};
 use crate::dictation::{Command, Dictation};
-use crate::engine::Engine;
+use crate::engine::{CHECK_STALE, Engine};
 use crate::notifier;
 use crate::settings;
 use crate::turn::{Fail, object};
@@ -18,7 +18,7 @@ use std::net::Ipv4Addr;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use thiserror::Error;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
@@ -137,6 +137,13 @@ async fn run(server: Server, desktop: Arc<dyn Desktop>, stop: impl Future<Output
         loop {
             sleep(Duration::from_secs(15)).await;
             e.ping(); // giữ service worker của extension không ngủ
+        }
+    });
+    let e = Rc::clone(&engine);
+    spawn_local(async move {
+        loop {
+            sleep(CHECK_STALE).await;
+            e.refresh_a_stale_page(Instant::now());
         }
     });
     let e = Rc::clone(&engine);

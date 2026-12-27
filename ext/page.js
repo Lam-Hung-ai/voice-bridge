@@ -1,7 +1,7 @@
 // Chạy trong trang, trước mã của trang. Không có dòng nào riêng cho từng trang.
 (() => {
   if (!location.hash.includes('webstt') && !sessionStorage.webstt) return; // tab thường: không đụng gì
-  sessionStorage.webstt = '1';
+  sessionStorage.webstt ||= '1'; // bridge.js ghi mã ghép cặp vào đây, đừng đè lên
   const out = m => postMessage({ webstt: 'out', m }, location.origin);
   const now = () => performance.now(), ms = (a, b) => (a && b ? Math.round(b - a) : null);
   let job = null, lastPress = null;
@@ -58,11 +58,25 @@
 
   const DICT = /dictat|microphone|micrô|\bmic\b|voice input|speech|transcri|chính tả|ghi âm|nhập bằng giọng nói|听写|聽寫/i;
   const VOICE = /voice mode|use voice|start voice|conversation|\blive\b|speak with|chế độ (thoại|giọng nói)|trò chuyện/i;
-  const CANCELS = /cancel|hủy|huỷ|discard|delete|xóa|xoá|close|đóng|取消/i;
-  const SENDS = /send|gửi|发送|傳送|submit/i;       // "Submit" trơn là nút gửi ở một số trang
+  // Hai mẫu dưới là chốt chặn, nên có sẵn nhiều ngôn ngữ hơn các mẫu khác và không phụ thuộc vào từ khóa của ứng dụng.
+  const CANCELS = /cancel|hủy|huỷ|discard|delete|xóa|xoá|close|đóng|取消|abbrechen|verwerfen|annul|supprimer|descartar|отмен|キャンセル|취소|batal/i;
+  const SENDS = /send|gửi|发送|傳送|submit|envoyer|enviar|invia|отправ|送信|보내기|kirim/i;       // "Submit" trơn là nút gửi ở một số trang
   const DONE = /submit|done|finish|accept|confirm|complete|gửi|xong|hoàn tất|提交/i;
   const STOPS = /stop|dừng|停止/i;
-  const danger = el => { const l = label(el); return CANCELS.test(l) || (SENDS.test(l) && !DICT.test(l)); };
+  // Từ khóa ứng dụng gửi thêm (crates/core/src/words.rs): trang đổi nhãn nút thì không phải đợi Store duyệt bản mới. Chỉ là chữ, so nguyên văn.
+  // Từ sai chỉ được làm mất nút, không được làm bấm nhầm: từ thêm để bấm (dictate, stop, done) không bao giờ thắng các mẫu viết sẵn ở trên,
+  // còn từ thêm để tránh (cancel, send, voiceChat) thì chỉ làm chặt hơn.
+  const more = { dictate: [], stop: [], done: [], cancel: [], send: [], voiceChat: [] };
+  const says = (kind, l) => more[kind].some(w => l.toLowerCase().includes(w));
+  const mayPress = (kind, l) => says(kind, l) && !SENDS.test(l) && !CANCELS.test(l);
+  const isDict = l => DICT.test(l) || mayPress('dictate', l), isStop = l => STOPS.test(l) || mayPress('stop', l), isDone = l => DONE.test(l) || mayPress('done', l);
+  const isCancel = l => CANCELS.test(l) || says('cancel', l), isVoice = l => VOICE.test(l) || says('voiceChat', l);
+  function takeWords(words) {
+    const usable = w => typeof w === 'string' && w.length < 40 && w.trim().length >= (/^[\x00-\x7f]*$/.test(w) ? 4 : 2); // ngắn quá thì khớp với gần như mọi nút
+    for (const kind in more) more[kind] = [words?.[kind]].flat().filter(usable).slice(0, 60).map(w => w.trim().toLowerCase());
+    autoEl = null;
+  }
+  const danger = el => { const l = label(el); return isCancel(l) || ((SENDS.test(l) || says('send', l)) && !DICT.test(l)); };
 
   // Khớp với mô tả đã lưu. Phải trùng ít nhất một dấu hiệu mạnh: chỉ trùng class thì có thể là bất kỳ nút nào.
   function score(el, p) {
@@ -87,7 +101,7 @@
     return best;
   }
   const editable = e => e.tagName === 'TEXTAREA' || (e.isContentEditable && !e.parentElement?.isContentEditable);
-  let boxEl = null, leftover = '';
+  let boxEl = null, leftover = '', dropped = false; // dropped: vừa hủy một câu, chữ hiện ra từ lúc này là của câu đó chứ không phải người dùng gõ
   function composer() {
     if (boxEl?.isConnected && visible(boxEl) && onTop(boxEl)) return boxEl;
     const w = e => e.getBoundingClientRect().width, all = [...deep()].filter(e => editable(e) && visible(e));
@@ -126,7 +140,7 @@
   const one = c => (c.length === 1 ? c[0] : null);
   let autoEl = null;
   function autoStart() {
-    const ok = e => { const l = label(e); return DICT.test(l) && !VOICE.test(l) && !STOPS.test(l) && !DONE.test(l) && !CANCELS.test(l); };
+    const ok = e => { const l = label(e); return isDict(l) && !isVoice(l) && !isStop(l) && !isDone(l) && !isCancel(l); };
     if (autoEl?.isConnected && visible(autoEl) && ok(autoEl)) return autoEl;
     const b = composer(); return autoEl = b && one(near(b, ok));
   }
@@ -139,11 +153,11 @@
   function stopBtn(j) {
     const known = find(j.recipe?.stop); if (known && !(danger(known) && known !== j.startEl)) return known;
     const from = composer() || j.anchors.find(a => a.isConnected);
-    const pick = test => one(near(from, e => test(label(e), e) && !CANCELS.test(label(e)) && !VOICE.test(label(e))));
-    return pick(l => DICT.test(l) && DONE.test(l)) || pick(l => DICT.test(l) && STOPS.test(l))
+    const pick = test => one(near(from, e => test(label(e), e) && !isCancel(label(e)) && !isVoice(label(e))));
+    return pick(l => isDict(l) && isDone(l)) || pick(l => isDict(l) && isStop(l))
       || (j.startEl.isConnected && visible(j.startEl) ? j.startEl : null)              // nút bật/tắt
-      || pick((l, e) => STOPS.test(l) && !j.before.has(e))
-      || (!text() && pick((l, e) => DONE.test(l) && !/send|gửi/i.test(l) && !j.before.has(e))) || null; // chỉ khi ô nhập trống: không có gì để gửi nhầm
+      || pick((l, e) => isStop(l) && !j.before.has(e))
+      || (!text() && pick((l, e) => isDone(l) && !/send|gửi/i.test(l) && !says('send', l) && !j.before.has(e))) || null; // chỉ khi ô nhập trống: không có gì để gửi nhầm
   }
   function dump(from) { // thông tin nút quanh ô nhập, để soạn công thức
     let box = from || document.body;
@@ -255,11 +269,14 @@
   function play(m) {
     const cur = clock(), b = atob(m.d), n = b.length / 2, x = new Int16Array(n);
     for (let i = 0; i < n; i++) x[i] = b.charCodeAt(2 * i) | b.charCodeAt(2 * i + 1) << 8;
+    // t: đồng hồ của ứng dụng lúc gửi khung này. Nó tới chậm hơn khung nhanh nhất bao nhiêu thì ngay sau nó đang dồn chừng ấy tiếng. Bản Python không gửi t.
+    const took = now() - (m.t ?? now()); feed.fast = m.first ? took : Math.min(feed.fast, took); const behind = took - feed.fast;
     if (!m.first) { const l = (feed.at - cur) / 48; feed.peak = Math.max(feed.peak, l); feed.late = Math.max(feed.late, feed.peak - l); } // tin tới muộn nhất bao nhiêu
     if (m.first || feed.at < cur) {
       if (!m.first) { feed.gaps++; feed.want = Math.max(feed.want, leadFor(feed.late)); }
       feed.want = clampLead(feed.want);
-      const ms = m.first ? Math.max(60, feed.want - (m.waiting || 0)) : feed.want, blocks = Math.ceil(ms / 20); // waiting: tiếng đang chờ gửi ngay sau khung này cũng là đệm
+      // Tiếng đang chờ ngay sau khung này cũng là đệm, nên chỉ chèn phần còn thiếu: chèn thừa là kéo dài chỗ hở giữa một từ.
+      const ms = m.first ? Math.max(60, feed.want - (m.waiting || 0)) : Math.max(0, feed.want - behind), blocks = Math.ceil(ms / 20);
       const rest = m.first ? [] : feed.queue; feed.at = cur; feed.queue = []; feed.on = true; feed.peak = 0;
       for (let k = 0; k < blocks; k++) put(new Int16Array(FRAME));
       rest.forEach(put);
@@ -333,11 +350,11 @@
     if (layers(true).length > 1) { // còn ô tạm phủ lên ô thật: bấm vào như người dùng để trang dựng ô thật
       const first = composer(); press(first); focus(first); await during(j, () => (boxEl = null, composer() !== first), 250);
     }
-    if (text() && text() !== leftover) out({ type: 'draft', text: text() }); // chữ không phải do webstt để lại: sao lưu trước khi dọn
+    if (text() && text() !== leftover && !dropped) out({ type: 'draft', text: text() }); // chữ không phải do webstt để lại: sao lưu trước khi dọn
     if (text() && !(await clear())) throw fail('PAGE_FAILED', 'không dọn được ô nhập trước khi bắt đầu', true);
     const btn = await during(j, () => { const b = startBtn(j); return b && !off(b) && b; }, 3000);
     if (!btn) { // thấy nút "dừng đọc chính tả" nghĩa là trang còn kẹt ở một lượt trước: tải lại trang là hết, nên đáng thử lại
-      const stuck = near(composer(), e => DICT.test(label(e)) && STOPS.test(label(e))).length > 0;
+      const stuck = near(composer(), e => isDict(label(e)) && isStop(label(e))).length > 0;
       throw fail(startBtn(j) ? 'PAGE_NOT_READY' : 'PAGE_BUTTON_UNKNOWN', (startBtn(j) ? 'nút mic đang bị khóa' : 'không chắc nút mic nào') + '. Các nút: ' + JSON.stringify(dump(composer())), stuck);
     }
     Object.assign(j, { startEl: btn, startDesc: describe(btn), anchors: [], base: new Map([...deep()].filter(editable).map(e => [e, textOf(e)])), before: new Set([...deep()].filter(isBtn)), tracks: [], isOpen: false, asked: false, ready: false, ctx: null, wire: null, shapes: new Map(), lastShape: null, endAt: 0 });
@@ -463,9 +480,9 @@
     if (s !== j.snap) { j.snap = s; j.trace.push([Math.round(now() - j.t0), s]); }
   }
   async function run(j) {
-    job = j; let bad = false;
+    job = j; let bad = false, cancelled = false;
     try { if (j.input === 'page') warm(j); await (j.learn ? doLearn(j) : doJob(j)); }
-    catch (e) { bad = e !== CANCEL && e.retry; out({ type: 'error', id: j.id, code: e.code, error: String(e.message || e), retry: !!e.retry, audioContext: j.ctx?.state }); }
+    catch (e) { cancelled = e === CANCEL; bad = !cancelled && e.retry; out({ type: 'error', id: j.id, code: e.code, error: String(e.message || e), retry: !!e.retry, audioContext: j.ctx?.state }); }
     if (j.trace) out({ type: 'trace', id: j.id, trace: j.trace });
     // Dù lỗi gì cũng đưa trang về trạng thái nghỉ: micro đóng, ô nhập trống.
     // Đã bấm nút mà trang chưa kịp mở micro: đợi nó mở xong rồi mới bấm dừng. Bỏ đi ngay thì trang kẹt ở "đang ghi" và mọi lượt sau hỏng theo.
@@ -476,22 +493,37 @@
       if (live(j)) await stopMic(j).catch(() => {});
       j.tracks.forEach(t => t.stop());
       if (stuck && !j.learn) { if (!(await until(() => startBtn(j), 4000))) bad = true; else await until(text, 1200); }
-      clean = await clear(); leftover = text();
+      clean = await clear();
+      // Bấm dừng rồi trang vẫn trả nốt chữ. Câu đã hủy thì phải dọn cả phần đó: lượt sau mà thấy thì tưởng là chữ người dùng gõ dở, đem lưu.
+      dropped = cancelled && j.isOpen;
+      if (dropped) for (const end = now() + 1500; clean && now() < end && await until(text, 400);) clean = await clear();
+      leftover = text();
     } catch {}
     const again = (bad || !clean) && !j.learn && now() + performance.timeOrigin - (+sessionStorage.websttReload || 0) > 20000;
     if (feed) { closeReal(); feed.on = false; feed.mics.forEach(mic => mic.close().catch(() => {})); }
     job = null; out({ type: 'clean', id: j.id, clean, reload: again }); // báo trước là sẽ tải lại, để daemon không giao lượt mới đúng lúc đó
     if (again) {
       sessionStorage.websttReload = performance.timeOrigin + now(); out({ type: 'state', state: 'trang kẹt, tải lại: ' + location.hostname }); location.reload();
-    } else detach(info());
+    } else { detach(info()); if (dropped) detach(sweep()); }
   }
+  // Trang chậm thì chữ của câu đã hủy còn tới sau cả lúc dọn. Người dùng đụng vào trang là thôi ngay.
+  async function sweep() { if (await until(() => job || !dropped || text(), 10000) && !job && dropped) await clear(); }
+  for (const t of ['keydown', 'pointerdown', 'paste', 'drop']) addEventListener(t, e => { if (e.isTrusted && !job) dropped = false; }, true);
+
+  // Trang đang đòi đăng nhập: đang ở địa chỉ đăng nhập, hoặc có nút đăng nhập. Chỉ xét khi chưa dùng được, nên nút thừa trên trang đang chạy tốt không sao.
+  const SIGN_IN = /\b(log|sign) ?in\b|đăng nhập|登录|登入|登錄/i, SIGN_IN_PATH = /\/(log-?in|sign-?in|auth)(\/|$)/i;
+  const asksToSignIn = () => SIGN_IN_PATH.test(location.pathname) || [...deep()].some(e => { if (!e.matches('button,[role=button],a[href]')) return false; const l = label(e); return l.length < 60 && SIGN_IN.test(l) && visible(e); });
 
   // Báo tình trạng trước khi người dùng cần tới.
   async function info() {
-    await until(() => composer() && autoStart(), 15000);
+    const usable = () => composer() && autoStart();
+    if (!(await until(usable, 4000)) && asksToSignIn()) await tell(); // đừng để người dùng đợi đủ 15 giây mới biết là phải đăng nhập
+    await until(usable, 11000); await tell();
+  }
+  async function tell() {
     const mic = (await navigator.permissions.query({ name: 'microphone' }).catch(() => null))?.state;
     const s = job ? job.startEl : autoStart();
-    out({ type: 'info', ready: !!composer(), start: s && label(s).slice(0, 60), mic, active: navigator.userActivation.hasBeenActive, visible: document.visibilityState });
+    out({ type: 'info', ready: !!composer(), start: s && label(s).slice(0, 60), signIn: !(composer() && s) && asksToSignIn(), mic, active: navigator.userActivation.hasBeenActive, visible: document.visibilityState });
   }
   for (const t of ['click', 'keydown', 'pointerdown']) addEventListener(t, e => { if (job?.trace) (job.ev ||= []).push(`${t}${e.isTrusted ? '' : '(giả)'}>${(e.composedPath().find(isBtn) ? label(e.composedPath().find(isBtn)) : e.target.tagName + '.' + (e.target.className || '')).slice(0, 24)}${e.key ? ':' + e.key : ''}`); }, true);
   const note = s => { if (job?.trace) (job.ev ||= []).push(s); };
@@ -516,6 +548,8 @@
     if (e.source !== window || e.data?.webstt !== 'in') return;
     const m = e.data.m;
     if (m.type === 'probe') { const go = () => detach(info()); if (document.body) go(); else addEventListener('DOMContentLoaded', go); }
+    else if (m.type === 'words') { takeWords(m.words); detach(info()); }
+    else if (m.type === 'refresh') { if (!job && !text()) location.reload(); } // đang có chữ người dùng gõ dở thì thôi, lần sau
     else if (m.type === 'focus') { const b = composer(); if (b) focus(b); }
     else if (m.type === 'inspect') detach((async () => {
       let frames = 0; const f = () => { frames++; requestAnimationFrame(f); }; requestAnimationFrame(f); await new Promise(r => setTimeout(r, 1000));

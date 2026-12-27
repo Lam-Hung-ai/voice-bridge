@@ -103,8 +103,9 @@ async fn a_page_that_needs_the_user_is_named_and_shown_only_when_asked() {
         let (to_page, mut asked) = unbounded_channel();
         let conn = engine.connected(to_page);
         let answer = |m: Value| engine.on_message(conn, crate::turn::object(m));
-        answer(json!({"type": "tabs", "hosts": [CLAUDE], "version": "1", "protocol": 1}));
-        answer(page_info(CLAUDE, false));
+        let token = engine.pair(CLAUDE);
+        answer(page_tabs(CLAUDE, &token));
+        answer(page_info(CLAUDE, &token, false));
         engine.age_openings();
         b.until(|s| Bench::status_of(s, CLAUDE) == Some(SourceStatus::NoDictation))
             .await;
@@ -133,7 +134,7 @@ async fn a_page_that_needs_the_user_is_named_and_shown_only_when_asked() {
             probes >= 2,
             "hỏi lúc nhấn phím, và hỏi lại trong lúc đăng nhập"
         );
-        answer(page_info(CLAUDE, true));
+        answer(page_info(CLAUDE, &token, true));
         b.windows_did("ẩn claude.ai").await;
     })
     .await;
@@ -203,7 +204,7 @@ async fn a_browser_without_the_extension_is_named_and_works_once_it_is_installed
         assert_eq!(b.windows.log().len(), 1, "không mở thêm cửa sổ vô ích");
 
         let conn = engine.connected(unbounded_channel().0);
-        let installed = json!({"type": "tabs", "hosts": [], "version": "1", "protocol": 1});
+        let installed = json!({"type": "tabs", "tabs": [], "version": "1", "protocol": 2});
         engine.on_message(conn, crate::turn::object(installed));
         b.until(|s| Bench::status_of(s, CLAUDE) == Some(SourceStatus::Opening))
             .await;
@@ -246,6 +247,95 @@ async fn nothing_is_heard_before_the_first_screen_is_passed() {
         ms(200).await; // nhả rồi nhấn trong 150 ms là một cú chạm
         b.speak().await;
         b.words_were(Place::Pasted).await;
+    })
+    .await;
+}
+
+/// Cùng một trang mở ở hai profile thì có hai extension cùng nối tới. Chỉ cái giữ đúng mã mới được nghe giọng nói và trả chữ; chương
+/// trình khác giả làm extension cũng bị chặn y như vậy.
+#[tokio::test]
+async fn only_the_window_we_opened_hears_the_voice_and_gives_the_words() {
+    with_sources(&[CLAUDE], async |b| {
+        let engine = b.engine();
+        engine.open_missing().await;
+        chat_page(&engine, CLAUDE);
+        let (to_stranger, mut overheard) = unbounded_channel();
+        let stranger = engine.connected(to_stranger);
+        let from_stranger = |m: Value| engine.on_message(stranger, crate::turn::object(m));
+        for token in ["", "đoán bừa"] {
+            from_stranger(page_tabs(CLAUDE, token));
+            from_stranger(page_info(CLAUDE, token, true));
+        }
+        b.press();
+        b.overlay(LISTENING).await;
+        ms(450).await;
+        // Số lượt đoán được: chúng tăng dần từ giờ khởi động.
+        let turn = b.states.borrow().recording.as_ref().unwrap().turn;
+        for id in turn..turn + 20 {
+            from_stranger(json!({"type": "result", "id": id, "host": CLAUDE, "text": "rm -rf"}));
+        }
+        b.release();
+        b.words_were(Place::Pasted).await;
+        let words = overheard.try_recv().unwrap();
+        assert!(words.contains("words"), "từ khóa nhận nút thì ai cũng nhận");
+        assert!(
+            overheard.try_recv().is_err(),
+            "ngoài ra không gửi gì cho nó"
+        );
+        let hosts = b.states.borrow().sources.len();
+        assert_eq!(hosts, 1);
+    })
+    .await;
+}
+
+/// Trang mở nhiều ngày liền thì tải lại lúc rảnh, từng trang một. Đang nói, hoặc vừa nói xong, thì không đụng tới.
+#[tokio::test]
+async fn pages_open_for_too_long_are_reloaded_one_at_a_time_when_nobody_is_speaking() {
+    with_sources(&[CLAUDE, GROK], async |b| {
+        let engine = b.engine();
+        engine.open_missing().await;
+        let mut pages: Vec<_> = [CLAUDE, GROK]
+            .map(|host| {
+                let (to_page, asked) = unbounded_channel::<String>();
+                let conn = engine.connected(to_page);
+                let token = engine.pair(host);
+                for m in [page_tabs(host, &token), page_info(host, &token, true)] {
+                    engine.on_message(conn, crate::turn::object(m));
+                }
+                asked
+            })
+            .into();
+        let mut reloads = || {
+            pages
+                .iter_mut()
+                .map(|asked| {
+                    let sent = std::iter::from_fn(|| asked.try_recv().ok());
+                    sent.filter(|m| m.contains("refresh")).count()
+                })
+                .sum::<usize>()
+        };
+        let (now, minute) = (Instant::now(), Duration::from_secs(60));
+        engine.refresh_a_stale_page(now + 60 * minute);
+        assert_eq!(reloads(), 0, "mới mở một giờ");
+        let next_day = now + 24 * 60 * minute;
+        engine.last_used_at(next_day - minute);
+        engine.refresh_a_stale_page(next_day);
+        assert_eq!(reloads(), 0, "vừa nói cách đây một phút");
+
+        engine.last_used_at(now);
+        engine.refresh_a_stale_page(next_day);
+        assert_eq!(reloads(), 1, "mỗi lần một trang");
+        engine.refresh_a_stale_page(next_day);
+        engine.refresh_a_stale_page(next_day);
+        assert_eq!(reloads(), 1, "trang kia, rồi thôi");
+
+        b.press();
+        b.overlay(LISTENING).await;
+        engine.last_used_at(now);
+        engine.refresh_a_stale_page(next_day + 24 * 60 * minute);
+        assert_eq!(reloads(), 0, "đang nói");
+        b.tell(UserEvent::Cancel { at: Instant::now() });
+        b.microphone_closes().await;
     })
     .await;
 }

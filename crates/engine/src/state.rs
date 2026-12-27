@@ -122,7 +122,8 @@ pub enum SourceStatus {
     /// Cửa sổ đã mở mà extension không nối về: trình duyệt hoặc tài khoản đó chưa cài extension.
     NoExtension,
     Ready,
-    /// Không thấy nút đọc chính tả: chưa đăng nhập, có hộp thoại che, hoặc trang đổi giao diện.
+    NeedsSignIn,
+    /// Không đòi đăng nhập mà cũng không thấy nút đọc chính tả: có hộp thoại che, trang đổi giao diện, hoặc dùng ngôn ngữ ta chưa biết.
     NoDictation,
     /// Vừa hỏng, nên tạm dùng nguồn khác trước.
     Failing,

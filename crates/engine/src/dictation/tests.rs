@@ -164,10 +164,15 @@ struct Bench {
     data: PathBuf,
 }
 
+/// Extension báo đang có trang nào.
+fn page_tabs(host: &str, token: &str) -> Value {
+    json!({"type": "tabs", "tabs": [{"host": host, "token": token}], "version": "1", "protocol": 2})
+}
+
 /// Extension báo tình trạng của một trang.
-fn page_info(host: &str, ready: bool) -> Value {
+fn page_info(host: &str, token: &str, ready: bool) -> Value {
     let start = ready.then_some("mic");
-    json!({"type": "info", "host": host, "ready": ready, "active": true, "start": start, "mic": false, "visible": true})
+    json!({"type": "info", "host": host, "tab": token, "ready": ready, "active": true, "start": start, "mic": false, "visible": true})
 }
 
 /// Trang chat giả: mở micro ngay, hết tiếng thì trả chữ.
@@ -176,9 +181,15 @@ fn chat_page(engine: &Rc<Engine>, host: &str) -> Rc<Cell<bool>> {
     let (to_page, mut inbox) = unbounded_channel::<String>();
     let conn = engine.connected(to_page);
     let (engine, failing) = (Rc::clone(engine), Rc::clone(&fails));
-    let answer = move |m: Value| engine.on_message(conn, crate::turn::object(m));
-    answer(json!({"type": "tabs", "hosts": [host], "version": "1", "protocol": 1}));
-    answer(page_info(host, true));
+    let (host, token) = (host.to_owned(), engine.pair(host));
+    let (tabs, ready) = (page_tabs(&host, &token), page_info(&host, &token, true));
+    let answer = move |mut m: Value| {
+        m["host"] = json!(host); // extension gắn tên trang và mã vào mọi tin
+        m["tab"] = json!(token);
+        engine.on_message(conn, crate::turn::object(m));
+    };
+    answer(tabs);
+    answer(ready);
     spawn_local(async move {
         let mut ended = Value::Null;
         while let Some(m) = inbox.recv().await {

@@ -37,12 +37,28 @@ fn has_audio(entry: &Value) -> bool {
     entry["audioSeconds"].as_f64().is_some_and(|s| s > 1.0)
 }
 
-/// Nghe thẳng bản thu trên đĩa, không qua engine hay trang nào.
-fn recorded(e: &Env, entry: &Value) -> Res<String> {
+/// Chữ trong ô nhập của trang chat mà engine đã giữ hộ.
+pub fn drafts(e: &Env) -> Res<Vec<String>> {
+    let drafts = entries(e)?.into_iter().filter(|e| e["kind"] == "draft");
+    Ok(drafts.map(|e| e["text"].to_string()).collect())
+}
+
+/// Bản thu trên đĩa của câu mới nhất.
+pub fn newest_audio(e: &Env) -> Res<Vec<i16>> {
+    audio(e, entries(e)?.first().ok_or("lịch sử trống")?)
+}
+
+fn audio(e: &Env, entry: &Value) -> Res<Vec<i16>> {
     let bytes = std::fs::read(e.path(&format!("history/audio/{}.pcm", entry["id"])))?;
     let samples = bytes.as_chunks::<2>().0.iter();
+    Ok(samples.map(|b| i16::from_le_bytes(*b)).collect())
+}
+
+/// Nghe thẳng bản thu trên đĩa, không qua engine hay trang nào.
+fn recorded(e: &Env, entry: &Value) -> Res<String> {
+    let samples = audio(e, entry)?;
     let mut listener = Listener::new(48_000);
-    listener.feed(samples.map(|b| f32::from(i16::from_le_bytes(*b)) / 32_768.0));
+    listener.feed(samples.iter().map(|v| f32::from(*v) / 32_768.0));
     Ok(listener.finish().0)
 }
 

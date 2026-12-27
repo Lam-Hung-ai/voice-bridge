@@ -15,6 +15,7 @@ path = "src/main.rs"
 [dependencies]
 base64 = "0.22.1"
 futures-util = { version = "0.3.31", default-features = false, features = ["sink", "std"] }
+getrandom = "0.4.4" # mã ghép cặp với trang chat; tempfile và tungstenite đã kéo nó vào sẵn
 interprocess = { version = "2.4.11", features = ["tokio"] }
 log = "0.4.35"
 rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] } # kho lịch sử; đóng kèm SQLite để cả ba hệ dùng cùng một bản

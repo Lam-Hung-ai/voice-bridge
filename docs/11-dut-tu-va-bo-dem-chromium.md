@@ -116,7 +116,7 @@ Hàng đợi của `MediaStreamTrackProcessor` chứa 10 khối, đầy thì v�
 | Đợi trang đọc ba nhịp, tối đa 300 ms | `j.pulled`, `untilHearing()` | Ba nhịp thì chắc chắn có một nhịp trọn vẹn sau khối đó |
 | Có tiếng: nạp trước im lặng, rồi ghi tiếng nối theo | `play()` | Tiếng đang chờ gửi cũng tính là đệm, nên chỉ nạp phần còn thiếu |
 | Gom 3 khung thành một khối, không ghi trước quá 240 ms | `put()`, `flush()` | Không bao giờ làm tràn bộ đệm |
-| Cạn đệm thật: nạp lại, rồi ghi tiếp phần đang đợi | `play()` | Có thể đứt một chỗ, nhưng không mất tiếng |
+| Cạn đệm thật: nạp lại, rồi ghi tiếp phần đang đợi | `play()` | Có thể đứt một chỗ, nhưng không mất tiếng. Tiếng dồn sau lúc trang đứng cũng là đệm, nên chỉ chèn phần còn thiếu (0.28.0) |
 | Bấm dừng: đưa ngay ba khối im lặng, rồi mỗi nhịp một khối | `stopMic()`, `idle()` | Có trang phải nhận thêm vài khối mới đóng micro |
 
 ### Các con số
@@ -136,6 +136,7 @@ Hàng đợi của `MediaStreamTrackProcessor` chứa 10 khối, đầy thì v�
 |---|---|
 | `endurance` | Đứt từ ngẫu nhiên. Một lần chạy chỉ hơn 20 lượt, muốn đo tỷ lệ thì chạy nhiều bản cùng lúc |
 | `stalls` | Trang đứng 130 ms. Bỏ bước mở khóa hoặc về khối 20 ms là hỏng ngay, không cần may rủi |
+| `long_stall` | Trang đứng lâu hơn cả lớp đệm. Chèn thừa im lặng như trước 0.28.0 là hỏng |
 | `track_processor` | Trang đọc track như Claude thật. Nói xong mà ngừng gửi thì đóng micro mất 103 ms, bài thử báo hỏng |
 | `claude`, `grok`, `gemini` | Mất bao nhiêu ms ở đầu và cuối câu |
 
@@ -210,7 +211,14 @@ Các số trên đo ngày 26/12/2026, mỗi dòng 20 lượt.
 
 ## 9. Giới hạn còn lại
 
-- Trang đứng liền quá khoảng 200 ms vẫn hụt tiếng.
+- Trang đứng liền quá khoảng 200 ms vẫn hụt tiếng. **Từ 0.28.0 chỗ hở ngắn hơn hẳn.** Trước đó mỗi lần hụt, `play()` chèn đủ 140–240 ms im lặng vào giữa từ, dù ngay sau đó tiếng đang dồn sẵn. Nay engine gửi kèm đồng hồ của lượt (`t`), nên trang biết khung này tới muộn hơn khung nhanh nhất bao nhiêu, tức là phía sau còn dồn bấy nhiêu tiếng, và chỉ chèn phần thiếu. Đo ở nhóm `long_stall`, chỗ hở dài nhất trong một từ:
+
+  | Trang giả nghe bằng | 0.27.0 | 0.28.0 |
+  |---|---|---|
+  | `MediaStreamTrackProcessor`, như Claude | 230–300 ms | 60 ms, đủ chữ 3/3 |
+  | WebAudio | 410–530 ms | 170–290 ms |
+
+  Chưa đo trên trang thật đã đăng nhập.
 - Trang nối WebAudio **sau khi** ta đã bắt đầu gửi tiếng thì đoạn trước đó mất, và phần nạp trước không vào được bộ đệm. Từ lượt thứ hai trở đi `untilHearing()` nhớ là trang có dùng WebAudio nên đợi; lượt đầu tiên trên một trang mới thì chưa biết.
 - Lượt đầu trên một trang hay đứng có thể bị đứt một từ, vì đệm chưa kịp học. **Từ 27/12/2026 engine tự giữ đệm 240 ms cho câu đầu tiên sau khi mở trang** (`Pacer::for_fresh_page`), không đổi extension. Trước đó câu này bắt đầu với đệm chỉ 60 ms: trang mở micro chậm nên tiếng dồn sẵn được tính là đệm, trong khi nó đi thành nhiều tin và trang có thể đứng ngay sau tin đầu. Đo trên 24 máy CI, mỗi câu một Chromium mới: 2/672 câu hỏng với cách cũ, 0/1342 với đệm dày. Trang đứng quá 240 ms thì vẫn đứt, và không thể đệm dày hơn (bộ đệm chỉ chứa 360 ms). Engine biết là đã hụt nên phát lại câu đó một lần; trang đã qua một lượt thì không còn đứng như vậy.
 - WebRTC chưa đọc mã Chromium, chỉ biết bài thử `webrtc` đạt.

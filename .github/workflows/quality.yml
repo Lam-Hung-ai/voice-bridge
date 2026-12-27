@@ -67,8 +67,8 @@ jobs:
       matrix:
         groups:
           - stalls claude media_recorder audio_worklet mic consent history
-          - interruptions gemini grok broken_pages webrtc first_turn
-          - end_signal chatgpt endurance restarts locked_audio track_processor
+          - interruptions gemini grok broken_pages webrtc first_turn words
+          - end_signal chatgpt endurance restarts locked_audio track_processor long_stall
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
@@ -79,7 +79,7 @@ jobs:
         with:
           install_args: uv
       - name: Install audio stack and virtual display
-        timeout-minutes: 5
+        timeout-minutes: 10
         env:
           APT: sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 # máy tải bị nghẽn thì thử lại, đừng treo
         run: |

@@ -124,6 +124,8 @@ Bản đầu dùng `AudioContext` + `MediaStreamAudioDestinationNode`; từ 0.24
 - Tắt Developer mode thì extension nạp tay bị vô hiệu ở lần nạp lại kế tiếp.
 - Đọc `chrome.storage` lúc nhận lệnh làm lệnh sau vượt lệnh trước. Nạp sẵn vào bộ nhớ.
 - Headless Chromium chỉ nhận **một** URL trên dòng lệnh.
+- **Dọn ô nhập xong chưa phải là hết.** Trang còn ghi nốt bản chữ cuối 100–300 ms sau khi bấm dừng. Chữ hiện ra mà không có phím thật nào (`isTrusted`) thì không phải người dùng gõ.
+- **`sessionStorage` không phải của riêng ta.** Claude chưa đăng nhập thì xóa sạch nó rồi chuyển sang `/login`, nên dấu "tab này của ứng dụng" mất theo và extension bỏ rơi trang. Trang giả không làm vậy, chỉ trang thật mới lộ ra. Nay `background.js` nhớ theo mã tab của Chrome và trao lại.
 - **Cửa sổ ẩn kiểu thường làm người dùng mất tab cũ.** Mọi profile trong một thư mục dữ liệu chung một tiến trình. Người dùng đóng hết cửa sổ của mình rồi mở lại, Chrome thấy còn cửa sổ duyệt web của webstt nên không khôi phục phiên. Cửa sổ `--app` không bị tính. Đo trên Chrome 159, profile tạm, Xvfb, bật "tiếp tục từ nơi đã dừng", mỗi ca một lần:
 
   | Cửa sổ của webstt | Đóng rồi mở lại Chrome | webstt mở lúc Chrome đang tắt |

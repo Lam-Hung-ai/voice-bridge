@@ -215,7 +215,7 @@ impl Engine {
     fn tick(&self, a: &Attempt, want: &str, next: bool) {
         self.send(
             &a.host,
-            &json!({"type": "tick", "id": a.id, "host": a.host, "want": want, "next": next}),
+            json!({"type": "tick", "id": a.id, "want": want, "next": next}),
         );
     }
 
@@ -225,7 +225,7 @@ impl Engine {
         let mut backlog = None;
         self.send(
             &a.host,
-            &json!({"type": "begin", "id": a.id, "host": a.host, "input": "page",
+            json!({"type": "begin", "id": a.id, "input": "page",
                 "learn": t.mode == Mode::Learn, "trace": t.mode == Mode::Trace}),
         );
         loop {
@@ -513,8 +513,8 @@ impl Engine {
             while let Some(s) = pacer.next(&rec, a.clock_ms()) {
                 self.send(
                     &a.host,
-                    &json!({"type": "pcm", "id": a.id, "host": a.host, "n": s.seq, "first": s.first,
-                        "waiting": s.waiting_ms, "d": encode(rec.frame(s.frame))}),
+                    json!({"type": "pcm", "id": a.id, "n": s.seq, "first": s.first,
+                        "waiting": s.waiting_ms, "t": a.clock_ms().round(), "d": encode(rec.frame(s.frame))}),
                 );
             }
             if pacer.check(&rec, a.clock_ms()) {

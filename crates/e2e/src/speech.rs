@@ -123,6 +123,8 @@ pub struct Listener {
     heard: Vec<(&'static str, usize)>,
     now: Sound,
     lasted: usize,
+    /// Khoảng lặng dài nhất giữa hai từ, tính bằng bước 10 ms.
+    hole: usize,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -133,11 +135,12 @@ enum Sound {
     Word(&'static str),
 }
 
-/// Từ đầu và từ cuối nghe được dài bao nhiêu ms.
+/// Từ đầu và từ cuối nghe được dài bao nhiêu ms, và khoảng lặng dài nhất ở giữa.
 #[derive(Clone, Copy, Default)]
 pub struct Edges {
     pub first: usize,
     pub last: usize,
+    pub hole: usize,
 }
 
 impl Listener {
@@ -148,6 +151,7 @@ impl Listener {
             heard: Vec::new(),
             now: Sound::Silence,
             lasted: 0,
+            hole: 0,
         }
     }
 
@@ -162,6 +166,9 @@ impl Listener {
             if sound == self.now {
                 self.lasted += 1;
             } else {
+                if self.now == Sound::Silence && !self.heard.is_empty() {
+                    self.hole = self.hole.max(self.lasted);
+                }
                 self.end_sound();
                 (self.now, self.lasted) = (sound, 1);
             }
@@ -200,6 +207,7 @@ impl Listener {
         let edges = Edges {
             first: ms(self.heard.first()),
             last: ms(self.heard.last()),
+            hole: self.hole * 10,
         };
         (self.text(), edges)
     }

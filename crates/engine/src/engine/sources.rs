@@ -3,7 +3,7 @@
 //! Trang bị đóng thì không tự mở lại ngay: người dùng có thể vừa cố ý tắt trình duyệt. Đợi tới lần nói sau.
 
 use super::pages::usable;
-use super::{Engine, State, within};
+use super::{Engine, State, flag, within};
 use crate::Object;
 use crate::chat_pages::Page;
 use crate::turn::{Fail, Turn};
@@ -28,6 +28,13 @@ const LOOK: Duration = Duration::from_millis(100);
 const SIGN_IN: Duration = Duration::from_secs(15 * 60);
 /// Vừa đăng nhập xong, để người dùng kịp thấy là đã vào được rồi mới ẩn.
 const BEFORE_HIDING: Duration = Duration::from_secs(1);
+
+/// Trang mở lâu hơn chừng này thì tải lại lúc rảnh: trang chat chạy nhiều ngày liền có thể cũ, phình bộ nhớ, hoặc đã hết đăng nhập mà
+/// không ai hay. Tải lại sẵn thì tới lúc nói đã biết là có dùng được không.
+const STALE: Duration = Duration::from_secs(12 * 3600);
+/// Không ai nói gì trong chừng này mới coi là rảnh.
+const IDLE: Duration = Duration::from_secs(10 * 60);
+pub const CHECK_STALE: Duration = Duration::from_secs(5 * 60);
 
 impl State {
     pub(super) fn tab(&self, host: &str) -> Option<&Object> {
@@ -193,6 +200,11 @@ impl Engine {
         }
     }
 
+    #[cfg(test)]
+    pub fn last_used_at(&self, at: Instant) {
+        self.state.borrow_mut().last_used = Some(at);
+    }
+
     /// Các trang cho một lượt. `None`: chưa trang nào dùng được, nhưng mở được, nên cứ nghe trước rồi đợi trang sau.
     pub(super) fn plan_or_open(&self, site: Option<&str>) -> Result<Option<Vec<String>>, Fail> {
         let plan = self.plan(site);
@@ -268,10 +280,33 @@ impl Engine {
                 Fail::new(ErrorCode::ExtensionNotConnected, why)
             });
         }
-        Fail::new(
-            ErrorCode::PageNotReady,
-            "trang chưa đăng nhập, hoặc có hộp thoại che",
-        )
+        if s.tabs.iter().any(|(_, tab)| flag(tab, "signIn")) {
+            return Fail::new(ErrorCode::SignInNeeded, "trang chat đang đòi đăng nhập");
+        }
+        let why = "không thấy nút đọc chính tả: có hộp thoại che, hoặc trang đã đổi giao diện";
+        Fail::new(ErrorCode::PageNotReady, why)
+    }
+
+    /// Tải lại trang cũ nhất, mỗi lần một trang, để lúc nào cũng còn trang khác dùng được. Gọi mỗi [`CHECK_STALE`].
+    pub fn refresh_a_stale_page(&self, now: Instant) {
+        let host = {
+            let s = self.state.borrow();
+            let busy = s.recording.is_some() || s.attempt.is_some() || !s.unfinished.is_empty();
+            let since = |at: Instant| now.saturating_duration_since(at);
+            if busy || s.last_used.is_some_and(|at| since(at) < IDLE) {
+                return;
+            }
+            let ready = s.loaded.iter().filter(|(host, _)| s.ready(host));
+            let stale = ready.filter(|(_, at)| since(**at) > STALE);
+            stale
+                .min_by_key(|(_, at)| **at)
+                .map(|(host, _)| host.clone())
+        };
+        let Some(host) = host else { return };
+        log::info!("{host}: mở đã lâu, tải lại");
+        self.send(&host, json!({"type": "refresh"}));
+        // Trang có thể từ chối vì đang có chữ gõ dở. Coi như đã tải lại, để không hỏi dồn; lần sau là sau từng ấy giờ nữa.
+        self.state.borrow_mut().loaded.insert(host, now);
     }
 
     /// Đưa cửa sổ của một nguồn ra để người dùng đăng nhập. Đăng nhập xong thì tự ẩn.
@@ -300,7 +335,7 @@ impl Engine {
 
     /// Trang chỉ tự báo tình trạng lúc vừa tải. Đăng nhập xong hay đóng hộp thoại mà trang không tải lại thì phải hỏi nó.
     fn probe(&self, host: &str) {
-        self.send(host, &json!({"type": "probe", "host": host}));
+        self.send(host, json!({"type": "probe"}));
     }
 
     async fn hide_when_ready(&self, host: &str) {

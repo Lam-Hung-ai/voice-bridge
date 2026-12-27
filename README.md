@@ -35,7 +35,7 @@ vbctl                    # toàn bộ lệnh
 - Âm thanh được gửi tới nhà cung cấp trang chat. Không dùng cho nội dung mật. Rủi ro điều khoản: [docs/06-khao-sat.md](docs/06-khao-sat.md), mục 5.
 
 ## Ứng dụng desktop (đang làm)
-Bản Tauri 2 cho mọi người dùng: tự nghe phím, có khung nổi và lịch sử; chưa có màn hình cài đặt. Cần [mise](https://mise.jdx.dev), rustup và [thư viện hệ thống của Tauri](https://v2.tauri.app/start/prerequisites/).
+Bản Tauri 2 cho mọi người dùng: tự nghe phím, có khung nổi, lịch sử, chọn trang chat và cài đặt. Cần [mise](https://mise.jdx.dev), rustup và [thư viện hệ thống của Tauri](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
 mise trust && mise install && pnpm install

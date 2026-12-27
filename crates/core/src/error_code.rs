@@ -46,6 +46,7 @@ codes! {
     // ---------- trang chat ----------
     PageDisconnected = "PAGE_DISCONNECTED",
     PageNotResponding = "PAGE_NOT_RESPONDING",
+    SignInNeeded = "SIGN_IN_NEEDED",
     /// Không thấy ô nhập: thường là hết đăng nhập, hoặc có hộp thoại che.
     PageNotReady = "PAGE_NOT_READY",
     /// Trang đổi giao diện, không chắc nút nào.

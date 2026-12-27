@@ -28,7 +28,7 @@ export function Sources({ preferences, change }: Props) {
   const save = (value: Source[]) => {
     change({ kind: "sources", value });
   };
-  const signIn = (host: string) => {
+  const bringForward = (host: string) => {
     setProblem(null);
     showSource(host).catch((error: unknown) => {
       setProblem(errorCodeOf(error));
@@ -59,14 +59,14 @@ export function Sources({ preferences, change }: Props) {
                 />
               )}
               <span className="buttons">
-                {status === "noDictation" && (
+                {(status === "needsSignIn" || status === "noDictation") && (
                   <button
                     type="button"
                     onClick={() => {
-                      signIn(host);
+                      bringForward(host);
                     }}
                   >
-                    {text.sources.signIn}
+                    {status === "needsSignIn" ? text.sources.signIn : text.sources.look}
                   </button>
                 )}
                 <button
