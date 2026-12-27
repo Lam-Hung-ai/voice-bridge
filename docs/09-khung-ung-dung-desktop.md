@@ -111,6 +111,8 @@ Cố ý **không** dùng bản mới nhất:
 | Việc chỉ có ở CI | Gồm |
 |---|---|
 | `windows`, `macos` | `pnpm rust:native` trên máy Windows và macOS của GitHub: Clippy và bài thử đơn vị cho lõi, engine, vỏ Tauri. Rồi `pnpm rust:chat-windows`: mở, ẩn, hiện, đóng cửa sổ chat với Chrome và Edge thật. Chưa phải là đã chạy cả ứng dụng. **`macos` chỉ chạy trên `main` sau khi gộp và không chặn việc gộp** (QD-16): hỏng thì ghi vào [loi.md](nhat-ky/loi.md) |
+| `rust`, bước cuối | `pnpm test:native`: ứng dụng đã dựng, cửa sổ thật. Lần đầu mở, đổi cài đặt rồi mở lại, quyền và CSP, báo cáo lỗi, nút thoát |
+| `release.yml` | Khi đẩy thẻ `v*`, hoặc PR có sửa `packaging/`: dựng gói Arch, cài lên máy sạch, thử bằng chính tệp trong gói, cài đè và gỡ khi ứng dụng đang chạy |
 | `e2e` | `cargo e2e` với Chromium và PipeWire thật trên `ubuntu-26.04`, chia bốn máy, không có LTO cho nhanh. Thêm nhóm thử mới thì phải thêm vào danh sách `groups` ở đó |
 
 SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardrails/fixtures` vì đó là mã cố tình viết sai (`.sonarcloud.properties`).
@@ -121,7 +123,7 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 
 - **Chỉ chạy thử trên Linux với Hyprland** (mức từng phần: [10](10-ke-hoach-sprint.md), mục 3). Windows và macOS đã có mã cho phím, dán chữ và khung nổi, mới qua bài thử trên máy của CI. Cửa sổ chat ở hai hệ đó thì đã chạy với trình duyệt thật, nhưng chưa với trang chat thật.
 - CI không chạy bốn nhóm `hyprland`, `paste`, `keys` và `opening`, vì cần Hyprland. Đụng tới cửa sổ, phím, khung nổi hay dán chữ thì phải tự chạy trên máy: `cargo e2e paste keys opening` và `pnpm build && cargo e2e --app keys`.
-- Chưa có thử tự động trên cửa sổ thật (WebdriverIO). Hướng dẫn xếp việc này trước lần phát hành đầu.
+- Thử trên cửa sổ thật (`pnpm test:native`) mới có ở Linux, vì WebKitWebDriver chỉ có ở đó.
 - Chưa cài vì chưa cần: TanStack Router và Query, Tailwind, SQLx, tracing, Knip. Plugin Tauri đang dùng: `log`, `single-instance`, `autostart`; giao diện không được cấp quyền gọi cái nào.
 
 ## 7. Theo hướng dẫn Tauri
@@ -145,6 +147,7 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 |---|---|---|
 | Lưu dữ liệu quan hệ: SQLx là mặc định | `rusqlite` | Hướng dẫn cũng cho phép; ít truy vấn, và Handy đã chạy ổn |
 | Phím toàn hệ thống: plugin `global-shortcut` | Trên Hyprland: giao thức `hyprland_global_shortcuts_v1`. Trên Windows, macOS: `handy-keys` | Cần cả lúc nhấn lẫn lúc nhả, đúng thứ tự và kèm giờ |
+| Thử cửa sổ thật bằng WebdriverIO, kèm máy chủ điều khiển nhúng trong ứng dụng | `tests/native` gọi thẳng WebKitWebDriver theo chuẩn W3C | WebdriverIO 10.2 kéo theo 159 gói, 12 lỗ hổng đã biết, làm `pnpm audit` đỏ; ta chỉ cần chừng mười lệnh. Trình điều khiển nằm ngoài nên thử được đúng bản phát hành, và bản đó không chứa phần điều khiển nào |
 | `unsafe` bị cấm trong cả workspace | `crates/native` được dùng, mọi khối phải ghi vì sao đúng | Lớp nổi của GTK, và vài câu hỏi với Windows, macOS không có thư viện an toàn nào. Hướng dẫn cho phép, miễn là tách riêng (mục 6.2) |
 
 ## 8. Tham khảo Handy

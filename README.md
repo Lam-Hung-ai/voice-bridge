@@ -1,52 +1,67 @@
-# webstt
+# Voice bridge
 
-Giữ `F9`, nói, nhả phím: chữ hiện ở con trỏ, trong bất kỳ ứng dụng nào. Nguồn nhận dạng là nút đọc chính tả của Claude, Grok, ChatGPT, Gemini đã đăng nhập trong Chrome. Không dùng API, không tốn phí API.
+*[Tiếng Việt](README.vi.md)*
 
-Viết bằng Rust. Linux, PipeWire, Hyprland. Khoảng **0,6 đến 0,9 giây** từ lúc nhả phím tới lúc có chữ với Claude và Grok, 1,2 đến 1,6 giây với ChatGPT và Gemini.
+Hold `F9`, speak, let go: the text appears at your cursor, in any application.
 
-## Bắt đầu
-Lần đầu: làm theo [docs/03-van-hanh-go-loi.md](docs/03-van-hanh-go-loi.md), mục 1. Sau đó:
+Voice bridge uses the dictation button of a web chat you are already signed in to: Claude, Grok, ChatGPT or Gemini. No API key and no API fees. With Claude and Grok the text usually arrives 0.6 to 0.9 seconds after you let go.
 
-```bash
-./start.sh        # dựng vbctl rồi mở tmux "webstt": tab server (Ctrl+C là tắt hẳn), tab test
-```
+## Before you install
 
-## Lệnh hay dùng
-```bash
-alias vbctl=$PWD/target/release/vbctl
+- **Your voice goes to the chat page you choose**, under your own account and that provider's privacy policy. Do not dictate confidential material. Nothing is sent to us: [privacy policy](PRIVACY.md).
+- **Chat providers did not design their pages for this.** They could limit an account that is used this way.
+- Voice bridge only presses the dictation button. It never sends a chat message.
 
-vbctl status             # trang nào sẵn sàng
-vbctl retry [trang]      # phát lại lượt vừa nói, khỏi nói lại
-vbctl file mau.m4a grok  # thử bằng file
-vbctl history            # các câu đã nói; history retry <mã>: thử lại một câu
-vbctl stats              # độ trễ thực tế
-vbctl inspect <trang>    # trang có nút gì
-vbctl close              # đóng các cửa sổ chat ẩn
-vbctl                    # toàn bộ lệnh
-```
+## What it runs on
 
-## Bản Python: dự phòng
-`webstt.py` và `daemon.py` là bản đầu tiên, giữ lại để quay về khi cần và để đối chiếu. Cùng lệnh, cùng socket với `vbctl`, nhưng đưa âm thanh qua micro ảo. Cách quay về: [docs/03-van-hanh-go-loi.md](docs/03-van-hanh-go-loi.md), mục 1.
+| | Tested with |
+|---|---|
+| System | [Omarchy](https://omarchy.org) 4.6, with Hyprland 0.57. **Other Linux desktops are not supported yet** |
+| Browser | Chrome and Chromium 159, Brave 1.101 |
+| Windows, macOS | Not available yet |
 
-## Nên biết
-- **Đừng tắt Developer mode** của Chrome, tiện ích sẽ bị vô hiệu.
-- Không gửi tin nhắn nào, không đụng tab chat bạn đang dùng.
-- Vài lượt đầu trên mỗi trang chậm hơn vì đang học thời gian chờ.
-- Âm thanh được gửi tới nhà cung cấp trang chat. Không dùng cho nội dung mật. Rủi ro điều khoản: [docs/06-khao-sat.md](docs/06-khao-sat.md), mục 5.
+## Install
 
-## Ứng dụng desktop (đang làm)
-Bản Tauri 2 cho mọi người dùng: tự nghe phím, có khung nổi, lịch sử, chọn trang chat và cài đặt. Cần [mise](https://mise.jdx.dev), rustup và [thư viện hệ thống của Tauri](https://v2.tauri.app/start/prerequisites/).
+1. Download `voice-bridge-…-x86_64.pkg.tar.zst` from the [latest release](https://github.com/Lam-Hung-ai/voice-bridge/releases/latest), then install it:
+   ```bash
+   sudo pacman -U ~/Downloads/voice-bridge-*.pkg.tar.zst
+   ```
+2. Open **Voice bridge** from the app launcher. Read the first screen, pick the browser and account where you use the chat, and agree.
+3. Add the extension to that same browser and account. It is not in the Chrome Web Store yet, so load it by hand:
+   1. Open `chrome://extensions` and turn on **Developer mode**. Leave it on, or the browser disables the extension.
+   2. Choose **Load unpacked** and pick `/usr/share/voice-bridge/extension`.
+4. Go back to Voice bridge. When a chat page says **Sign in to use this page**, press **Sign in**. If the browser asks for the microphone, allow it.
+5. Click the **Try it** box in the settings, hold `F9` and speak.
 
-```bash
-mise trust && mise install && pnpm install
-pnpm tauri dev    # chạy ứng dụng
-pnpm verify       # mọi kiểm tra, giống CI
-```
+The first few sentences on each page are slower, because the app is learning how long that page takes.
 
-Chi tiết: [docs/09-khung-ung-dung-desktop.md](docs/09-khung-ung-dung-desktop.md).
+## Use
 
-## Tài liệu
-[docs/](docs/README.md): thiết kế tổng thể, chi tiết, vận hành, kinh nghiệm, số đo. Agent đọc [AGENTS.md](AGENTS.md).
+| Do this | To |
+|---|---|
+| Hold `F9`, speak, let go | Insert what you said at the cursor |
+| Tap `F9` twice | Speak hands-free; tap again to finish |
+| `Esc` while speaking | Cancel. **Undo** is offered for a few seconds |
+| Open Voice bridge | Find earlier sentences, try a failed one again, change the key, microphone or language |
 
-## Giấy phép
-[MIT](LICENSE).
+Closing the window keeps Voice bridge running. To stop it, use **Quit** in the settings or the tray.
+
+## When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| Nothing happens when you hold the key | Open Voice bridge. If another program uses the key, it says which one; change the key in the settings |
+| "This browser does not have the Voice bridge extension yet" | Do step 3 in the browser **and account** shown on that line |
+| "No dictation button" | Press **Show page** and close any message on it. If the page is not in English, Vietnamese or Chinese, switch it to English |
+| The text did not appear | The window changed while you waited. The text is in your clipboard and in the history |
+| Something else | Use **Report a problem** at the bottom of the window. You can read everything before you send it |
+
+## Update and remove
+
+The app tells you when there is a new version. Install it like the first time, then quit Voice bridge, open it again, and restart the browser so that it picks up the new extension.
+
+To remove it: `sudo pacman -R voice-bridge`, then remove the extension in the browser. Your history and settings are kept; pacman prints how to delete them.
+
+## More
+
+Building from source and how it works: [developer notes](docs/13-cho-nguoi-phat-trien.md), in Vietnamese. License: [MIT](LICENSE). Voice bridge is not affiliated with Anthropic, xAI, OpenAI or Google.

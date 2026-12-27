@@ -17,6 +17,8 @@ Last updated: 27 December 2026. This policy covers the Voice bridge desktop app 
 | Which buttons the page uses, and how long it takes | Finding the dictation button faster next time | The extension's own storage in your browser | Until you remove the extension |
 | The names of your browsers and browser profiles | Letting you choose where you are signed in | Stays in the app on your computer | Only your choice is saved, in the settings file |
 | Timings, for example how long a page took to answer. Never what you said | Measuring speed | A file on your computer | Until you delete it |
+| A question to GitHub, once a day: what is the newest version? It contains nothing about you, but GitHub sees your IP address, as any website does | Telling you about new versions. You can turn it off in the settings | GitHub | Set by GitHub's policy |
+| The report you can write when something fails: versions, the state of each chat page, and the end of the app's log. Never what you said; your user name, email addresses, home folder, microphone and browser profile names are hidden | Helping to find the problem | Nowhere by itself. You read it, then paste it on GitHub if you want to | Until you close it |
 
 ## History on your computer
 
@@ -64,6 +66,8 @@ Cập nhật: 27/12/2026. Áp dụng cho ứng dụng Voice bridge và tiện í
 | Trang dùng nút nào, mất bao lâu | Lần sau tìm nút đọc chính tả nhanh hơn | Kho riêng của tiện ích trong trình duyệt | Tới khi bạn gỡ tiện ích |
 | Tên các trình duyệt và profile trên máy bạn | Để bạn chọn nơi mình đã đăng nhập | Ở trong ứng dụng trên máy bạn | Chỉ lưu lựa chọn của bạn, trong tệp cài đặt |
 | Số đo thời gian, ví dụ trang trả lời sau bao lâu. Không bao giờ có nội dung nói | Đo tốc độ | Một tệp trên máy bạn | Tới khi bạn xóa |
+| Mỗi ngày một câu hỏi tới GitHub: bản mới nhất là bản nào? Câu hỏi không có gì về bạn, nhưng GitHub thấy địa chỉ IP của bạn, như mọi trang web | Báo cho bạn khi có bản mới. Tắt được trong phần Cài đặt | GitHub | Theo chính sách của GitHub |
+| Báo cáo bạn có thể soạn khi gặp lỗi: các phiên bản, tình trạng từng trang chat, và phần cuối nhật ký của ứng dụng. Không bao giờ có câu bạn nói; tên tài khoản, địa chỉ email, thư mục nhà, tên micro và tên profile trình duyệt đã được che | Để tìm ra lỗi | Không tự gửi đi đâu. Bạn đọc, rồi tự dán lên GitHub nếu muốn | Tới khi bạn đóng nó |
 
 ## Lịch sử trên máy bạn
 

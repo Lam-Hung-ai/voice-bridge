@@ -32,6 +32,8 @@ pnpm build && cargo e2e --app [nhóm...]  # cùng bộ thử, với engine chạ
 cargo e2e --exe webstt.py [nhóm...]   # cùng bộ thử, cho bản Python dự phòng; chỉ cần khi sửa ext/ hoặc chính nó
 pnpm tauri dev                        # ứng dụng desktop
 pnpm verify                           # mọi kiểm tra của ứng dụng desktop, giống CI
+pnpm build && cargo build -p voice-bridge --features tauri/custom-protocol && pnpm test:native  # ứng dụng đã dựng, cửa sổ thật (Linux)
+packaging/arch/build.sh               # gói cài cho Arch, từ commit hiện tại; bản phát hành do CI dựng
 pnpm rust:chat-windows                # chỉ Windows, macOS: cửa sổ chat với trình duyệt thật; CI chạy trên máy của hai hệ đó
 ```
 
