@@ -13,7 +13,7 @@ pub mod dictation;
 mod engine;
 pub mod history;
 pub mod host;
-mod mic;
+pub mod mic;
 mod notifier;
 mod server;
 pub mod settings;

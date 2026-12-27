@@ -20,6 +20,10 @@
   gap: 0.5rem;
 }
 
+.settings > p {
+  margin: 0.35rem 0;
+}
+
 .settings .row > p,
 .settings .confirm p {
   flex-basis: 100%;
@@ -42,4 +46,22 @@
 
 .settings .danger {
   color: var(--bad);
+}
+
+.settings h3 {
+  margin: 1rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.settings select {
+  max-width: 60%;
+}
+
+.settings textarea {
+  flex: 1 1 16rem;
+  max-width: 60%;
+  resize: vertical;
+  font: inherit;
 }

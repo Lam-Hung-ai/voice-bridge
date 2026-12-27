@@ -2,6 +2,15 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 27/12/2026: chọn micro, vị trí khung nổi, ô nói thử
+
+Extension không đổi, vẫn là 0.28.0.
+
+- **Trước:** luôn thu bằng micro mặc định của hệ thống; khung nổi luôn ở cạnh dưới, che thanh công cụ của ứng dụng nào nằm ở đó.
+- **Đã đổi:** phần Cài đặt chia hai mục, thêm chọn micro, ô "Nói thử", và chọn khung nổi ở cạnh trên hay cạnh dưới. Micro đã chọn mà rút ra thì cửa sổ nói rõ, và ứng dụng tạm dùng micro của hệ thống. Không có lựa chọn tắt hẳn khung nổi: micro đang mở thì người dùng phải thấy.
+- **Đo được:** mỗi trang chat ẩn thêm khoảng 45–170 MB bộ nhớ, chưa đăng nhập ([05](05-so-do-do-tre.md), mục 6).
+- **Đã thử:** `cargo e2e mic`: nói vào micro khác micro đã chọn thì không nghe thấy gì. `cargo e2e --app keys`: khung nổi lên đúng cạnh trên. Nói vào ô "Nói thử" trong ứng dụng thật, bằng tay, trong Hyprland riêng: ra đúng chữ. **Chưa thử:** micro thật thứ hai, Windows, macOS.
+
 ## 0.28.0 (27/12/2026): ghép cặp, từ khóa từ ứng dụng, báo cần đăng nhập
 
 Extension và engine phải cùng lên bản này (`protocol` 2). Bản Python dự phòng vẫn dùng được extension mới.

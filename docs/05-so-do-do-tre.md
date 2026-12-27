@@ -122,7 +122,21 @@ p95 chủ yếu là vài lượt đầu, khi chưa học được `settle` và `
 
 **Dò `TAIL`:** 0 khung bắt đầu mất tới 60 ms âm cuối, 3 khung không mất. Chọn 5 để còn dư.
 
-## 6. Việc nên làm tiếp để giảm độ trễ
+## 6. Bộ nhớ của các cửa sổ chat ẩn
+
+Đo ngày 27/12/2026, Chromium 159, profile trống, chưa đăng nhập, extension 0.28.0. Mỗi số là tổng PSS của mọi tiến trình của trình duyệt, 25 giây sau khi mở trang. Đo một lần.
+
+| Đang mở | Tổng | Thêm |
+|---|---|---|
+| Chưa có trang chat nào | 456 MB | |
+| Gemini | 570 MB | 114 MB |
+| Gemini, ChatGPT | 615 MB | 45 MB |
+| Gemini, ChatGPT, Claude | 787 MB | 172 MB |
+
+- Trình duyệt đang mở sẵn thì chỉ tốn cột "Thêm". Trình duyệt đang tắt thì thêm cả phần nền.
+- **Chưa đăng nhập nên chỉ là mức sàn.** Claude mới tới trang đăng nhập. Trang đã đăng nhập và mở nhiều giờ thì chưa đo.
+
+## 7. Việc nên làm tiếp để giảm độ trễ
 
 | Việc | Bớt được (ước tính) | Rủi ro |
 |---|---|---|

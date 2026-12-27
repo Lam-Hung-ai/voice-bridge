@@ -111,10 +111,12 @@ fn a_change_is_written_shown_and_told_to_every_window() {
         ("language", json!("en")),
         ("talkKey", json!("ctrl + alt+space")),
         ("keepHistory", json!("oneDay")),
+        ("overlayPosition", json!("top")),
+        ("microphone", Value::Null),
     ] {
         assert_eq!(change(&app, kind, value), Ok(Value::Null), "{kind}");
     }
-    let shown = json!({"language": "en", "talkKey": "Ctrl+Alt+Space", "keepHistory": "oneDay", "sources": [], "setUp": false, "startAtLogin": false});
+    let shown = json!({"language": "en", "talkKey": "Ctrl+Alt+Space", "microphone": null, "overlayPosition": "top", "keepHistory": "oneDay", "sources": [], "setUp": false, "startAtLogin": false});
     assert_eq!(call(&app, "main", "preferences"), Ok(shown));
     assert_eq!(
         events.recv_timeout(Duration::from_secs(5)).unwrap(),
@@ -143,6 +145,14 @@ fn a_change_that_cannot_be_used_or_saved_changes_nothing() {
     ] {
         assert_eq!(change(&app, kind, value), Err(json!({"code": code})));
     }
+    // Chỉ nhận micro đang cắm. Máy CI có thể còn không xem được danh sách.
+    let unknown = change(&app, "microphone", json!("--help")).unwrap_err();
+    assert!(
+        ["NO_MICROPHONE", "MICROPHONE_FAILED"].contains(&unknown["code"].as_str().unwrap()),
+        "{unknown}"
+    );
+    let hidden = change(&app, "overlayPosition", json!("hidden")).unwrap_err();
+    assert!(hidden.to_string().contains("unknown variant"), "{hidden}");
     let odd = change(&app, "keepHistory", json!("forEver")).unwrap_err();
     assert!(odd.to_string().contains("unknown variant"), "{odd}");
     assert_eq!(call(&app, "main", "preferences"), Ok(before));
@@ -178,18 +188,28 @@ fn sources_are_chosen_together_with_the_agreement() {
 }
 
 #[test]
-fn only_the_main_window_can_look_for_browsers_and_show_a_page() {
+fn only_the_main_window_can_look_for_browsers_and_microphones_and_show_a_page() {
     let (app, _engine) = app();
     let found = call(&app, "main", "browser_choices").unwrap();
     for browser in found.as_array().unwrap() {
         let keys: Vec<&String> = browser.as_object().unwrap().keys().collect();
         assert_eq!(keys, ["id", "profiles"], "không lộ đường dẫn trên máy");
     }
+    match call(&app, "main", "microphones") {
+        Ok(found) => {
+            for microphone in found.as_array().unwrap() {
+                assert!(microphone["id"].is_string() && microphone["name"].is_string());
+            }
+        }
+        // Máy CI không có phần âm thanh nào.
+        Err(e) => assert_eq!(e, json!({"code": "MICROPHONE_FAILED"})),
+    }
     let shown = call_with(&app, "main", "show_source", json!({"host": "claude.ai"}));
     assert_eq!(shown, Err(json!({"code": "ENGINE_NOT_RUNNING"})));
     for (command, args) in [
         ("browser_choices", json!({})),
         ("show_source", json!({"host": "claude.ai"})),
+        ("microphones", json!({})),
     ] {
         let e = call_with(&app, "overlay", command, args).unwrap_err();
         assert!(e.to_string().contains("not allowed"), "{e}");

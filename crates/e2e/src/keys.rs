@@ -484,6 +484,7 @@ fn a_killed_engine_gives_everything_back(d: &Desk) -> Res {
         got == "\u{1b}[20~",
         format!("{got:?}"),
     );
+    e.write_settings(&json!({"talkKey": "F9", "overlayPosition": "top"}))?;
     e.start_daemon()?;
     e.wait_tabs()?;
     let again = d.until("phím nói sẵn sàng", key_is("ready"));
@@ -492,6 +493,11 @@ fn a_killed_engine_gives_everything_back(d: &Desk) -> Res {
     if e.suite.in_app {
         pause(300);
         let (x, y, w, h) = shown_at(d).ok_or("không thấy khung nổi")?;
+        e.check(
+            "chọn cạnh trên: khung nổi nằm ở cạnh trên",
+            y == 40,
+            format!("cách cạnh trên {y}"),
+        );
         click(d, x + w - 95, y + h / 2)?; // nút "Khôi phục", ngay bên trái nút ✕
     } else {
         e.cli.run(&["again"])?;

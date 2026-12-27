@@ -8,6 +8,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "retry_entry",
         "browser_choices",
         "show_source",
+        "microphones",
         "preferences",
         "change_preferences",
     ]);

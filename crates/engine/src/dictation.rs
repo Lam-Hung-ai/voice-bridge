@@ -165,6 +165,8 @@ impl Dictation {
     /// Dùng cài đặt mới ngay, không phải chạy lại engine.
     pub fn apply(self: &Rc<Self>, settings: &Settings) {
         self.engine.history.set_keep(settings.keep_history);
+        let microphone = settings.microphone.as_ref();
+        self.engine.use_microphone(microphone.map(|m| m.id.clone()));
         let talk = config::talk_key(settings);
         if *self.talk_key.borrow() == talk {
             return;

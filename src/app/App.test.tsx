@@ -36,6 +36,8 @@ function show(machine: Machine = {}) {
   let current: Preferences = {
     language: "vi",
     talkKey: "F9",
+    microphone: null,
+    overlayPosition: "bottom",
     keepHistory: "fourteenDays",
     sources,
     setUp,
@@ -62,6 +64,8 @@ function show(machine: Machine = {}) {
           return current;
         case "browser_choices":
           return browsers;
+        case "microphones":
+          return [];
         case "history_page":
           return { entries: [], more: false };
         case "show_source":

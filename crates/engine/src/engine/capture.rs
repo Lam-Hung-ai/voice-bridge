@@ -43,7 +43,10 @@ impl Engine {
     async fn record(&self, t: &Turn) -> Result<(), Fail> {
         let mut source = match &t.file {
             Some(path) => Source::file(path).await?,
-            None => Source::Mic(Box::new(Mic::open().await?)),
+            None => {
+                let chosen = self.state.borrow().microphone.clone();
+                Source::Mic(Box::new(Mic::open(chosen.as_deref()).await?))
+            }
         };
         t.ready.send_replace(true);
         let result = self.take_frames(&mut source, t).await;
