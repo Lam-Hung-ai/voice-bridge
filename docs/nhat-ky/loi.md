@@ -43,7 +43,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | L-07 | Cao | Chương trình khác trên máy có thể giả làm extension | Server chỉ xét tiêu đề `Origin`. Sửa dùng chung mã ghép cặp với việc phân biệt profile | S5 | Đã nhận |
 | L-08 | Cao | Cùng một trang mở ở hai profile thì lệnh tới cái mở sau cùng | `Daemon.owner` theo tên trang | S5 | Đã nhận |
 | L-09 | Trung bình | Khung nổi trong suốt bị **mờ như bóng ma** trên WebKitGTK 2.54, đúng bản trên máy bạn | Handy đã gặp và có cách sửa (`webkit_renderer.rs`) | S3 | Đã nhận |
-| L-10 | Trung bình | Bản nháp sao lưu ở `o-nhap-cu.txt` không bao giờ được xóa | Đọc mã | S4 | Đã nhận |
+| L-10 | Trung bình | Bản nháp sao lưu ở `drafts.txt` không bao giờ được xóa | Đọc mã | S4 | Đã nhận |
 | L-11 | Cao | Trang chat đổi giao diện thì **mọi người hỏng cùng lúc**, sửa phải chờ Store duyệt | Từ khóa nhận nút nằm trong extension | S5 | Đã nhận |
 | L-12 | Trung bình | Cửa sổ chat mở nhiều ngày liền có thể cũ hoặc hết đăng nhập | Chưa thử | S5 | Đã nhận |
 | L-13 | Trung bình | CI không chạy `cargo e2e` | Cần Chrome và PipeWire | S1 | Đã sửa (S1-OPS-02) |
@@ -52,7 +52,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | L-16 | Cao | Extension trên Store nhiều khả năng **có ID khác**, còn engine chỉ nhận một ID cố định | `EXTENSION_ID` trong `config.rs`; [Store cấp khóa riêng](https://developer.chrome.com/docs/extensions/reference/manifest/key) | S1 | Đã nhận |
 | L-17 | Trung bình | Extension mới hơn ứng dụng thì **không ai báo**, chỉ báo chiều ngược lại | `outdated` trong `on_tabs()` chỉ xét `protocol < PROTOCOL` | S1 | Đã sửa (0.25.0) |
 | L-18 | Cao | Nhấn, nhả, dán chữ, mở và đóng trang nằm trong lệnh `vbctl`, ứng dụng **không gọi lại được** | `press`, `release`, `insert`, `open`, `close` trong `crates/engine/src/main.rs` | S2 | Đã sửa (S2) |
-| L-19 | Trung bình | Engine **chỉ in nhật ký ra màn hình**, bỏ tmux là mất dấu vết lỗi | Macro `log!` trong `lib.rs` | S2 | Đã nhận |
+| L-19 | Trung bình | Engine **chỉ in nhật ký ra màn hình**, bỏ tmux là mất dấu vết lỗi | Macro `log!` trong `lib.rs` | S2 | Đã sửa (S2) |
 | L-20 | Trung bình | Lõi báo lỗi bằng **câu tiếng Việt**, có ba chỗ so chuỗi để rẽ nhánh, nên không dịch được | `contains("không trả chữ")` trong `engine.rs`, hai chỗ trong `release()` | S2 | Đã sửa (S2) |
 | L-21 | Nghiêm trọng | Khóa màn hình hoặc máy ngủ khi đang thu thì **micro có thể vẫn mở** | Suy luận, chưa thử. Nói rảnh tay làm việc này dễ gặp hơn | S3 | Đã nhận |
 | L-22 | Trung bình | Brave và Edge **không được nhận là trình duyệt** | `is_browser()` chỉ nhận tên cửa sổ có "chrom". Đọc mã, chưa chạy thử | S5 | Đã nhận |
@@ -61,7 +61,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | L-25 | Cao | Bản Linux **không có cách báo có bản mới**, nên sửa từ khóa nút xong cũng không tới được người dùng | Kế hoạch cũ chỉ có tự cập nhật cho Windows | S6 | Đã nhận |
 | L-26 | Trung bình | Hyprland ngoài Omarchy: dán vào terminal nhiều khả năng hỏng, vì dùng `Ctrl+V` | `paste()` trong `hyprland.rs`. Chưa thử | — | Để sau |
 | L-27 | Trung bình | `rust:portable` **không kiểm vỏ Tauri**, nên mã ứng dụng có thể hỏng trên Windows, macOS mà không ai biết | Chạy thử 27/12/2026: Windows kiểm được từ Linux và đạt; macOS thì không, vì cần trình biên dịch của Apple | S1 | Đã sửa (S1-OPS-03) |
-| L-28 | Thấp | Ghi chú đầu `src-tauri/src/lib.rs` còn nói phần nghe do `daemon.py` làm | Đọc mã | S2 | Đã nhận |
+| L-28 | Thấp | Ghi chú đầu `src-tauri/src/lib.rs` còn nói phần nghe do `daemon.py` làm | Đọc mã | S2 | Đã sửa (S2) |
 
 ## S1 phát hiện
 
@@ -74,7 +74,10 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 
 | Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
 |---|---|---|---|---|---|
-| L-S2-01 | Trung bình | Mở trang chat thì cửa sổ đó **giành focus khoảng 0,1 giây** rồi mới trả lại; đang gõ đúng lúc ấy là rơi phím vào trang chat | Ghi cửa sổ có focus mỗi 0,1 giây trong lúc chạy nhóm `hypr`: 3/3 lần mở đều thấy. Mã cũ cũng vậy (`open_chat`, Linux) | S5 | Mới |
+| L-S2-01 | Trung bình | Mở trang chat thì cửa sổ đó **giành focus khoảng 0,1 giây** rồi mới trả lại; đang gõ đúng lúc ấy là rơi phím vào trang chat | Ghi cửa sổ có focus mỗi 0,1 giây trong lúc chạy nhóm `hyprland`: 3/3 lần mở đều thấy. Mã cũ cũng vậy (`open_chat`, Linux) | S5 | Mới |
+| L-S2-02 | Nghiêm trọng | Trên macOS **engine tắt ngay lúc bật**: `fchmod on sockets is not supported on this platform` | Job `native (macos-26)` của PR #11, bài `crates/engine/tests/engine/` | S2 | Đã sửa (`create()` trong `server.rs`) |
+| L-S2-03 | Trung bình | Màn hình làm việc **không có khay** (GNOME mặc định) thì không có chỗ nào để thoát ứng dụng hay bật khởi động cùng máy | Đọc mã: hai việc đó chỉ có ở menu khay. Cửa sổ vẫn mở lại được bằng cách mở ứng dụng lần nữa. Cần có trong màn hình cài đặt | S5 | Mới |
+| L-S2-04 | Trung bình | Thông báo lúc nhấn, nhả F9 chỉ có tiếng Việt | `press()`, `release()` trong `dictation.rs`. Khung nổi sẽ thay các thông báo này | S3 | Mới |
 
 ## S3 phát hiện
 

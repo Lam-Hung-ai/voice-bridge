@@ -8,7 +8,15 @@ import tseslint from "typescript-eslint";
 
 export default defineConfig(
   // ext/ và test/ thuộc phần extension và server, có bộ kiểm thử riêng (test/run.py).
-  globalIgnores(["dist/", "docs/", "ext/", "test/", "src-tauri/", "tests/guardrails/fixtures/"]),
+  globalIgnores([
+    "dist/",
+    "docs/",
+    "ext/",
+    "test/",
+    "src-tauri/",
+    "target/",
+    "tests/guardrails/fixtures/",
+  ]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [eslint.configs.recommended, tseslint.configs.recommendedTypeChecked],

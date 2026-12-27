@@ -66,9 +66,9 @@ jobs:
       fail-fast: false
       matrix:
         groups:
-          - dung claude kieu_a kieu_b mic dong_y
-          - loi1 gemini grok loi2 kieu_c
-          - ket chatgpt ben loi3 khoa kieu_d
+          - stalls claude media_recorder audio_worklet mic consent
+          - interruptions gemini grok broken_pages webrtc
+          - end_signal chatgpt endurance restarts locked_audio track_processor
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:

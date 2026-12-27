@@ -29,3 +29,4 @@ Quyết định trước ngày 27/12/2026 nằm ở [08](../08-muc-tieu-ung-dung
 | Q-03 | S7 | Khi nào có máy Windows, máy Mac để thử? | Chưa có thì S0 tới S6 vẫn chạy bình thường | |
 | Q-04 | S8 | Có công khai bản Windows, macOS khi chưa ai chạy thử trên máy thật không? | Không. Biên dịch được chưa có nghĩa là chạy được | |
 | Q-05 | S8, macOS | Có mở tài khoản Apple Developer (trả phí hằng năm) không? | Quyết khi S7 đạt trên máy Mac. Không có thì macOS cảnh báo khi mở ứng dụng | |
+| Q-06 | S2-RUST-09, phần khóa JSON | Đổi khóa JSON của engine (`dang_thu`, `trang`, `giay_noi`…) sang tiếng Anh thì bản Python dự phòng **không gọi chéo với bản Rust được nữa**, và `webstt.py stats` thiếu hai cột. Có đổi không? | Đổi, và xóa bản Python luôn sau khi dùng ứng dụng ổn một ngày: bản Rust đã thay nó hoàn toàn | |

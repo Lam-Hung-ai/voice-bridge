@@ -43,31 +43,36 @@ const fn group(
 }
 
 pub const GROUPS: [Group; 19] = [
-    group("kieu_a", "MediaRecorder", &["a.a.html"], kind_a),
     group(
-        "kieu_b",
+        "media_recorder",
+        "MediaRecorder",
+        &["a.a.html"],
+        media_recorder,
+    ),
+    group(
+        "audio_worklet",
         "AudioWorklet, nhấn giữ, shadow DOM",
         &["b.b.html"],
-        kind_b,
+        audio_worklet,
     ),
-    group("kieu_c", "WebRTC", &["c.c.html"], kind_c),
+    group("webrtc", "WebRTC", &["c.c.html"], webrtc),
     group(
-        "kieu_d",
+        "track_processor",
         "MediaStreamTrackProcessor, đọc thẳng từng khối như Claude thật",
         &["tp.d.html?rec=ws&nghe=tp&conn=100&interim=1&final=70"],
-        kind_d,
+        track_processor,
     ),
     group(
-        "loi1",
+        "interruptions",
         "Trang tự ngắt, tab tải lại, hủy liên tục, hai lượt gối nhau, engine thứ hai",
         &[
             "ep.d.html?rec=ws&conn=150&interim=1&final=100&endpoint=900",
             "ws.d.html?rec=ws&conn=250&interim=1&final=700",
         ],
-        faults_1,
+        interruptions,
     ),
     group(
-        "loi2",
+        "broken_pages",
         "Nút hỏng và chuyển trang, trang chỉ nhận cú bấm thật, chữ về muộn",
         &[
             // Engine thử theo thứ tự này: trang hỏng trước, trang tốt ngay sau.
@@ -76,16 +81,16 @@ pub const GROUPS: [Group; 19] = [
             "strict.d.html?strict=1&rec=mr",
             "fix.d.html?rec=ws&interim=1&final=50&fix=1000",
         ],
-        faults_2,
+        broken_pages,
     ),
     group(
-        "loi3",
+        "restarts",
         "Engine chết, tự nạp mã mới, hai profile, Ctrl+C giữa lượt",
         &["ok.d.html?rec=mr&final=300"],
-        faults_3,
+        restarts,
     ),
     group(
-        "ket",
+        "end_signal",
         "Học tin báo hết chữ, mạng chậm, trang thôi gửi tin đó, chữ đến sau cả tin đó",
         &["kt.d.html?rec=ws&conn=100&interim=1&final=80&nhanh=1&bao=1"],
         end_signal,
@@ -99,7 +104,7 @@ pub const GROUPS: [Group; 19] = [
     Group {
         autoplay: false,
         ..group(
-            "khoa",
+            "locked_audio",
             "Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang",
             &[
                 "w1.d.html?rec=ws&conn=100&interim=1&final=100",
@@ -111,14 +116,14 @@ pub const GROUPS: [Group; 19] = [
     Group {
         from_store: true,
         ..group(
-            "dong_y",
+            "consent",
             "Cài từ Store: chưa bấm đồng ý thì không có gì vào trang",
             &["ok.d.html?rec=mr&final=300"],
             consent,
         )
     },
     group(
-        "ben",
+        "endurance",
         "Lượt ngắn liên tiếp, rò rỉ bộ nhớ và tệp mở",
         &[
             "m1.d.html?rec=mr&final=100",
@@ -127,7 +132,7 @@ pub const GROUPS: [Group; 19] = [
         endurance,
     ),
     group(
-        "dung",
+        "stalls",
         "Trang bị đứng từng lúc giữa lượt nói",
         &[
             "s1.d.html?rec=ws&interim=1&final=70",
@@ -164,7 +169,7 @@ pub const GROUPS: [Group; 19] = [
     Group {
         place: Place::RealDesktop,
         ..group(
-            "hypr",
+            "hyprland",
             "Cửa sổ ẩn trên Hyprland thật",
             &[
                 "ws.d.html?rec=ws&conn=150&interim=1&final=100",
@@ -176,9 +181,9 @@ pub const GROUPS: [Group; 19] = [
     Group {
         place: Place::NestedDesktop,
         ..group(
-            "dan",
+            "paste",
             "Dán chữ, press và release, trong một Hyprland riêng",
-            &["dan.a.html"],
+            &["paste.a.html"],
             paste::pasting,
         )
     },
@@ -222,7 +227,7 @@ fn three_turns(e: &Env, name: &str, learn: bool) -> Res {
     Ok(())
 }
 
-fn kind_a(e: &mut Env, _: &Group) -> Res {
+fn media_recorder(e: &mut Env, _: &Group) -> Res {
     three_turns(e, "a", false)?;
     let quiet = e.path("q.wav");
     write_wav(&quiet, &vec![0; 48_000])?;
@@ -232,7 +237,7 @@ fn kind_a(e: &mut Env, _: &Group) -> Res {
     Ok(())
 }
 
-fn kind_b(e: &mut Env, _: &Group) -> Res {
+fn audio_worklet(e: &mut Env, _: &Group) -> Res {
     three_turns(e, "b", true)?;
     let faint = e.path("q.wav");
     let (_, loud) = sentence(3, &[], 5).samples();
@@ -251,12 +256,12 @@ fn kind_b(e: &mut Env, _: &Group) -> Res {
     Ok(())
 }
 
-fn kind_c(e: &mut Env, _: &Group) -> Res {
+fn webrtc(e: &mut Env, _: &Group) -> Res {
     three_turns(e, "c", true)
 }
 
 /// Trang này phải nhận thêm vài khối âm thanh sau cú bấm dừng rồi mới đóng micro. Nói xong mà ngừng gửi thì lượt nào cũng chậm thêm 100 ms.
-fn kind_d(e: &mut Env, _: &Group) -> Res {
+fn track_processor(e: &mut Env, _: &Group) -> Res {
     three_turns(e, "tp", false)?;
     let w = e.path("w.wav");
     let mut waits = Vec::new();
@@ -277,9 +282,9 @@ fn kind_d(e: &mut Env, _: &Group) -> Res {
     Ok(())
 }
 
-// ---------- loi1 ----------
+// ---------- interruptions ----------
 
-fn faults_1(e: &mut Env, _: &Group) -> Res {
+fn interruptions(e: &mut Env, _: &Group) -> Res {
     let w = e.path("w.wav");
     status_contract(e)?;
 
@@ -557,9 +562,9 @@ fn unknown_addresses(e: &Env) -> Res {
     Ok(())
 }
 
-// ---------- loi2 ----------
+// ---------- broken_pages ----------
 
-fn faults_2(e: &mut Env, _: &Group) -> Res {
+fn broken_pages(e: &mut Env, _: &Group) -> Res {
     let w = e.path("w.wav");
     let spoken = sentence(8, &[(4, 300)], 3).write(&w)?;
     let want = &spoken.text;
@@ -613,7 +618,7 @@ fn faults_2(e: &mut Env, _: &Group) -> Res {
     Ok(())
 }
 
-// ---------- ket ----------
+// ---------- end_signal ----------
 
 /// Tin báo hết chữ: tự học, dùng được, và không bao giờ làm mất chữ khi mạng chậm hoặc trang đổi cách làm.
 fn end_signal(e: &mut Env, _: &Group) -> Res {
@@ -670,9 +675,9 @@ fn end_signal(e: &mut Env, _: &Group) -> Res {
     go("  và thôi tin tin đó", &by_silence, &format!("{want} tam"))
 }
 
-// ---------- loi3 ----------
+// ---------- restarts ----------
 
-fn faults_3(e: &mut Env, _: &Group) -> Res {
+fn restarts(e: &mut Env, _: &Group) -> Res {
     let w = e.path("w.wav");
     let want = &sentence(8, &[(4, 300)], 3).write(&w)?.text;
     let turn = ["file", &w, "ok.localhost"];
@@ -747,6 +752,24 @@ fn faults_3(e: &mut Env, _: &Group) -> Res {
         busy > 0 && left == 0,
         format!("{took:.1} giây; trước đó có {busy} tiến trình thu, phát; sót {left}"),
     );
+    e.start_daemon()?;
+    e.wait_tabs()?;
+
+    // Bị giết thì không kịp dọn gì. Chỉ giết đúng engine, không giết cả nhóm tiến trình của nó.
+    e.cli.run(&["start", "ok.localhost"])?;
+    pause(900);
+    let busy = audio_tools(&e.socket());
+    Command::new("kill")
+        .args(["-KILL", &e.daemon_pid()?.to_string()])
+        .status()?;
+    pause(500);
+    let left = audio_tools(&e.socket());
+    e.check(
+        "engine bị giết giữa lượt: micro tự đóng",
+        busy > 0 && left == 0,
+        format!("trước đó có {busy} tiến trình thu; sót {left}"),
+    );
+    e.stop_daemon("-KILL")?;
     e.start_daemon()?;
     e.wait_tabs()?;
 
@@ -931,7 +954,7 @@ fn microphone(e: &mut Env, _: &Group) -> Res {
     Ok(())
 }
 
-// ---------- dung ----------
+// ---------- stalls ----------
 
 /// Trang nặng chặn luồng chính của chính nó, nên âm thanh đi qua luồng đó tới muộn rồi tới dồn.
 /// Đệm phải đủ dày để không hụt, và phần tới dồn không được tràn bộ đệm của Chromium: `docs/04`, mục "Bộ đệm giữa track và WebAudio".
@@ -965,7 +988,7 @@ fn stalls(e: &mut Env, _: &Group) -> Res {
     Ok(())
 }
 
-// ---------- khoa ----------
+// ---------- locked_audio ----------
 
 /// Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang.
 fn locked_audio(e: &mut Env, _: &Group) -> Res {
@@ -1009,7 +1032,7 @@ fn locked_audio(e: &mut Env, _: &Group) -> Res {
     Ok(())
 }
 
-// ---------- dong_y ----------
+// ---------- consent ----------
 
 fn consent(e: &mut Env, _: &Group) -> Res {
     let w = e.path("w.wav");
@@ -1064,7 +1087,7 @@ fn consent(e: &mut Env, _: &Group) -> Res {
     Ok(())
 }
 
-// ---------- ben ----------
+// ---------- endurance ----------
 
 struct Usage {
     engine_mb: u64,
@@ -1152,7 +1175,7 @@ fn endurance(e: &mut Env, _: &Group) -> Res {
     Ok(())
 }
 
-// ---------- hypr ----------
+// ---------- hyprland ----------
 
 fn hyprland(e: &mut Env, _: &Group) -> Res {
     let focused = || -> Res<Value> {

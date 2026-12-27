@@ -33,10 +33,18 @@ Về lại bản Rust: đổi dòng đó lại, `hyprctl reload`, `Ctrl+C` trong
 
 | Ký hiệu trong tab server | Nghĩa |
 |---|---|
-| `● đang nghe` | Đã nhấn phím |
-| `✓ claude.ai  0.64 giây  91 ký tự` | Trang trả chữ, thời gian từ lúc nhả phím. Không hiện câu đã nói |
-| `· …` | Thông tin: gửi phím, nạp lại tiện ích, tải lại trang |
+| `· đang nghe` | Đã nhấn phím |
+| `· claude.ai  0.64 giây  91 ký tự` | Trang trả chữ, thời gian từ lúc nhả phím. Không hiện câu đã nói |
+| `· …` khác | Thông tin: gửi phím, nạp lại tiện ích, tải lại trang |
 | `! …` | Có vấn đề, thường đã tự xử lý bằng cách thử lại |
+
+### Bằng ứng dụng desktop, không cần tmux
+Mở ứng dụng là engine chạy bên trong nó, và Claude, Grok tự mở ở cửa sổ ẩn. F9 vẫn gọi `vbctl press`, `vbctl release` như cũ.
+
+- **Đóng cửa sổ thì ứng dụng vẫn chạy.** Muốn tắt hẳn: biểu tượng ở khay → Thoát; micro và các cửa sổ chat đóng theo.
+- **Khởi động cùng máy:** bật ở menu khay.
+- `vbctl serve` đang chạy thì ứng dụng dùng cái đó. Tắt nó đi (`Ctrl+C` trong tab `server`) thì khoảng một giây sau ứng dụng thay chỗ.
+- Nhật ký ở `~/.local/state/voice-bridge/logs/voice-bridge.log`.
 
 ## 3. Quy trình khi hỏng
 
@@ -69,7 +77,7 @@ Mất câu vừa nói: `vbctl retry [trang]`. Bản thu nằm trong RAM của se
 ### Đọc `trace`
 Mỗi dòng là một lần trạng thái đổi: `mic` (micro mở), `nghi` (trang đã nghỉ), `bd` (nút bắt đầu đang thấy), `xin` (trang đã gọi `getUserMedia`), `noi` (hộp thoại, thông báo), `sk` (sự kiện và lệnh gọi, `(giả)` là do mã tạo), `o` (các ô nhập), `nut` (các nút). Ở `o`: `*` ô đang dùng, `^` nằm trên cùng, `(inert)` bị khóa, `(ẩn)` không thấy.
 
-**`trace` và `o-nhap-cu.txt` có thể chứa nội dung bạn nói hoặc bản nháp**, xem trước khi gửi cho người khác.
+**`trace` và `drafts.txt` có thể chứa nội dung bạn nói hoặc bản nháp**, xem trước khi gửi cho người khác.
 
 ## 4. Sửa mã
 
@@ -81,7 +89,7 @@ Mỗi dòng là một lần trạng thái đổi: `mic` (micro mở), `nghi` (tr
 
 Trình tự kiểm tra:
 1. `cargo e2e`. Chỉ sửa một phần thì gọi đúng nhóm liên quan cho nhanh, xem `cargo e2e --help`
-2. `cargo e2e dan` nếu đụng tới dán chữ, `cargo e2e hypr` nếu đụng tới cửa sổ
+2. `cargo e2e paste` nếu đụng tới dán chữ, `cargo e2e hyprland` nếu đụng tới cửa sổ
 3. **Trang thật**: `vbctl file mau.m4a <trang>` ít nhất 5 lượt mỗi trang. Bước này không bỏ được.
 
 Sửa `ext/*` thì nên chạy thêm `cargo e2e --exe webstt.py`, vì bản Python dự phòng dùng chung extension.

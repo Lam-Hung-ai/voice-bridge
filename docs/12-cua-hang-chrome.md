@@ -5,7 +5,7 @@ Mọi thứ cần để điền vào trang nhà phát triển. Quy định đọ
 ## 1. Thứ tự làm
 
 1. **Bạn:** mở [tài khoản nhà phát triển](https://developer.chrome.com/docs/webstore/register.md), trả phí một lần.
-2. Tôi: `scripts/dong-goi-extension.sh` ra tệp zip trong `target/extension/`.
+2. Tôi: `scripts/pack-extension.sh` ra tệp zip trong `target/extension/`.
 3. **Bạn:** *Add new item*, tải tệp zip lên, **chưa bấm nộp**. Vào *Package*, bấm *View public key*, gửi tôi khóa đó. Khóa này công khai, gửi được.
 4. Tôi: thay `key` trong `ext/manifest.json`, `EXTENSION_ID` trong `crates/engine/src/config.rs`, `EXTENSION` trong `crates/e2e/src/env.rs`, và ID ở [03](03-van-hanh-go-loi.md), mục 1 (L-16).
 5. **Bạn:** gỡ bản nạp tay cũ, nạp lại `ext/`. Các trang học lại từ đầu, vài lượt đầu chậm hơn.

@@ -92,8 +92,8 @@ impl Desk<'_, '_> {
                 .set_len(0)?;
             return Ok(text);
         }
-        let text = self.e.js("dan", "box.value")?;
-        self.e.js("dan", "box.value='';box.focus();0")?;
+        let text = self.e.js("paste", "box.value")?;
+        self.e.js("paste", "box.value='';box.focus();0")?;
         Ok(text.as_str().unwrap_or_default().to_owned())
     }
 
@@ -140,7 +140,7 @@ pub fn pasting(e: &mut Env, group: &Group) -> Res {
     let browser = window(e, "chrom")?;
     nested::until("trang giả", || {
         e.js(
-            "dan",
+            "paste",
             "document.readyState==='complete'&&(box.focus(),true)",
         )
         .ok()

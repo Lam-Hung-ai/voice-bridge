@@ -168,6 +168,14 @@ Gửi `{"op", "site"?, "file"?}`. `op`: `status start stop cancel retry last fil
 - Không có nội dung nói, chỉ có số ký tự.
 - `recording` và `processing` có thể cùng lúc: nói câu sau khi câu trước chưa xong.
 
+### Ứng dụng desktop: engine nằm bên trong
+`EngineHost` (`crates/engine/src/host.rs`) chạy engine trên một thread riêng của ứng dụng.
+- **Đã có engine khác** (`vbctl serve`) thì ứng dụng dùng cái đó, mỗi giây thử lại một lần, và thay chỗ khi cái đó tắt. Hai bên phân biệt nhau bằng tệp khóa cạnh socket (Windows: named pipe).
+- **Trạng thái luôn đọc qua socket** bằng `watch`, nên engine riêng hay `vbctl serve` đều cho kết quả như nhau.
+- **Engine riêng thì tự mở trang**, mặc định Claude và Grok, và đóng các cửa sổ chat khi ứng dụng thoát. Engine của người khác thì để yên.
+
+Giao diện nhận `EngineView`, một trong ba dạng: `starting`, `running {state}`, `stopped {code}`. Mẫu: `tests/contract/engine-view.json`. Lệnh `engine_view` cho giá trị lúc này, sự kiện `engine-view` cho mỗi lần đổi. `tests/contract/error-codes.json` là danh sách mọi mã lỗi, để giao diện không thiếu câu nào.
+
 ### Server ↔ extension: WebSocket
 Mỗi profile Chrome có extension là **một kết nối riêng**. `State.owner[host]` cho biết kết nối nào giữ tab đó; lệnh chỉ gửi tới kết nối ấy.
 
@@ -305,9 +313,17 @@ Lệnh ở `dictation.rs` và `chat_pages.rs` trong `crates/engine/src/`, phần
 |---|---|
 | `$XDG_RUNTIME_DIR/webstt.sock` | Socket lệnh. Thiếu biến này thì dùng `/run/user/<uid>` |
 | `….sock.lock` / `.windows` / `.nid` | Khóa một phiên bản / địa chỉ cửa sổ / ID thông báo |
+| `~/.config/voice-bridge/settings.json` | Cài đặt. Hiện chỉ có `language`: `system`, `vi`, `en` |
 | `~/.local/state/voice-bridge/turns.jsonl` | Số đo từng lượt, **không có nội dung nói** |
-| `~/.local/state/voice-bridge/o-nhap-cu.txt` | Chữ lạ tìm thấy trong ô nhập, quyền 0600 |
+| `~/.local/state/voice-bridge/logs/` | Nhật ký của ứng dụng desktop, tối đa 4 tệp, mỗi tệp 1 MB. **Không có nội dung nói.** `vbctl serve` in ra màn hình, không ghi tệp |
+| `~/.local/state/voice-bridge/drafts.txt` | Chữ lạ tìm thấy trong ô nhập, quyền 0600 |
 | `~/.config/hypr/bindings.lua` | Phím `F9` và quy tắc màn hình ảo. **Nằm ngoài dự án**, cài theo tài liệu 03 |
+
+Đường dẫn trên là của Linux, theo `XDG_CONFIG_HOME` và `XDG_STATE_HOME`. Windows: `%APPDATA%\voice-bridge` và `%LOCALAPPDATA%\voice-bridge`; macOS: `~/Library/Application Support/voice-bridge`.
+
+- **Dữ liệu cũ** ở `~/.local/state/webstt` được chuyển sang một lần, lúc engine mới chạy lần đầu. Chỗ mới đã có tệp thì không đụng tới. Bản Python vẫn ghi ở chỗ cũ.
+- **Tệp cài đặt hỏng** được đổi tên thành `settings.broken-<giờ>.json` rồi dùng mặc định. Khóa mà bản này không biết thì giữ nguyên khi ghi lại.
+- **Khởi động cùng máy** không nằm trong tệp cài đặt: hệ điều hành giữ, vì người dùng tắt được nó ở ngoài ứng dụng.
 
 | Biến | Tác dụng |
 |---|---|
@@ -317,6 +333,8 @@ Lệnh ở `dictation.rs` và `chat_pages.rs` trong `crates/engine/src/`, phần
 | `WEBSTT_PORT`, `WEBSTT_SOCK`, `WEBSTT_STATS` | Dùng cho kiểm thử. Đổi cổng phải sửa cả `background.js` |
 | `WEBSTT_INPUT` | Chỉ bản Python: `pipewire` (mặc định) hoặc `page` (mục 2) |
 | `WEBSTT_TAIL`, `WEBSTT_TRAIL` | Dò thông số im lặng cuối |
+| `VOICE_BRIDGE_SITES` | Trang ứng dụng desktop mở sẵn, cách nhau bằng dấu cách, mặc định `claude grok`. Để rỗng là không mở |
+| `VOICE_BRIDGE_SETTINGS`, `VOICE_BRIDGE_LOGS` | Đổi chỗ tệp cài đặt, thư mục nhật ký. Dùng cho kiểm thử |
 
 ## 10. Kiểm thử
 
@@ -325,6 +343,7 @@ Lệnh ở `dictation.rs` và `chat_pages.rs` trong `crates/engine/src/`, phần
 | Tùy chọn | Tác dụng |
 |---|---|
 | `--jobs N` | Số nhóm chạy cùng lúc, mặc định 2/3 số nhân. Chạy nhiều hơn thì từ bị đứt đôi dễ gặp hơn ([07](07-nhat-ky-cai-tien.md)) |
+| `--app` | Engine chạy trong ứng dụng desktop thay cho `vbctl serve`, không hiện cửa sổ. Cần `pnpm build` trước |
 | `--exe TỆP` | Thử chương trình khác có cùng lệnh, ví dụ bản Python dự phòng: `--exe webstt.py` |
 | `--src THƯ_MỤC` | Thử một bản mã khác, để so với bản hiện tại. Dùng dải cổng riêng nên chạy cùng lúc được |
 
@@ -332,20 +351,22 @@ Trang mô phỏng (`test/www/d.html`) nhận tham số trên URL để giả t�
 
 | Nhóm | Kiểm tra |
 |---|---|
-| `kieu_a`, `kieu_b`, `kieu_c` | MediaRecorder · AudioWorklet nhấn giữ trong shadow DOM · WebRTC |
-| `kieu_d` | `MediaStreamTrackProcessor`, đọc thẳng từng khối như Claude thật; bấm dừng là trang đóng được micro ngay. Mới, không có ở bộ Python |
-| `loi1` | Trang tự ngắt, tab tải lại, micro ảo bị xóa, hủy liên tục, hai lượt gối nhau, server thứ hai |
-| `loi2` | Nút hỏng và chuyển trang, trang chỉ nhận cú bấm thật, chữ về muộn |
-| `ket` | Học tin báo hết chữ, mạng chậm, trang thôi gửi tin đó, chữ đến sau cả tin đó |
-| `loi3` | Server chết, tự nạp mã mới, hai profile, `Ctrl+C` giữa lượt |
-| `khoa` | Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang; đường bơm hỏng thì báo ngay |
+| `media_recorder`, `audio_worklet`, `webrtc` | MediaRecorder · AudioWorklet nhấn giữ trong shadow DOM · WebRTC |
+| `track_processor` | `MediaStreamTrackProcessor`, đọc thẳng từng khối như Claude thật; bấm dừng là trang đóng được micro ngay. Mới, không có ở bộ Python |
+| `interruptions` | Trang tự ngắt, tab tải lại, micro ảo bị xóa, hủy liên tục, hai lượt gối nhau, server thứ hai; câu đã nói không có trong nhật ký hay số đo |
+| `broken_pages` | Nút hỏng và chuyển trang, trang chỉ nhận cú bấm thật, chữ về muộn |
+| `end_signal` | Học tin báo hết chữ, mạng chậm, trang thôi gửi tin đó, chữ đến sau cả tin đó |
+| `restarts` | Server chết, tự nạp mã mới, hai profile, `Ctrl+C` giữa lượt; engine bị giết giữa lượt thì micro tự đóng |
+| `locked_audio` | Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang; đường bơm hỏng thì báo ngay |
 | `mic` | `start`/`stop` với micro giả, rút micro giữa lượt |
-| `dong_y` | Extension như cài từ Store: chưa bấm đồng ý thì engine từ chối và trang không bị đụng tới; đồng ý thì chạy ngay; rút lại thì dừng ngay. Không có ở bộ Python |
-| `ben` | 24 lượt liên tiếp, rò rỉ bộ nhớ và tệp mở |
-| `dung` | Trang bị đứng 130 ms mỗi 0,7 giây: đệm tự dày lên, không mất từ. Mới, không có ở bộ Python. Bắt được ngay cả khi thiếu bước mở khóa hay khối quá nhỏ |
+| `consent` | Extension như cài từ Store: chưa bấm đồng ý thì engine từ chối và trang không bị đụng tới; đồng ý thì chạy ngay; rút lại thì dừng ngay. Không có ở bộ Python |
+| `endurance` | 24 lượt liên tiếp, rò rỉ bộ nhớ và tệp mở |
+| `stalls` | Trang bị đứng 130 ms mỗi 0,7 giây: đệm tự dày lên, không mất từ. Mới, không có ở bộ Python. Bắt được ngay cả khi thiếu bước mở khóa hay khối quá nhỏ |
 | `claude` `grok` `chatgpt` `gemini` | Độ trễ, với độ trễ mô phỏng theo số đo thật. `tên@N` đặt `TAIL=N` |
-| `hypr` | Cửa sổ ẩn trên Hyprland **thật**. Không chạy mặc định, phải gọi riêng |
-| `dan` | Dán chữ, `press` và `release`, trong một Hyprland riêng ở workspace ẩn. Không chạy mặc định vì cần Hyprland và cấu hình dán của Omarchy |
+| `hyprland` | Cửa sổ ẩn trên Hyprland **thật**. Không chạy mặc định, phải gọi riêng |
+| `paste` | Dán chữ, `press` và `release`, trong một Hyprland riêng ở workspace ẩn. Không chạy mặc định vì cần Hyprland và cấu hình dán của Omarchy |
+
+Tên cũ của các nhóm, còn trong `test/run.py` và trong nhật ký: `kieu_a`, `kieu_b`, `kieu_c`, `kieu_d` là bốn nhóm đầu theo thứ tự; `loi1` `interruptions` · `loi2` `broken_pages` · `ket` `end_signal` · `loi3` `restarts` · `khoa` `locked_audio` · `dong_y` `consent` · `ben` `endurance` · `dung` `stalls` · `hypr` `hyprland` · `dan` `paste`.
 
 **So với bộ thử Python (`test/run.py`).** Mọi phép kiểm đều có mặt, giữ nguyên tên để đối chiếu. Hai phép soi bên trong `daemon.py` không chạy từ ngoài vào được, nên thành bài thử đơn vị của engine:
 
@@ -363,8 +384,8 @@ Bốn phép của bộ Python không thử gì khi chạy với `vbctl`, vì b�
 | "micro ảo không giành làm mặc định" | Đòi thêm: không có nguồn âm thanh nào tên `webstt` |
 | "không rò rỉ", vế node âm thanh thừa | Đòi thêm: không còn `pw-record`, `ffmpeg` nào của engine |
 
-Hai phép về trang hỏng (`loi2`) đòi đúng `dead.localhost -> ok.localhost`: bộ Python chỉ so chữ, nên trang tốt nối trước là đạt mà không hề chuyển trang.
+Hai phép về trang hỏng (`broken_pages`) đòi đúng `dead.localhost -> ok.localhost`: bộ Python chỉ so chữ, nên trang tốt nối trước là đạt mà không hề chuyển trang.
 
-Bộ Rust có thêm nhóm `dan`, `dung`, `kieu_d`, và bài thử cho chính "tai nghe" của nó (`speech.rs`): nghe lại đúng câu, và nhận ra khi mất từ đầu, mất từ cuối hay đứt giữa từ.
+Bộ Rust có thêm nhóm `paste`, `stalls`, `track_processor`, và bài thử cho chính "tai nghe" của nó (`speech.rs`): nghe lại đúng câu, và nhận ra khi mất từ đầu, mất từ cuối hay đứt giữa từ.
 
 **Đạt ở đây chưa có nghĩa là chạy trên trang thật.** Xem bài học số 1 ở [04-kinh-nghiem.md](04-kinh-nghiem.md).

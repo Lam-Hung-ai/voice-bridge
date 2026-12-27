@@ -130,7 +130,7 @@ pub fn settings_file() -> PathBuf {
 
 const APP_DIR: &str = "voice-bridge";
 const STATS: &str = "turns.jsonl";
-pub const DRAFTS: &str = "o-nhap-cu.txt";
+pub const DRAFTS: &str = "drafts.txt";
 
 fn home() -> PathBuf {
     env::home_dir().unwrap_or_else(env::temp_dir)
@@ -163,8 +163,8 @@ fn state_dir() -> PathBuf {
 }
 
 fn move_files(from: &Path, to: &Path) -> std::io::Result<()> {
-    for name in [STATS, DRAFTS] {
-        let (old, new) = (from.join(name), to.join(name));
+    for (old, new) in [(STATS, STATS), ("o-nhap-cu.txt", DRAFTS)] {
+        let (old, new) = (from.join(old), to.join(new));
         if old.exists() && !new.exists() {
             std::fs::create_dir_all(to)?;
             std::fs::rename(old, new)?;
@@ -202,8 +202,10 @@ mod data_tests {
 
         std::fs::create_dir(&old).unwrap();
         std::fs::write(old.join(STATS), "cũ").unwrap();
+        std::fs::write(old.join("o-nhap-cu.txt"), "nháp").unwrap();
         move_files(&old, &new).unwrap();
         assert_eq!(std::fs::read_to_string(new.join(STATS)).unwrap(), "cũ");
+        assert_eq!(std::fs::read_to_string(new.join(DRAFTS)).unwrap(), "nháp");
         assert!(!old.join(STATS).exists());
 
         // Bản Python chạy lại sau đó, tạo tệp mới ở chỗ cũ.
