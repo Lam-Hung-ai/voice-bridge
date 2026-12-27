@@ -383,6 +383,7 @@ fn faults_1(e: &mut Env, _: &Group) -> Res {
             tail(&r2.err, 90)
         ),
     );
+    nothing_spoken_is_kept(e, &[want, &want_2])?;
     let refused = e.cli.run(&["serve"])?;
     let r = e.cli.run(&second)?;
     e.check(
@@ -404,6 +405,35 @@ fn faults_1(e: &mut Env, _: &Group) -> Res {
             )),
         }
     }
+    Ok(())
+}
+
+/// Ba từ liền nhau của câu đã nói mà có trong nhật ký hay số đo là đã lộ nội dung.
+fn nothing_spoken_is_kept(e: &Env, spoken: &[&str]) -> Res {
+    let mut kept = e.shared.log_of("daemon");
+    let stats = std::fs::read_to_string(e.path("stats"))?;
+    let turns = stats.lines().count();
+    kept.push_str(&stats);
+    let mut logs = 0;
+    for file in std::fs::read_dir(e.path("logs")).into_iter().flatten() {
+        kept.push_str(&std::fs::read_to_string(file?.path())?);
+        logs += 1;
+    }
+    let words: Vec<Vec<&str>> = spoken.iter().map(|s| s.split(' ').collect()).collect();
+    let leaked: Vec<String> = words
+        .iter()
+        .flat_map(|w| w.windows(3))
+        .map(|w| w.join(" "))
+        .filter(|w| kept.contains(w))
+        .collect();
+    e.check(
+        "câu đã nói không có trong nhật ký hay số đo",
+        leaked.is_empty() && turns > 0 && !kept.is_empty(),
+        format!(
+            "{turns} lượt, {logs} tệp nhật ký, {} byte; lộ: {leaked:?}",
+            kept.len()
+        ),
+    );
     Ok(())
 }
 

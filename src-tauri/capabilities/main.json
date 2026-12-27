@@ -1,7 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Cửa sổ chính: chỉ được hỏi trạng thái server",
+  "description": "Cửa sổ chính: chỉ được xem trạng thái engine",
   "windows": ["main"],
-  "permissions": ["allow-server-status"]
+  "permissions": [
+    "allow-engine-view",
+    "allow-interface-language",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
 }

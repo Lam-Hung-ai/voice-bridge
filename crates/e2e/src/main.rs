@@ -26,9 +26,10 @@ pub type Res<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;
 const HELP: &str = "\
 Kiểm thử cả đường ống. Mỗi nhóm có PipeWire, màn hình ảo, trình duyệt, engine riêng, nên không đụng máy thật.
 
-  cargo e2e [--jobs N] [--exe TỆP] [--src THƯ_MỤC] [nhóm...]
+  cargo e2e [--jobs N] [--app | --exe TỆP] [--src THƯ_MỤC] [nhóm...]
 
   --jobs N    chạy cùng lúc bao nhiêu nhóm. Nhiều quá thì máy quá tải và tiếng bị đứt
+  --app       engine chạy trong ứng dụng desktop thay cho `vbctl serve`; cần `pnpm build` trước
   --exe TỆP   thử chương trình khác có cùng lệnh, ví dụ bản Python dự phòng: --exe webstt.py
   --src DIR   thử một bản mã khác, để so với bản hiện tại
   tên@N       chạy nhóm đó với WEBSTT_TAIL=N
@@ -50,6 +51,8 @@ pub struct Suite {
     pub root: PathBuf,
     pub src: PathBuf,
     pub exe: PathBuf,
+    /// Lệnh để bật engine: `vbctl serve`, hoặc ứng dụng desktop.
+    pub engine: Vec<String>,
     /// Bản mã khác, chỉ để so.
     pub old: bool,
 }
@@ -71,6 +74,7 @@ struct Plan {
 fn plan() -> Res<Option<Plan>> {
     let root = fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))?;
     let (mut src, mut exe, mut jobs) = (None, None, None);
+    let mut in_app = false;
     let mut names = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -78,6 +82,7 @@ fn plan() -> Res<Option<Plan>> {
         match arg.as_str() {
             "--src" => src = Some(fs::canonicalize(value()?)?),
             "--exe" => exe = Some(fs::canonicalize(value()?)?),
+            "--app" => in_app = true,
             "--jobs" => jobs = Some(value()?.parse::<usize>()?.max(1)),
             "-h" | "--help" => return Ok(None),
             _ => names.push(arg),
@@ -90,22 +95,23 @@ fn plan() -> Res<Option<Plan>> {
         None => {
             // Luôn thử đúng mã hiện tại, không thử nhầm bản dựng cũ.
             let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-            let built = Command::new(cargo)
-                .args([
-                    "build",
-                    "--release",
-                    "--locked",
-                    "-q",
-                    "-p",
-                    "voice-bridge-engine",
-                ])
-                .current_dir(&src)
-                .status()?;
-            if !built.success() {
-                return Err("không dựng được vbctl".into());
+            let mut build = Command::new(cargo);
+            build.args(["build", "--release", "--locked", "-q"]);
+            build.args(["-p", "voice-bridge-engine"]);
+            if in_app {
+                build.args(["-p", "voice-bridge", "--features", "tauri/custom-protocol"]);
+            }
+            if !build.current_dir(&src).status()?.success() {
+                return Err("không dựng được chương trình cần thử".into());
             }
             src.join("target/release/vbctl")
         }
+    };
+    let engine = if in_app {
+        let app = exe.with_file_name("voice-bridge");
+        vec![app.display().to_string(), "--hidden".into()]
+    } else {
+        vec![exe.display().to_string(), "serve".into()]
     };
     if names.is_empty() {
         let default = GROUPS.iter().filter(|g| g.place == Place::Virtual);
@@ -136,6 +142,7 @@ fn plan() -> Res<Option<Plan>> {
             root,
             src,
             exe,
+            engine,
             old,
         },
         runs,

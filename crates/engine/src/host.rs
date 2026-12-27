@@ -91,8 +91,11 @@ async fn keep_running(
                     () = server.run(stop) => {}
                     never = open(&pages, sites) => match never {},
                 }
-                if let Err(e) = pages.close(&[]) {
-                    log::warn!("chưa đóng hết cửa sổ chat: {e}");
+                match pages.close(&[]) {
+                    // Hệ này chưa mở được cửa sổ chat, nên cũng không có gì để đóng.
+                    Err(e) if e.code == ErrorCode::Unsupported => {}
+                    Err(e) => log::warn!("chưa đóng hết cửa sổ chat: {e}"),
+                    Ok(_) => {}
                 }
                 return;
             }

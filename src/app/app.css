@@ -37,16 +37,13 @@ li {
   border-bottom: 1px solid light-dark(#e5e7eb, #374151);
 }
 
-button {
-  font: inherit;
-  padding: 0.4rem 0.9rem;
-}
-
 .ready {
   color: var(--ok);
 }
 
-.no-dictation {
+.opening,
+.noDictation,
+.last-turn {
   color: var(--muted);
 }
 

@@ -14,7 +14,6 @@ const VERSION: u32 = 1;
 pub struct Settings {
     version: u32,
     pub language: Language,
-    pub start_at_login: bool,
     /// Khóa của bản mới hơn, hoặc người dùng tự thêm. Giữ nguyên khi ghi lại, để lùi về bản cũ không mất gì.
     #[serde(flatten)]
     unknown: Map<String, Value>,
@@ -25,7 +24,6 @@ impl Default for Settings {
         Self {
             version: VERSION,
             language: Language::System,
-            start_at_login: false,
             unknown: Map::new(),
         }
     }
@@ -39,6 +37,29 @@ pub enum Language {
     System,
     Vi,
     En,
+}
+
+/// Ngôn ngữ thật sự hiện ra.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum InterfaceLanguage {
+    Vi,
+    En,
+}
+
+impl Language {
+    /// `system`: ngôn ngữ của hệ điều hành, dạng `vi-VN`.
+    pub fn resolve(self, system: Option<&str>) -> InterfaceLanguage {
+        let vietnamese = || {
+            let main = system.and_then(|tag| tag.split(['-', '_']).next());
+            main.is_some_and(|main| main.eq_ignore_ascii_case("vi"))
+        };
+        match self {
+            Self::Vi => InterfaceLanguage::Vi,
+            Self::System if vietnamese() => InterfaceLanguage::Vi,
+            Self::En | Self::System => InterfaceLanguage::En,
+        }
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -96,13 +117,28 @@ mod tests {
     }
 
     #[test]
+    fn the_system_language_is_used_only_when_asked() {
+        use InterfaceLanguage::{En, Vi};
+        for (setting, system, shown) in [
+            (Language::System, Some("vi-VN"), Vi),
+            (Language::System, Some("vi"), Vi),
+            (Language::System, Some("vie"), En),
+            (Language::System, Some("fr-FR"), En),
+            (Language::System, None, En),
+            (Language::En, Some("vi-VN"), En),
+            (Language::Vi, Some("en-US"), Vi),
+        ] {
+            assert_eq!(setting.resolve(system), shown, "{setting:?} {system:?}");
+        }
+    }
+
+    #[test]
     fn what_is_saved_comes_back() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("not/yet/there/settings.json");
         assert_eq!(load(&path).unwrap().settings, Settings::default());
         let changed = Settings {
             language: Language::Vi,
-            start_at_login: true,
             ..Settings::default()
         };
         save(&path, &changed).unwrap();
@@ -117,7 +153,7 @@ mod tests {
             "{",
             "[]",
             r#"{"language":"klingon"}"#,
-            r#"{"startAtLogin":"yes"}"#,
+            r#"{"version":"một"}"#,
         ] {
             let (_dir, path) = file(text);
             let loaded = load(&path).unwrap();
@@ -133,11 +169,11 @@ mod tests {
         let (_dir, path) = file(r#"{"version":9,"language":"en","talkKey":{"code":"F9"}}"#);
         let mut settings = load(&path).unwrap().settings;
         assert_eq!(settings.language, Language::En);
-        settings.start_at_login = true;
+        settings.language = Language::Vi;
         save(&path, &settings).unwrap();
         let written: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(written["talkKey"]["code"], "F9");
         assert_eq!(written["version"], 9);
-        assert_eq!(written["startAtLogin"], true);
+        assert_eq!(written["language"], "vi");
     }
 }

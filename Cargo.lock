@@ -4348,7 +4348,6 @@ name = "voice-bridge"
 version = "0.1.0"
 dependencies = [
  "log",
- "serde",
  "serde_json",
  "sys-locale",
  "tauri",
@@ -4356,8 +4355,6 @@ dependencies = [
  "tauri-plugin-autostart",
  "tauri-plugin-log",
  "tauri-plugin-single-instance",
- "tempfile",
- "thiserror 2.0.24",
  "tokio",
  "voice-bridge-engine",
 ]

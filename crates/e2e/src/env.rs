@@ -8,6 +8,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Seek, Write};
 use std::net::TcpStream;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -307,6 +308,9 @@ impl<'a> Env<'a> {
             set("WEBSTT_PORT", port.to_string()),
             set("WEBSTT_STATS", at("stats")),
             set("WEBSTT_EXT", at("ext")),
+            set("VOICE_BRIDGE_SETTINGS", at("settings.json")),
+            set("VOICE_BRIDGE_LOGS", at("logs")),
+            set("VOICE_BRIDGE_SITES", String::new()), // không mở trang thật
             set("PIPEWIRE_RUNTIME_DIR", at("rt")),
             set("PULSE_RUNTIME_PATH", at("rt/pulse")),
             set("PULSE_SERVER", format!("unix:{}/pulse/native", at("rt"))),
@@ -508,10 +512,11 @@ impl<'a> Env<'a> {
     }
 
     pub fn start_daemon(&self) -> Res {
-        let exe = self.suite.exe.display().to_string();
-        self.spawn("daemon", &[&exe, "serve"])?;
+        let command: Vec<&str> = self.suite.engine.iter().map(String::as_str).collect();
+        self.spawn("daemon", &command)?;
         for _ in 0..100 {
-            if Path::new(&self.socket()).exists() {
+            // Có tệp chưa đủ: engine vừa bị giết để lại tệp socket cũ.
+            if UnixStream::connect(self.socket()).is_ok() {
                 return Ok(());
             }
             pause(50);
