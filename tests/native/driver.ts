@@ -65,7 +65,7 @@ export class Machine {
     const runtime = join(this.home, "run");
     mkdirSync(runtime, { mode: 0o700 });
 
-    const screen = spawn("Xvfb", ["-displayfd", "3", "-screen", "0", "1280x1024x24"], {
+    const screen = spawn("/usr/bin/Xvfb", ["-displayfd", "3", "-screen", "0", "1280x1024x24"], {
       stdio: ["ignore", "ignore", "ignore", "pipe"],
     });
     this.started.push(screen);
@@ -73,7 +73,7 @@ export class Machine {
 
     this.driverPort = await freePort();
     const { PATH, LANG, LD_LIBRARY_PATH } = process.env;
-    const driver = spawn("WebKitWebDriver", [`--port=${String(this.driverPort)}`], {
+    const driver = spawn("/usr/bin/WebKitWebDriver", [`--port=${String(this.driverPort)}`], {
       stdio: "ignore",
       detached: true, // để dọn được cả ứng dụng do nó mở
       env: {
