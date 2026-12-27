@@ -44,11 +44,13 @@ function show({
   engine = idle,
   microphone = null,
   plugged = () => [],
+  onQuit = () => undefined,
 }: {
   refuse?: ErrorCode;
   engine?: EngineState;
   microphone?: Microphone | null;
   plugged?: () => Microphone[];
+  onQuit?: () => void;
 } = {}) {
   let current: Preferences = { ...usual, microphone };
   const changes: Change[] = [];
@@ -57,6 +59,10 @@ function show({
       if (command === "engine_view") return { kind: "running", state: engine };
       if (command === "preferences") return current;
       if (command === "microphones") return plugged();
+      if (command === "quit") {
+        onQuit();
+        return null;
+      }
       const { change } = args as { change: Change };
       changes.push(change);
       if (refuse) throw Object.assign(new Error("Rust từ chối"), { code: refuse });
@@ -195,6 +201,14 @@ test("đổi vị trí khung nổi, và chỗ nói thử nhắc đúng phím", a
   expect(changes).toEqual([{ kind: "overlayPosition", value: "top" }]);
   const box = screen.getByRole("textbox", { name: text.settings.tryIt });
   expect(box).toHaveAttribute("placeholder", expect.stringContaining("F9"));
+});
+
+test("thoát hẳn được từ cửa sổ, cho nơi không có khay", async () => {
+  const user = userEvent.setup();
+  const asked: string[] = [];
+  show({ onQuit: () => asked.push("quit") });
+  await user.click(await screen.findByRole("button", { name: text.settings.quit }));
+  expect(asked).toEqual(["quit"]);
 });
 
 test("tên phím theo vị trí trên bàn phím, không theo bộ gõ", () => {

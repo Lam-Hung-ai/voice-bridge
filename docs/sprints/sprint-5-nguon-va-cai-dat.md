@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Trạng thái | Đang làm |
+| Trạng thái | Xong mã, chờ người dùng thử trang thật đã đăng nhập |
 | Phụ thuộc | S2-DOC-01, S2-RUST-07, S2-RUST-08 |
 | Chạy song song với | S3, S4 |
 | Vùng mã | `ext/` (sau khi S1 nộp Store), `crates/core/src/sources.rs`, phần cửa sổ chat của `crates/engine/src/desktop/`, phần nguồn tách từ `engine.rs`, `src/features/sources/` và `src/features/settings/` (mới) |
@@ -49,6 +49,7 @@ Cửa sổ chat trên Windows, macOS đã thử với trình duyệt thật trê
 
 ## Giao cho sprint khác
 - **S6:** nút cài extension trên dòng báo "chưa cài tiện ích" (`noExtension`), mở trang Store trong đúng trình duyệt và profile đó. Danh sách trình duyệt đã thử: Chrome, Chromium, Brave.
+- **S6-OPS-02:** CI thử bản không có LTO cho nhanh. Gói cài dựng xong thì phải chạy `cargo e2e --exe` với chính tệp trong gói.
 - **S6-QA-02:** khi kiểm trang thật mỗi ngày, thử cả L-S5-01.
 - **S7:** thử cửa sổ chat trên Windows, macOS với trang thật. Con trỏ rời ô đang gõ 40–70 ms trên Windows, tới hơn một giây trên máy macOS chậm: xem ngoài đời có làm mất chữ đang gõ không. Gemini trên Windows (L-S5-06).
 
@@ -56,6 +57,7 @@ Cửa sổ chat trên Windows, macOS đã thử với trình duyệt thật trê
 
 | Ngày | Việc | Mã |
 |---|---|---|
+| 27/12/2026 | Nút thoát trong cửa sổ, nhắc giữ phím ba lần rồi thôi hẳn. Rút ngắn CI, xem [07](../07-nhat-ky-cai-tien.md) | L-S2-03, L-S3-04 |
 | 27/12/2026 | Cửa sổ chat trên Windows và macOS: đo trước trên máy của CI, rồi mới viết, rồi thử với Chrome và Edge thật ở đó | S5-RUST-02, RR-02 |
 | 27/12/2026 | Chọn micro, vị trí khung nổi, ô nói thử. Micro đã chọn mà rút ra thì dùng micro mặc định và nói rõ, thay vì không nghe được gì | S5-UI-03 |
 | 27/12/2026 | Một lượt `keys` hỏng trong ba lần chạy, không coi là chập chờn mà lần tới gốc: ra hai lỗi cũ về câu đã hủy | L-S5-04, L-S5-05 |
@@ -67,4 +69,9 @@ Cửa sổ chat trên Windows, macOS đã thử với trình duyệt thật trê
 | 27/12/2026 | Tìm trình duyệt và profile cho cả ba hệ, thử được cả ba trên một máy nhờ tách chỗ để tệp ra khỏi cách tìm | S5-RUST-01 |
 
 ## Tổng kết
-Chưa đóng.
+Mọi task đã xong mã. **Chưa đóng**, vì còn một điều kiện chỉ người dùng làm được: nói 5 lượt trên từng trang chat thật đã đăng nhập, với extension 0.28.0.
+
+- **Đã thử với trang thật:** Gemini, chưa đăng nhập, 6/6 lượt đủ câu. Claude và Grok chưa đăng nhập thì báo đúng là cần đăng nhập.
+- **Chưa thử:** Claude, Grok, ChatGPT đã đăng nhập; trang chat thật trên Windows, macOS; micro thật thứ hai; máy nhiều màn hình.
+- **Lỗi còn mở:** L-S5-01 (ChatGPT chưa đăng nhập), L-S5-02 (Gemini chậm ở lượt đầu), L-S5-03 (bộ thử, chưa rõ nguyên nhân), L-S5-06 (Gemini trên Windows).
+- **Rút ra:** sprint này tách thành năm PR, mỗi PR chạy cả CI hai lần. Từ sprint 6, mỗi sprint một PR.

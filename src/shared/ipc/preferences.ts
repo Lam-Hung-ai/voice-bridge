@@ -5,6 +5,9 @@ import { sourceSchema, type Source } from "./sources";
 const microphoneSchema = z.strictObject({ id: z.string(), name: z.string() });
 export type Microphone = z.infer<typeof microphoneSchema>;
 
+/** Tắt hẳn ứng dụng. Đóng cửa sổ thì nó vẫn chạy ngầm. */
+export const quit = () => call("quit", z.null());
+
 /** Các micro đang cắm. */
 export const microphones = () => call("microphones", z.array(microphoneSchema));
 

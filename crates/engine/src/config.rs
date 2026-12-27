@@ -94,6 +94,11 @@ impl Config {
         history::beside_stats(&self.stats)
     }
 
+    /// Đã nhắc "giữ phím để nói" mấy lần, để nhắc đủ rồi thì thôi hẳn. Xóa tệp này là nhắc lại từ đầu.
+    pub fn hints_file(&self) -> PathBuf {
+        self.stats.with_file_name("hints-shown")
+    }
+
     /// Các cửa sổ chat đang mở và mã ghép cặp của chúng. Trên Windows `endpoint` là named pipe, không đặt tệp cạnh nó được.
     pub fn pages_file(&self) -> PathBuf {
         if cfg!(windows) {

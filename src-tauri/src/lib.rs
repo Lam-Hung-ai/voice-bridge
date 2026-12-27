@@ -37,6 +37,7 @@ pub fn assemble<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::browser_choices,
         commands::show_source,
         commands::microphones,
+        commands::quit,
         preferences::preferences,
         preferences::change_preferences,
         preferences::interface_language

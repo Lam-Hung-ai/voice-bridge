@@ -63,6 +63,8 @@ export interface Messages {
     eraseWarning: string;
     erase: string;
     startAtLogin: string;
+    runsInBackground: string;
+    quit: string;
   };
   listening: string;
   processing: string;
@@ -181,6 +183,8 @@ const en: Messages = {
       "Everything in your history is deleted now. From then on nothing you say is saved, so an unfinished sentence cannot be recovered.",
     erase: "Delete and turn off",
     startAtLogin: "Start when I sign in",
+    runsInBackground: "Closing this window keeps Voice bridge running",
+    quit: "Quit",
   },
   listening: "Listening",
   processing: "Turning speech into text",
@@ -356,6 +360,8 @@ const vi: Messages = {
       "Mọi câu trong lịch sử sẽ bị xóa ngay. Từ đó không có gì bạn nói được lưu, nên không khôi phục được câu đang nói dở.",
     erase: "Xóa và tắt lịch sử",
     startAtLogin: "Khởi động cùng máy",
+    runsInBackground: "Đóng cửa sổ này thì Voice bridge vẫn chạy ngầm",
+    quit: "Thoát hẳn",
   },
   listening: "Đang nghe",
   processing: "Đang chuyển thành chữ",

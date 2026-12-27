@@ -217,9 +217,9 @@ fn only_the_main_window_can_look_for_browsers_and_microphones_and_show_a_page() 
 }
 
 #[test]
-fn the_overlay_cannot_read_or_change_the_settings() {
+fn the_overlay_cannot_read_or_change_the_settings_or_quit() {
     let (app, _engine) = app();
-    for command in ["preferences", "change_preferences"] {
+    for command in ["preferences", "change_preferences", "quit"] {
         let e = call(&app, "overlay", command).unwrap_err();
         assert!(e.to_string().contains("not allowed"), "{e}");
     }
