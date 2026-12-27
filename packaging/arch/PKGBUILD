@@ -1,0 +1,73 @@
+# Maintainer: Lam-Hung-ai <https://github.com/Lam-Hung-ai>
+# Dựng từ một commit trong kho: packaging/arch/build.sh
+
+pkgname=voice-bridge
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Dictate into any window, using the chat page you are already signed in to'
+arch=(x86_64)
+url='https://github.com/Lam-Hung-ai/voice-bridge'
+license=(MIT)
+depends=(
+  cairo
+  dbus
+  gdk-pixbuf2
+  glib2 # có cả `gdbus`
+  glibc
+  gtk-layer-shell
+  gtk3
+  hicolor-icon-theme
+  libayatana-appindicator # khay; nạp lúc chạy nên `ldd` không thấy
+  libgcc
+  libnotify
+  libpulse # `pactl`: danh sách micro
+  libsoup3
+  openssl
+  pipewire-audio # `pw-record`
+  webkit2gtk-4.1
+  wl-clipboard
+  xdg-utils # mở trang tải bản mới, trang báo lỗi
+)
+makedepends=(cargo mise)
+optdepends=(
+  'hyprland: required for the talk key, pasting and hidden chat pages'
+  'ffmpeg: transcribe audio files with "vbctl file"'
+)
+# lto: cờ của makepkg làm SQLite đóng kèm không nối được với mã Rust. Bản phát hành đã có LTO riêng trong Cargo.toml.
+options=(!lto !debug)
+install=voice-bridge.install
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=(SKIP) # build.sh đặt sẵn tệp này, lấy từ đúng commit
+
+_tools() {
+  export MISE_TRUSTED_CONFIG_PATHS="$PWD" MISE_ENABLE_TOOLS=node,pnpm # Node và pnpm đúng bản ghim ở mise.toml
+}
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  _tools
+  mise exec -- pnpm install --frozen-lockfile
+  cargo fetch --locked
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  _tools
+  mise exec -- pnpm build
+  export RUSTFLAGS="${RUSTFLAGS-} --remap-path-prefix=$HOME=/build" # đừng để tên người dựng nằm trong tệp chạy
+  cargo build --release --frozen -p voice-bridge -p voice-bridge-engine --features tauri/custom-protocol
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 -t "$pkgdir/usr/bin" "${CARGO_TARGET_DIR:-target}"/release/{voice-bridge,vbctl}
+  install -Dm644 -t "$pkgdir/usr/share/applications" packaging/voice-bridge.desktop
+  install -d "$pkgdir/usr/share/$pkgname"
+  cp -r --no-preserve=mode,ownership ext "$pkgdir/usr/share/$pkgname/extension" # nạp tay, tới khi có trên Chrome Web Store
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE
+  local icons="$pkgdir/usr/share/icons/hicolor"
+  install -Dm644 src-tauri/icons/32x32.png "$icons/32x32/apps/$pkgname.png"
+  install -Dm644 src-tauri/icons/128x128.png "$icons/128x128/apps/$pkgname.png"
+  install -Dm644 'src-tauri/icons/128x128@2x.png' "$icons/256x256/apps/$pkgname.png"
+  install -Dm644 src-tauri/icons/source/icon.svg "$icons/scalable/apps/$pkgname.svg"
+}

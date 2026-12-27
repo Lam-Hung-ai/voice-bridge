@@ -1,0 +1,125 @@
+name: release
+
+# Dựng gói cài từ đúng một commit, cài lên máy sạch, rồi thử cả đường ống bằng chính tệp trong gói. Có thẻ v* thì để sẵn một bản nháp
+# trên GitHub; chủ dự án xem lại rồi mới tự tay công bố.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["packaging/**", ".github/workflows/release.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
+    timeout-minutes: 40
+    steps:
+      - name: Prepare a clean Arch system
+        run: |
+          pacman -Syu --noconfirm --needed git mise rustup
+          useradd --create-home builder # makepkg không chạy bằng root
+          echo 'builder ALL=(ALL) NOPASSWD: /usr/bin/pacman' >/etc/sudoers.d/builder
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the package from this commit
+        run: |
+          chown -R builder .
+          sudo -u builder --set-home packaging/arch/build.sh "$GITHUB_SHA" --syncdeps --noconfirm
+      - name: Check that the tag names this version
+        if: github.ref_type == 'tag'
+        run: test -f "target/arch/voice-bridge-${GITHUB_REF_NAME#v}-1-x86_64.pkg.tar.zst"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arch
+          path: |
+            target/arch/*.pkg.tar.zst
+            target/arch/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  test:
+    needs: package
+    runs-on: ubuntu-24.04
+    container:
+      image: archlinux:base-devel@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
+      options: --privileged # Chromium cần tự cách ly được, mà Docker mặc định không cho
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: arch
+          path: package
+      - name: Install the package with only its own dependencies
+        run: |
+          (cd package && sha256sum --check SHA256SUMS)
+          pacman -Syu --noconfirm
+          pacman -U --noconfirm package/*.pkg.tar.zst
+          for program in voice-bridge vbctl; do
+            ldd "/usr/bin/$program" | tee /dev/stderr | { ! grep 'not found'; }
+          done
+          vbctl --help
+      - name: Install what the end-to-end groups need
+        run: |
+          pacman -S --noconfirm --needed chromium ffmpeg git mise pipewire pipewire-pulse rustup ttf-dejavu uv webkitgtk-6.0 wireplumber xorg-server-xvfb
+          useradd --create-home tester
+          sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Khi phát hành thì thử mọi nhóm. Ở PR, `quality` đã chạy đủ mọi nhóm trên cùng mã, nên ở đây chỉ cần biết gói lắp đúng.
+      - name: Run the groups with the packaged engine
+        env:
+          GROUPS_TO_RUN: ${{ github.ref_type == 'tag' && ' ' || 'claude restarts mic' }}
+        run: |
+          read -ra groups <<<"$GROUPS_TO_RUN"
+          chown -R tester .
+          sudo -u tester --set-home env CARGO_PROFILE_RELEASE_LTO=off cargo e2e --jobs 2 --exe /usr/bin/vbctl "${groups[@]}"
+      - name: Run a few groups inside the packaged app
+        run: sudo -u tester --set-home env CARGO_PROFILE_RELEASE_LTO=off cargo e2e --jobs 2 --app --exe /usr/bin/vbctl history mic claude
+      - name: Drive the windows of the packaged app
+        run: |
+          sudo -u tester --set-home env MISE_TRUSTED_CONFIG_PATHS="$PWD" MISE_ENABLE_TOOLS=node,pnpm VOICE_BRIDGE_APP=/usr/bin/voice-bridge \
+            mise exec -- sh -c 'pnpm install --frozen-lockfile && pnpm test:native'
+      - name: Upgrade and remove the package while the app is running
+        run: packaging/arch/test-lifecycle.sh package/*.pkg.tar.zst tester
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: [package, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # tạo bản nháp
+      id-token: write # ký giấy chứng nhận nguồn gốc
+      attestations: write
+      checks: read
+    steps:
+      - name: Require a green commit on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          passed=$(gh api "repos/$REPO/commits/$GITHUB_SHA/check-runs?check_name=quality-gate" --jq '[.check_runs[].conclusion] | index("success") != null')
+          where=$(gh api "repos/$REPO/compare/main...$GITHUB_SHA" --jq .status)
+          echo "quality-gate: $passed, so với main: $where"
+          [[ $passed == true && ($where == identical || $where == behind) ]]
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: arch
+          path: package
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: package/*.pkg.tar.zst
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$REPO" --draft --verify-tag --generate-notes package/*

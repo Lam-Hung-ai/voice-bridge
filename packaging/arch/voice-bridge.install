@@ -1,0 +1,38 @@
+# pacman chạy phần này bằng root, nên không đụng vào thư mục nhà của ai.
+
+_running() {
+  local exe
+  for exe in /proc/[0-9]*/exe; do
+    case $(readlink "$exe") in
+      '/usr/bin/voice-bridge' | '/usr/bin/voice-bridge (deleted)') echo "${exe//[!0-9]/}" ;;
+    esac
+  done
+}
+
+post_upgrade() {
+  if [[ $(_running) ]]; then
+    echo 'Quit Voice bridge and open it again, then restart your browser, to use the new version.'
+    echo 'Thoát hẳn Voice bridge rồi mở lại, và khởi động lại trình duyệt, để dùng bản mới.'
+  fi
+}
+
+# Ứng dụng nhận lệnh này thì đóng micro, trả phím, đóng cửa sổ chat và gỡ màn hình ảo.
+pre_remove() {
+  local pids
+  pids=$(_running)
+  [[ $pids ]] || return 0
+  kill -TERM $pids
+  for _ in {1..50}; do
+    [[ $(_running) ]] || return 0
+    sleep 0.1
+  done
+  echo 'Voice bridge is still closing. / Voice bridge chưa tắt xong.'
+}
+
+post_remove() {
+  cat <<'TEXT'
+Your history and settings were kept. To delete them as well:
+Lịch sử và cài đặt của bạn vẫn còn. Muốn xóa luôn thì chạy:
+  rm -r ~/.local/state/voice-bridge ~/.config/voice-bridge ~/.config/autostart/"Voice bridge.desktop"
+TEXT
+}
