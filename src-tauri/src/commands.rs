@@ -1,7 +1,7 @@
 //! Ranh giới với giao diện: mỗi lệnh ở đây phải có trong `build.rs` và `capabilities/`.
 
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, Runtime, State};
 use tokio::sync::watch;
 use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_engine::Fail;
@@ -82,6 +82,12 @@ pub async fn browser_choices() -> Result<Vec<Browser>, CommandError> {
         log::error!("việc tìm trình duyệt bị ngắt: {e}");
         ErrorCode::Internal.into()
     })
+}
+
+/// Tắt hẳn ứng dụng. Có màn hình làm việc không có khay, nên ở đó đây là cách duy nhất.
+#[tauri::command]
+pub fn quit<R: Runtime>(app: AppHandle<R>) {
+    app.exit(0);
 }
 
 /// Micro đang cắm. Chỉ xem danh sách, không mở cái nào.

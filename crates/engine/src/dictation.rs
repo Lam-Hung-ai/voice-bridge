@@ -8,11 +8,12 @@ use crate::config;
 use crate::desktop::{KeyWatch, SleepWatch, Tell, UserDesktop, UserEvent, WindowId};
 use crate::engine::Engine;
 use crate::history::EntryId;
-use crate::settings::Settings;
+use crate::settings::{Settings, private_replace};
 use crate::state::{KeyStatus, Notice, Overlay, TalkKeyState};
 use crate::turn::{Fail, Turn};
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
+use std::io::Write;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -124,6 +125,8 @@ impl Dictation {
     /// Chạy tới khi mọi tác vụ của engine bị bỏ.
     pub fn start(engine: &Rc<Engine>, desktop: Arc<dyn UserDesktop>) -> Rc<Self> {
         let (queue, inbox) = unbounded_channel();
+        let shown = std::fs::read_to_string(engine.config.hints_file()); // chưa có tệp là chưa nhắc lần nào
+        let hints_shown = shown.map_or(0, |shown| shown.trim().parse().unwrap_or(0));
         let this = Rc::new(Self {
             engine: Rc::clone(engine),
             desktop,
@@ -134,7 +137,7 @@ impl Dictation {
             kept: RefCell::default(),
             message_until: Cell::new(None),
             message_id: Cell::new(0),
-            hints_left: Cell::new(HINTS),
+            hints_left: Cell::new(HINTS.saturating_sub(hints_shown)),
             unfinished: Cell::new(0),
             talk_key: RefCell::new(engine.config.talk_key.clone()),
             keys: RefCell::default(),
@@ -309,12 +312,22 @@ impl Dictation {
             }
             Action::Discard | Action::Start => {
                 t.cancel();
-                if let Some(left) = self.hints_left.get().checked_sub(1) {
-                    self.hints_left.set(left);
-                    let notice = Notice::HoldToTalk;
-                    self.say(Overlay::Notice { notice }, Some(3));
-                }
+                self.hint_to_hold_the_key();
             }
+        }
+    }
+
+    /// Người mới hay chạm rồi nhả. Nhắc vài lần rồi thôi hẳn, kể cả khi mở lại ứng dụng.
+    fn hint_to_hold_the_key(self: &Rc<Self>) {
+        let Some(left) = self.hints_left.get().checked_sub(1) else {
+            return;
+        };
+        self.hints_left.set(left);
+        let notice = Notice::HoldToTalk;
+        self.say(Overlay::Notice { notice }, Some(3));
+        let file = self.engine.config.hints_file();
+        if let Err(e) = private_replace(&file, |file| write!(file, "{}", HINTS - left)) {
+            log::warn!("không nhớ được là đã nhắc: {e}"); // cùng lắm là lần sau nhắc lại
         }
     }
 

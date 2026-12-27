@@ -2,6 +2,28 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 27/12/2026: nút thoát, thôi nhắc mãi, CI nhanh hơn
+
+Extension không đổi, vẫn là 0.28.0.
+
+- **Trước:** chỉ thoát được ứng dụng từ khay, mà GNOME mặc định không có khay. Câu nhắc "Giữ phím trong lúc nói" hiện lại ba lần mỗi lần mở ứng dụng.
+- **Đã đổi:** phần Cài đặt có nút "Thoát hẳn", và nói rõ là đóng cửa sổ thì ứng dụng vẫn chạy ngầm. Nhắc đủ ba lần thì thôi hẳn, kể cả khi mở lại.
+- **Đã thử:** bấm nút trong ứng dụng thật, trong Hyprland riêng: thoát sau khoảng 200 ms, engine tắt và dọn socket.
+
+**CI chạy lâu** (7 phút, có lượt 12 phút) dù bộ đệm trúng ở mọi việc. Đo từng bước thì ra:
+
+| Mất thời gian vì | Trước | Đã đổi |
+|---|---|---|
+| Windows làm lint, bài thử đơn vị, rồi cửa sổ chat, lần lượt trên một máy | 7 phút, lâu nhất | Chia hai máy |
+| `rust:chat-windows` chọn gói khác với `rust:native`, nên dựng lại cả thư viện | 43 giây trên Windows, 52 giây trên macOS | Dùng đúng lựa chọn đó: đo ở Linux còn 2,5 giây thay vì 20 |
+| Ba máy e2e đều dựng kiểu phát hành, có LTO | 61–66 giây mỗi máy | CI bỏ LTO: đo ở Linux còn 29 giây thay vì 75 |
+| Ba máy e2e chia việc không đều | 147–185 giây | Chia bốn máy theo số giây đã đo |
+| PR nào cũng ghi bộ đệm, nên kho lên 12,2 GB, quá mức 10 GB của GitHub | 5–36 giây mỗi việc, và dễ bị xóa mất bộ đệm của `main` | Chỉ `main` ghi. Bộ đệm nhỏ hơn vì chỉ giữ số dòng trong thông tin gỡ lỗi |
+
+- **macOS:** GitHub hiếm máy này, lượt 12 phút kia có 10 phút là đứng đợi. Nay macOS chạy trên `main` sau khi gộp, không chặn việc gộp (QD-16).
+- **Đánh đổi:** CI thử bản không có LTO. `cargo e2e` ở máy mình vẫn có, và sprint 6 phải thử chính bản nằm trong gói cài.
+- **Chưa đo:** cả lượt CI sau khi đổi. Lượt đầu chậm hơn, vì bộ đệm phải dựng lại từ đầu.
+
 ## 27/12/2026: cửa sổ chat trên Windows và macOS
 
 Extension không đổi, vẫn là 0.28.0.

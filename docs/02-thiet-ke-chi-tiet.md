@@ -452,6 +452,7 @@ remember() ─ chữ hoặc mã lỗi ─▶    〃    ─▶        〃        
 | `….sock.lock` / `.pages` / `.nid` | Khóa một phiên bản / cửa sổ chat đang mở và mã ghép cặp, tệp 0600 (Windows: `chat-pages.json` cạnh tệp số đo) / ID thông báo |
 | `~/.config/voice-bridge/settings.json` | Cài đặt: `language` (`system`, `vi`, `en`), `talkKey` (mặc định `F9`, ví dụ `Ctrl+Alt+Space`), `microphone` (`{id, name}`, `null` là theo hệ thống; `id` trên Linux là tên nguồn trong `pactl list sources`), `overlayPosition` (`bottom` là mặc định, `top`), `keepHistory` (`nothing`, `oneDay`, `fourteenDays` là mặc định, `forever`) |
 | `~/.local/state/voice-bridge/turns.jsonl` | Số đo từng lượt, **không có nội dung nói** |
+| `~/.local/state/voice-bridge/hints-shown` | Đã nhắc "giữ phím để nói" mấy lần; đủ ba thì thôi hẳn. Xóa tệp là nhắc lại từ đầu |
 | `~/.local/state/voice-bridge/logs/` | Nhật ký của ứng dụng desktop, tối đa 4 tệp, mỗi tệp 1 MB. **Không có nội dung nói.** `vbctl serve` in ra màn hình, không ghi tệp |
 | `~/.local/state/voice-bridge/history/` | **Nơi duy nhất có nội dung nói**, xem mục 7. `history.db` là chữ, `audio/<mã>.pcm` là âm thanh. Thư mục 0700, tệp 0600; Windows dựa vào thư mục riêng của tài khoản. Không mã hóa |
 | `~/.config/hypr/bindings.lua` | Quy tắc màn hình ảo; phím `F9` nếu không để ứng dụng tự gán. **Nằm ngoài dự án**, cài theo tài liệu 03 |

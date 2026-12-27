@@ -435,6 +435,28 @@ async fn a_tap_opens_nothing_and_reminds_a_few_times() {
     .await;
 }
 
+/// Mở ứng dụng mỗi ngày thì không ai muốn bị nhắc lại mãi.
+#[tokio::test]
+async fn the_reminder_is_not_repeated_after_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    for run in 0..HINTS + 1 {
+        on_bench_with(dir.path(), KeepHistory::FourteenDays, async |b| {
+            b.press();
+            b.release();
+            b.overlay(LISTENING).await;
+            let hinted = run < HINTS;
+            b.overlay(if hinted {
+                notice(Notice::HoldToTalk)
+            } else {
+                Overlay::Hidden
+            })
+            .await;
+            b.microphone_closes().await;
+        })
+        .await;
+    }
+}
+
 #[tokio::test]
 async fn two_taps_listen_until_the_next_one() {
     on_bench(async |b| {

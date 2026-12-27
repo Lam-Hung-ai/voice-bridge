@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { useMessages } from "../../shared/i18n";
 import type { ErrorCode } from "../../shared/ipc/error-codes";
-import type { Change, Preferences } from "../../shared/ipc/preferences";
+import { quit, type Change, type Preferences } from "../../shared/ipc/preferences";
 import { useEngineView } from "../../shared/ipc/use-engine-view";
 import { MicrophoneSelect } from "./MicrophoneSelect";
 import { shortcutOf } from "./shortcut";
@@ -32,6 +32,7 @@ export function Settings({ preferences, problem, change }: Row & { problem: Erro
       <Position preferences={preferences} change={change} />
       <KeepHistory preferences={preferences} change={change} />
       <StartAtLogin preferences={preferences} change={change} />
+      <Quit />
     </section>
   );
 }
@@ -202,6 +203,29 @@ function StartAtLogin({ preferences, change }: Row) {
         }}
       />
     </label>
+  );
+}
+
+/** Khay cũng có mục này, nhưng có màn hình làm việc không có khay. */
+function Quit() {
+  const text = useMessages();
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="row">
+      <span id="quit">{text.settings.runsInBackground}</span>
+      <button
+        type="button"
+        aria-describedby="quit"
+        onClick={() => {
+          quit().catch(() => {
+            setFailed(true);
+          });
+        }}
+      >
+        {text.settings.quit}
+      </button>
+      {failed && <p role="alert">{text.errors.INTERNAL}</p>}
+    </div>
   );
 }
 

@@ -15,7 +15,7 @@ Tệp này là bản tổng quan. Việc cụ thể ở [`sprints/`](sprints/), 
 | [**S2** Ứng dụng tự chạy](sprints/sprint-2-ung-dung-tu-chay.md) | Mở ứng dụng là nói được, không cần tmux | Lõi của S1 | Đang làm: đã vào `main`, chờ dùng thử một ngày |
 | [**S3** Phím và khung nổi](sprints/sprint-3-phim-va-khung-noi.md) | Giữ để nói, chạm hai lần để rảnh tay, `Esc` để hủy, khung sóng âm | Hợp đồng chung của S2 | Đã gộp vào `main`, chờ dùng thử một ngày |
 | [**S4** Không mất câu](sprints/sprint-4-khong-mat-cau.md) | Lịch sử, thử lại, khôi phục sau khi tắt đột ngột | Hợp đồng chung của S2 | Đã gộp vào `main`, chờ dùng thử |
-| [**S5** Nguồn và cài đặt](sprints/sprint-5-nguon-va-cai-dat.md) | Chọn trình duyệt và tài khoản, đổi phím, đổi ngôn ngữ | Hợp đồng chung của S2 | Đang làm |
+| [**S5** Nguồn và cài đặt](sprints/sprint-5-nguon-va-cai-dat.md) | Chọn trình duyệt và tài khoản, đổi phím, đổi ngôn ngữ | Hợp đồng chung của S2 | Đã gộp vào `main`, chờ thử trang thật đã đăng nhập |
 | [**S6** Phát hành bản Linux](sprints/sprint-6-phat-hanh-linux.md) | Người lạ tự cài và nói được trong 5 phút. **Công khai cho Omarchy** | S3, S4, S5, Store duyệt | Chưa bắt đầu |
 | [**S7** Windows, macOS](sprints/sprint-7-windows-va-macos.md) | Chạy thật trên hai hệ này | S2 tới S5, có máy | Chờ máy |
 | [**S8** Phát hành rộng](sprints/sprint-8-phat-hanh-rong.md) | **Công khai bản Windows, macOS**, tự cập nhật | S6, S7 | Để sau |
@@ -33,7 +33,7 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 
 ## 2. Các sprint chạy độc lập thế nào
 
-- **Mỗi sprint một nhánh và một thư mục làm việc riêng** (`git worktree`), tách từ `main`. Mỗi sprint là một hoặc vài PR vào `main`.
+- **Mỗi sprint một nhánh và một thư mục làm việc riêng** (`git worktree`), tách từ `main`. Mỗi sprint là **một** PR vào `main`, bên trong chia commit theo từng phần: mỗi PR chạy cả CI hai lần, tách ra là phải chờ thêm.
 - **Mỗi sprint giữ một vùng mã**, ghi ở đầu tệp sprint. Chỉ sửa trong vùng của mình.
 - **Lỗi nằm ở vùng của sprint khác thì báo, không tự sửa.** Cách báo và cách nhận: [loi.md](nhat-ky/loi.md).
 - **Bắt đầu và trước khi mở PR**, xem lỗi đang giao cho mình trong bản mới nhất của `main`.
@@ -121,7 +121,7 @@ Câu hỏi đang chờ bạn trả lời: [quyet-dinh.md](nhat-ky/quyet-dinh.md)
 | S1 | Mở tài khoản nhà phát triển Chrome Web Store, [phí một lần](https://developer.chrome.com/docs/webstore/register.md), và tự nộp bản tôi chuẩn bị |
 | S1 | Nạp lại extension một lần khi ID đổi |
 | S2, S3, S4 | Dùng bản mới cả ngày, báo chỗ khó chịu |
-| S5 | Đăng nhập trang chat trong Chromium và Brave để thử |
+| S5 | Đăng nhập bốn trang chat (Chrome, Chromium, Brave), nói 5 lượt mỗi trang với extension 0.28.0 |
 | S6 | Nhờ một người dùng Omarchy chưa biết dự án cài thử |
 | S7 | Khi có máy Windows hoặc Mac: chạy các bước thử tôi đưa, gửi lại kết quả |
 | S8 | Xin SignPath, quyết định về tài khoản Apple Developer, giữ khóa ký bản cập nhật |

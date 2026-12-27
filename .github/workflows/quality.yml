@@ -12,6 +12,9 @@ concurrency:
   group: quality-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only # đủ để biết hỏng ở dòng nào; bộ đệm nhỏ hơn, tải và nối nhanh hơn
+
 jobs:
   frontend:
     runs-on: ubuntu-24.04
@@ -38,15 +41,17 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libgtk-layer-shell-dev
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }} # PR nào cũng ghi thì quá 10 GB, GitHub xóa mất bộ đệm của main
       - run: pnpm verify:rust
 
-  # Máy thật của từng hệ: biên dịch, lint, bài thử đơn vị. Chưa phải là đã chạy ứng dụng, xem docs/10, mục 3.
-  native:
+  # Máy thật: biên dịch, lint, bài thử đơn vị, cửa sổ chat. Chưa phải là đã chạy ứng dụng, xem docs/10, mục 3.
+  windows:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-26]
-    runs-on: ${{ matrix.os }}
+        checks: [lint and unit tests, chat windows]
+    runs-on: windows-2025
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,6 +63,28 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
         shell: bash
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.checks != 'chat windows' }} # hai máy dùng chung bộ đệm của máy có đủ cả lint
+      - run: pnpm rust:native
+        if: matrix.checks != 'chat windows'
+      - run: pnpm rust:chat-windows # trình duyệt thật
+        if: matrix.checks == 'chat windows'
+
+  # Chỉ chạy trên main, sau khi gộp, và không chặn gì: GitHub hiếm máy macOS, có lúc đợi 10 phút (QD-16). Hỏng thì ghi vào
+  # docs/nhat-ky/loi.md; phải sửa hết trước khi phát hành bản macOS.
+  macos:
+    if: github.event_name == 'push'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          install_args: node pnpm
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: pnpm rust:native
       - run: pnpm rust:chat-windows # trình duyệt thật
 
@@ -67,9 +94,11 @@ jobs:
       fail-fast: false
       matrix:
         groups:
-          - stalls claude media_recorder audio_worklet mic consent history
-          - interruptions gemini grok broken_pages webrtc first_turn words
-          - end_signal chatgpt endurance restarts locked_audio track_processor long_stall
+          # Chia theo số giây đã đo, để bốn máy xong gần cùng lúc. `stalls` lâu nhất, 138 giây, nên đứng đầu.
+          - stalls mic restarts locked_audio
+          - first_turn interruptions claude history
+          - end_signal chatgpt gemini words
+          - grok endurance broken_pages long_stall audio_worklet track_processor media_recorder webrtc consent
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
@@ -104,8 +133,13 @@ jobs:
         run: time chromium --headless --dump-dom about:blank >/dev/null
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }} # PR nào cũng ghi thì quá 10 GB, GitHub xóa mất bộ đệm của main
       - name: Run end-to-end groups
         env:
+          # Bản phát hành có LTO; dựng kiểu đó mất hơn một phút trên mỗi máy, mà không đổi cách chạy. `cargo e2e` ở máy mình vẫn có LTO.
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
           GROUPS_TO_RUN: ${{ matrix.groups }}
         run: |
           read -ra groups <<<"$GROUPS_TO_RUN"
@@ -128,7 +162,7 @@ jobs:
   # Đặt duy nhất việc này làm điều kiện gộp: GitHub coi việc bị bỏ qua là đạt, nên phải xét từng kết quả.
   quality-gate:
     if: ${{ always() }}
-    needs: [frontend, rust, native, e2e, security]
+    needs: [frontend, rust, windows, e2e, security] # không có macos, xem ở trên
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
