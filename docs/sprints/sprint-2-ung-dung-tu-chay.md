@@ -20,7 +20,7 @@ Phím mới, khung nổi (S3). Lịch sử (S4). Chọn nguồn, màn hình cài
 
 | Mã | Việc | Nghiệm thu | Trạng thái |
 |---|---|---|---|
-| S2-DOC-01 | **Chốt hợp đồng chung, làm trước tiên:** danh sách sự kiện, mã lỗi, các khóa cài đặt. Mẫu dữ liệu đặt ở `tests/contract` | Bài thử Rust và bài thử giao diện cùng đọc mẫu đó | ☐ |
+| S2-DOC-01 | **Chốt hợp đồng chung, làm trước tiên:** danh sách sự kiện, mã lỗi, các khóa cài đặt, tất cả bằng tên tiếng Anh. Mẫu dữ liệu đặt ở `tests/contract` | Bài thử Rust và bài thử giao diện cùng đọc mẫu đó | ☐ |
 | S2-RUST-01 | Chuyển nhấn, nhả, dán chữ, mở và đóng trang từ `main.rs` vào thư viện; `vbctl` chỉ gọi lại (L-18) | `cargo e2e` đạt, `vbctl` không đổi cách dùng | ☐ |
 | S2-RUST-02 | Kết nối giữ mở để nhận sự kiện: trạng thái, thời gian, độ to giọng, kết quả, lỗi | Bên nhận chậm hoặc biến mất không làm chậm lượt nói | ☐ |
 | S2-RUST-03 | Lõi và extension trả **mã lỗi**, bỏ ba chỗ so chuỗi (L-20) | Không còn `contains("…")` với câu tiếng Việt | ☐ |
@@ -29,6 +29,7 @@ Phím mới, khung nổi (S3). Lịch sử (S4). Chọn nguồn, màn hình cài
 | S2-RUST-06 | Dữ liệu chuyển từ thư mục `webstt` sang thư mục riêng của ứng dụng theo từng hệ điều hành | `vbctl stats` vẫn thấy số đo cũ | ☐ |
 | S2-RUST-07 | Tách `desktop/hyprland.rs`: cửa sổ chat (S5 dùng) và bàn phím, clipboard, thông báo (S3 dùng) | S3 và S5 không phải sửa cùng tệp | ☐ |
 | S2-RUST-08 | Tách `engine.rs`: phần nhớ trang và nguồn (S5), phần thu và giữ bản thu (S4), phần điều khiển lượt nói | Không đổi hành vi, `cargo e2e` đạt | ☐ |
+| S2-RUST-09 | Đổi các tên tiếng Việt còn lại sang tiếng Anh (QD-13): khóa JSON của engine và extension (`dang_thu`, `trang`, `giay_noi`…), nhóm thử (`kieu_a`, `loi1`…), `scripts/dong-goi-extension.sh`, `src-tauri/icons/nguon/` | `vbctl stats` vẫn đọc được số đo cũ. Bản Python dự phòng dùng chung khóa `status` cũ: đổi xong hai bản không gọi chéo được nữa, **hỏi người dùng trước khi đổi khóa đó** | ☐ |
 | S2-APP-01 | Engine chạy trong ứng dụng, trên một luồng riêng. Đang có `vbctl serve` thì dùng cái đó, không mở cái thứ hai | Giết ứng dụng giữa lượt thì micro đóng | ☐ |
 | S2-APP-02 | Khay hệ thống, chạy cùng máy, chỉ một bản chạy. Đóng cửa sổ vẫn nghe phím; thoát ở khay thì đóng micro và các cửa sổ chat | Mở lần hai thì hiện cửa sổ đang có | ☐ |
 | S2-UI-01 | Bảng chữ Việt và Anh, mặc định theo ngôn ngữ hệ thống; màn hình trạng thái dùng sự kiện, thôi hỏi từng lần | Thiếu một câu ở một ngôn ngữ thì bài thử hỏng | ☐ |

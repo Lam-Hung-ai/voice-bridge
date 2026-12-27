@@ -18,6 +18,7 @@ Quyết định trước ngày 27/12/2026 nằm ở [08](../08-muc-tieu-ung-dung
 | QD-10 | 27/12/2026 | Trình duyệt ở bản đầu: Chrome, Chromium, Brave. Gói cài chỉ cho Arch, `.deb` để sau. Máy không dùng tiếng Việt thì hiện tiếng Anh | Máy của người dùng có sẵn ba trình duyệt; Omarchy dựa trên Arch | Đề xuất |
 | QD-11 | 27/12/2026 | Mã phải theo [hướng dẫn Tauri](../TAURI2_PRODUCTION_ENGINEERING_GUIDE.md); tham khảo được mã của Handy. Bảng tra: [09](../09-khung-ung-dung-desktop.md), mục 7 và 8 | Người dùng yêu cầu | Chốt |
 | QD-12 | 27/12/2026 | Biểu tượng là cây cầu treo với sóng giọng nói, dùng chung cho ứng dụng và extension | Người dùng yêu cầu có cây cầu | Chốt |
+| QD-13 | 27/12/2026 | Từ sprint 2, mọi tên trong mã là tiếng Anh chuẩn; tài liệu chỉ viết tiếng Việt. Chi tiết: `AGENTS.md`, luật 15 | Người dùng yêu cầu | Chốt |
 
 ## Câu hỏi chờ người dùng
 
