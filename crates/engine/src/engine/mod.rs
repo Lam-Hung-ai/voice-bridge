@@ -242,7 +242,7 @@ impl Engine {
                 return Ok(t.result().await);
             }
         }
-        log!("● đang nghe");
+        log::info!("đang nghe");
         Ok(object(json!({"type": "ok"})))
     }
 

@@ -1,0 +1,42 @@
+[
+  {
+    "kind": "starting"
+  },
+  {
+    "kind": "running",
+    "state": {
+      "extension": "connected",
+      "sources": [
+        {
+          "host": "claude.ai",
+          "status": "ready"
+        },
+        {
+          "host": "grok.com",
+          "status": "noDictation"
+        }
+      ],
+      "recording": {
+        "turn": 1798336870001,
+        "elapsedMs": 1240,
+        "level": 0.5
+      },
+      "processing": {
+        "turn": 1798336870000
+      },
+      "lastTurn": {
+        "turn": 1798336869999,
+        "outcome": {
+          "kind": "succeeded",
+          "host": "claude.ai",
+          "characters": 91,
+          "maybeIncomplete": false
+        }
+      }
+    }
+  },
+  {
+    "kind": "stopped",
+    "code": "PORT_IN_USE"
+  }
+]

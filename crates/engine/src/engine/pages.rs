@@ -92,7 +92,7 @@ impl Engine {
                 }
             }
             "draft" => self.save_draft(&host, text(&m, "text")),
-            "state" => log!("· {}", text(&m, "state")),
+            "state" => log::info!("{}", text(&m, "state")),
             kind => {
                 let Some(a) = current.filter(|a| m.get("id") == Some(&json!(a.id))) else {
                     return;
@@ -147,7 +147,7 @@ impl Engine {
             && s.reloads < 4
         {
             s.reloads += 1;
-            log!("· nạp lại tiện ích: {version} -> {on_disk}");
+            log::info!("nạp lại tiện ích: {version} -> {on_disk}");
             if let Some(tx) = s.conns.get(&conn) {
                 let _ = tx.send(r#"{"type":"reload"}"#.into());
             }
@@ -167,8 +167,8 @@ impl Engine {
         let path = self.config.stats.with_file_name(DRAFTS);
         let written = private_append(&path).and_then(|mut f| writeln!(f, "--- {host}\n{draft}"));
         match written {
-            Ok(()) => log!("· ô nhập có sẵn chữ, đã sao lưu vào {}", path.display()),
-            Err(e) => log!("! không sao lưu được chữ có sẵn trong ô nhập: {e}"),
+            Ok(()) => log::info!("ô nhập có sẵn chữ, đã sao lưu vào {}", path.display()),
+            Err(e) => log::warn!("không sao lưu được chữ có sẵn trong ô nhập: {e}"),
         }
     }
 
@@ -193,8 +193,8 @@ impl Engine {
         let Ok(Some(done)) = done else {
             return; // không phải cửa sổ do ta mở, nên không có gì để gửi phím tới
         };
-        log!(
-            "· gửi phím {key} tới {host}: {}",
+        log::info!(
+            "gửi phím {key} tới {host}: {}",
             if done.is_ok() {
                 "được"
             } else {

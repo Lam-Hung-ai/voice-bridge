@@ -7,12 +7,13 @@ use crate::engine::Engine;
 use crate::turn::{Fail, object};
 use futures_util::{SinkExt, StreamExt};
 use interprocess::local_socket::ListenerOptions;
-use interprocess::local_socket::tokio::{Stream, prelude::*};
+use interprocess::local_socket::tokio::{Listener, Stream, prelude::*};
 use std::io;
 use std::net::Ipv4Addr;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
+use thiserror::Error;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::unbounded_channel;
@@ -24,31 +25,75 @@ use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, 
 use tokio_tungstenite::tungstenite::http::StatusCode;
 use voice_bridge_core::error_code::ErrorCode;
 
-/// Chạy tới khi `stop` xong. Mọi trạng thái nằm trên một luồng, nên không có khóa nào để kẹt.
-pub async fn serve(config: Config, stop: impl Future<Output = ()>) -> io::Result<()> {
-    LocalSet::new()
-        .run_until(run(config, desktop::detect(), stop))
-        .await
+#[derive(Debug, Error)]
+pub enum ServeError {
+    #[error("engine đang chạy rồi")]
+    AlreadyRunning,
+    #[error("cổng {0} đang bị chương trình khác dùng")]
+    PortInUse(u16),
+    #[error(transparent)]
+    Io(#[from] io::Error),
 }
 
-async fn run(
+impl ServeError {
+    pub fn code(&self) -> ErrorCode {
+        match self {
+            Self::AlreadyRunning => ErrorCode::Busy,
+            Self::PortInUse(_) => ErrorCode::PortInUse,
+            Self::Io(_) => ErrorCode::Internal,
+        }
+    }
+}
+
+/// Engine đã giữ được chỗ của mình, chưa chạy.
+pub struct Server {
     config: Config,
-    windows: Arc<dyn ChatWindows>,
-    stop: impl Future<Output = ()>,
-) -> io::Result<()> {
-    // Giữ khóa suốt đời tiến trình; hệ điều hành tự nhả khi tiến trình chết kiểu gì cũng vậy.
-    let _single = lock(&config)?;
-    let web = TcpListener::bind((Ipv4Addr::LOCALHOST, config.port))
-        .await
-        .map_err(|e| {
-            io::Error::new(
-                e.kind(),
-                format!("cổng {} đang bị chương trình khác dùng", config.port),
-            )
-        })?;
-    let local = listen(&config)?;
+    web: TcpListener,
+    local: Listener,
+    /// Giữ khóa suốt đời engine; hệ điều hành tự nhả khi tiến trình chết kiểu gì cũng vậy.
+    _single: Option<std::fs::File>,
+}
+
+impl Server {
+    pub async fn bind(config: Config) -> Result<Self, ServeError> {
+        let single = lock(&config)?;
+        let local = listen(&config)?;
+        let web = TcpListener::bind((Ipv4Addr::LOCALHOST, config.port))
+            .await
+            .map_err(|e| match e.kind() {
+                io::ErrorKind::AddrInUse => ServeError::PortInUse(config.port),
+                _ => e.into(),
+            })?;
+        Ok(Self {
+            config,
+            web,
+            local,
+            _single: single,
+        })
+    }
+
+    /// Chạy tới khi `stop` xong. Mọi trạng thái nằm trên một luồng, nên không có khóa nào để kẹt.
+    pub async fn run(self, stop: impl Future<Output = ()>) {
+        LocalSet::new()
+            .run_until(run(self, desktop::detect(), stop))
+            .await;
+    }
+}
+
+pub async fn serve(config: Config, stop: impl Future<Output = ()>) -> Result<(), ServeError> {
+    Server::bind(config).await?.run(stop).await;
+    Ok(())
+}
+
+async fn run(server: Server, windows: Arc<dyn ChatWindows>, stop: impl Future<Output = ()>) {
+    let Server {
+        config,
+        web,
+        local,
+        _single,
+    } = server;
     if let Err(e) = config.move_old_data() {
-        log!("! chưa chuyển được dữ liệu cũ, để nguyên chỗ cũ: {e}");
+        log::warn!("chưa chuyển được dữ liệu cũ, để nguyên chỗ cũ: {e}");
     }
     let engine = Rc::new(Engine::new(config, windows));
 
@@ -79,34 +124,38 @@ async fn run(
     });
     let e = Rc::clone(&engine);
     spawn_local(async move { e.report_changes().await });
-    log!("webstt sẵn sàng");
+    log::info!("engine sẵn sàng");
     stop.await;
-    log!("đã tắt webstt");
-    Ok(())
+    log::info!("engine đã tắt");
 }
 
-fn lock(config: &Config) -> io::Result<Option<std::fs::File>> {
+fn lock(config: &Config) -> Result<Option<std::fs::File>, ServeError> {
     if cfg!(windows) {
         return Ok(None); // named pipe tự từ chối bản chạy thứ hai
     }
     let file = std::fs::File::create(beside(&config.endpoint, ".lock"))?;
-    file.try_lock()
-        .map_err(|_| io::Error::new(io::ErrorKind::AddrInUse, "webstt đang chạy rồi"))?;
+    file.try_lock().map_err(|_| ServeError::AlreadyRunning)?;
     // Đang giữ khóa, nên tệp socket còn sót lại chắc chắn là của tiến trình đã chết.
     match std::fs::remove_file(&config.endpoint) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.into()),
         _ => Ok(Some(file)),
     }
 }
 
-fn listen(config: &Config) -> io::Result<interprocess::local_socket::tokio::Listener> {
+fn listen(config: &Config) -> Result<Listener, ServeError> {
     let options = ListenerOptions::new().name(name(&config.endpoint)?);
     #[cfg(unix)]
     let options = {
         use interprocess::os::unix::local_socket::ListenerOptionsExt;
         options.mode(0o600)
     };
-    options.create_tokio()
+    options.create_tokio().map_err(|e| match e.kind() {
+        // Named pipe đã có chủ thì Windows báo một trong hai lỗi này.
+        io::ErrorKind::PermissionDenied | io::ErrorKind::AddrInUse if cfg!(windows) => {
+            ServeError::AlreadyRunning
+        }
+        _ => e.into(),
+    })
 }
 
 async fn command(engine: Rc<Engine>, stream: Stream) {
@@ -140,7 +189,7 @@ async fn stream_state(engine: &Engine, stream: &Stream) {
     loop {
         let line = match serde_json::to_string(&*states.borrow_and_update()) {
             Ok(json) => json + "\n",
-            Err(e) => return log!("! không gửi được trạng thái: {e}"),
+            Err(e) => return log::warn!("không gửi được trạng thái: {e}"),
         };
         if to_peer.write_all(line.as_bytes()).await.is_err() {
             return;
@@ -166,7 +215,7 @@ async fn extension(engine: Rc<Engine>, stream: TcpStream) {
     };
     // Tin rất nhỏ và gấp: không cho hệ điều hành gom lại, nếu không mỗi tin có thể trễ tới 40 ms.
     if let Err(e) = stream.set_nodelay(true) {
-        log!("! không tắt được gom gói tin: {e}");
+        log::warn!("không tắt được gom gói tin: {e}");
     }
     let Ok(socket) = accept_hdr_async(stream, check).await else {
         return;

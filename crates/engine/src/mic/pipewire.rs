@@ -66,7 +66,7 @@ impl Mic {
 
     pub async fn close(mut self) {
         if let Err(e) = self.process.kill().await {
-            log!("! đóng micro không gọn: {e}");
+            log::warn!("đóng micro không gọn: {e}");
         }
     }
 }

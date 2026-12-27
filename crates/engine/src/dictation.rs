@@ -31,7 +31,7 @@ pub fn insert(
 /// Thông báo chỉ để người dùng biết; không hiện được cũng không làm hỏng lượt nói.
 fn tell(desktop: &dyn UserDesktop, title: &str, body: &str, millis: u32) {
     if let Err(e) = desktop.notify(title, body, millis) {
-        log!("! không hiện được thông báo: {e}");
+        log::warn!("không hiện được thông báo: {e}");
     }
 }
 

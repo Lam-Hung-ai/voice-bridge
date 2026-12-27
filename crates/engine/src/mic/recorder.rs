@@ -63,7 +63,7 @@ impl Mic {
     pub async fn close(self) {
         // Đóng thiết bị có thể chậm; lượt nói không phải chờ, nhưng phải đóng xong trước khi coi là hết.
         if let Ok(Err(e)) = spawn_blocking(move || self.recorder.close()).await {
-            log!("! đóng micro không gọn: {e}");
+            log::warn!("đóng micro không gọn: {e}");
         }
     }
 }

@@ -24,6 +24,8 @@ codes! {
     EngineNotRunning = "ENGINE_NOT_RUNNING",
     /// Kết nối đứt giữa chừng, hoặc trả lời sai dạng.
     EngineUnreachable = "ENGINE_UNREACHABLE",
+    /// Chương trình khác đang giữ cổng mà extension cần nối tới.
+    PortInUse = "PORT_IN_USE",
     ExtensionNotConnected = "EXTENSION_NOT_CONNECTED",
     ExtensionOutdated = "EXTENSION_OUTDATED",
     AppOutdated = "APP_OUTDATED",

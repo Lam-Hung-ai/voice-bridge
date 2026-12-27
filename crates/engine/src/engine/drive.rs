@@ -35,13 +35,14 @@ impl Engine {
             }
             "trace" => {
                 // Người dùng tự gọi lệnh `trace` để chẩn đoán, và được báo trước là nó có thể chứa nội dung nói.
+                // Vì vậy chỉ dùng mức `trace` cho việc này: `vbctl` in ra màn hình, ứng dụng không bao giờ ghi mức đó ra tệp.
                 for row in m
                     .get("trace")
                     .and_then(Value::as_array)
                     .into_iter()
                     .flatten()
                 {
-                    log!("  {:>6} {}", row[0], row[1].as_str().unwrap_or_default());
+                    log::trace!("{:>6} {}", row[0], row[1].as_str().unwrap_or_default());
                 }
             }
             "need" => {
@@ -60,7 +61,7 @@ impl Engine {
                 a.hearing.set(false);
                 a.self_closed.set(true);
                 a.pacer.borrow_mut().rewind(&a.recording.borrow());
-                log!("· trang tự đóng micro giữa lượt, sẽ mở lại khi còn tiếng nói");
+                log::info!("trang tự đóng micro giữa lượt, sẽ mở lại khi còn tiếng nói");
             }
             "result" | "learned" | "error" => a.answer(m),
             "clean" => {
@@ -71,11 +72,11 @@ impl Engine {
                     s.reloading.insert(a.host.clone(), Instant::now());
                 }
                 if !flag(&m, "clean") {
-                    log!("! chưa dọn được ô nhập {}", a.host);
+                    log::warn!("chưa dọn được ô nhập {}", a.host);
                 }
             }
             "late" => {
-                log!("! trang ra thêm chữ sau khi đã trả; lượt sau sẽ chờ lâu hơn");
+                log::warn!("trang ra thêm chữ sau khi đã trả; lượt sau sẽ chờ lâu hơn");
                 if let Some(last) = &mut self.state.borrow_mut().last {
                     last.insert("text_muon".into(), json!(text(&m, "text")));
                 }
@@ -101,7 +102,7 @@ impl Engine {
             let Err(e) = self.attempt(&t, host, n).await else {
                 return;
             };
-            log!("! {host}: {}", e.message);
+            log::warn!("{host}: {} {}", e.code.as_str(), e.message);
             let mut s = self.state.borrow_mut();
             s.failed.insert(host.clone(), Instant::now());
             empty += u32::from(e.code == ErrorCode::PageReturnedNothing);
@@ -406,8 +407,8 @@ impl Engine {
         t.finish(r.clone());
         let Some(done) = t.outcome() else { return };
         let total = done["ms"]["tong"].as_f64().unwrap_or(0.0) / 1000.0;
-        log!(
-            "✓ {host}  {total:.2} giây  {} ký tự",
+        log::info!(
+            "{host}  {total:.2} giây  {} ký tự",
             text(&done, "text").chars().count()
         );
         self.write_stats(&host, &done);
@@ -424,7 +425,7 @@ impl Engine {
         let row = json!({"luc": now, "trang": host, "giay_noi": r["giay_noi"], "so_doan": r["so_doan"],
             "nhip": r["nhip_chu"], "nen_giong": r["nen_giong"], "chot": r.get("chot"), "ms": r["ms"]});
         if let Err(e) = private_append(&self.config.stats).and_then(|mut f| writeln!(f, "{row}")) {
-            log!("! không ghi được số đo: {e}");
+            log::warn!("không ghi được số đo: {e}");
         }
     }
 

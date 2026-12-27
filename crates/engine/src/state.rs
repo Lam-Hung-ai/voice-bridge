@@ -84,6 +84,21 @@ pub enum Outcome {
     },
 }
 
+/// Thứ ứng dụng desktop hiện ra: engine đang ra sao, và khi nó chạy thì mọi thứ bên trong.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum EngineView {
+    Starting,
+    Running {
+        state: EngineState,
+    },
+    /// Chưa chạy được, vẫn đang thử lại.
+    Stopped {
+        /// Một mã trong `voice_bridge_core::error_code`.
+        code: String,
+    },
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,6 +106,23 @@ mod tests {
     use voice_bridge_core::error_code::ErrorCode;
 
     const SAMPLE: &str = include_str!("../../../tests/contract/engine-state.json");
+    const VIEWS: &str = include_str!("../../../tests/contract/engine-view.json");
+    const CODES: &str = include_str!("../../../tests/contract/error-codes.json");
+
+    #[test]
+    fn the_shared_view_sample_is_exactly_what_we_send() {
+        let sample: Value = serde_json::from_str(VIEWS).unwrap();
+        let views: Vec<EngineView> = serde_json::from_value(sample.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&views).unwrap(), sample);
+    }
+
+    /// Giao diện phải có câu cho mọi mã, bằng cả hai ngôn ngữ; nó biết có những mã nào nhờ tệp này.
+    #[test]
+    fn the_shared_list_has_every_error_code() {
+        let listed: Vec<&str> = serde_json::from_str(CODES).unwrap();
+        let ours: Vec<&str> = ErrorCode::ALL.iter().map(|c| c.as_str()).collect();
+        assert_eq!(listed, ours);
+    }
 
     /// Giao diện đọc cùng tệp này. Đổi tên trường ở một bên là một trong hai bài thử hỏng.
     #[test]

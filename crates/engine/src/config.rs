@@ -104,6 +104,18 @@ pub fn stats_file() -> PathBuf {
     var("WEBSTT_STATS").map_or_else(|| state_dir().join(STATS), PathBuf::from)
 }
 
+/// Trang ứng dụng mở sẵn khi bật: một nguồn chính, một nguồn dự phòng (docs/08, mục 4).
+pub fn sites_to_open() -> Vec<String> {
+    let chosen = env::var("VOICE_BRIDGE_SITES"); // đặt thành rỗng là không mở trang nào
+    let sites = chosen.as_deref().unwrap_or("claude grok");
+    sites.split_whitespace().map(str::to_owned).collect()
+}
+
+/// Nhật ký của ứng dụng desktop. `vbctl` thì in thẳng ra màn hình.
+pub fn log_dir() -> PathBuf {
+    var("VOICE_BRIDGE_LOGS").map_or_else(|| state_dir().join("logs"), PathBuf::from)
+}
+
 pub fn settings_file() -> PathBuf {
     if let Some(p) = var("VOICE_BRIDGE_SETTINGS") {
         return p.into();

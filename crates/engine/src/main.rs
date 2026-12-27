@@ -41,6 +41,9 @@ type Outcome = Result<(), Box<dyn Error>>;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
+    if log::set_logger(&Screen).is_ok() {
+        log::set_max_level(log::LevelFilter::Trace);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match run(&args).await {
@@ -50,6 +53,29 @@ async fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Nhật ký của engine ra thẳng màn hình, để người dùng nhìn thấy trong tmux.
+struct Screen;
+
+impl log::Log for Screen {
+    /// Thư viện khác cũng ghi qua `log`, có cái ghi cả nội dung gói tin.
+    fn enabled(&self, metadata: &log::Metadata) -> bool {
+        metadata.target().starts_with("voice_bridge")
+    }
+
+    fn log(&self, record: &log::Record) {
+        if self.enabled(record.metadata()) {
+            let mark = match record.level() {
+                log::Level::Error | log::Level::Warn => '!',
+                log::Level::Info => '·',
+                log::Level::Debug | log::Level::Trace => ' ',
+            };
+            eprintln!("{mark} {}", record.args());
+        }
+    }
+
+    fn flush(&self) {}
 }
 
 async fn run(args: &[&str]) -> Outcome {

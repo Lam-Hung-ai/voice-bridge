@@ -1,11 +1,8 @@
 //! Chạy một lượt nói từ đầu tới cuối: thu micro, đưa tiếng vào trang chat qua extension, nhận chữ về, thử lại khi hỏng.
 //!
 //! Mã ở đây dùng chung cho mọi hệ điều hành. Thứ duy nhất khác nhau giữa các hệ nằm sau [`desktop::Desktop`].
-
-/// Ghi một dòng ra màn hình server. Không bao giờ đưa nội dung nói vào đây.
-macro_rules! log {
-    ($($t:tt)*) => { eprintln!($($t)*) };
-}
+//!
+//! Nhật ký đi qua `log`; chương trình gọi quyết định ghi ở đâu. Không bao giờ đưa nội dung nói vào nhật ký, trừ mức `trace`.
 
 pub mod chat_pages;
 pub mod client;
@@ -13,13 +10,14 @@ pub mod config;
 pub mod desktop;
 pub mod dictation;
 mod engine;
+pub mod host;
 mod mic;
 mod server;
 pub mod settings;
 pub mod state;
 mod turn;
 
-pub use server::serve;
+pub use server::{ServeError, Server, serve};
 pub use turn::Fail;
 
 /// Một đối tượng JSON: thứ đi qua lại giữa engine, extension và dòng lệnh.
