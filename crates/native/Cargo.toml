@@ -13,11 +13,27 @@ description = "The few operating system calls that no safe library offers. The o
 gtk = "0.19.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2.192" # proc_pidpath: tiến trình nào chạy từ tệp nào
 objc2-app-kit = { version = "0.3.2", features = ["NSRunningApplication", "NSWorkspace"] }
-objc2-core-foundation = { version = "0.3.2", features = ["CFDictionary", "CFNumber", "CFString"] }
-objc2-core-graphics = { version = "0.3.2", features = ["CGSession"] }
+objc2-application-services = { version = "0.3.2", default-features = false, features = ["AXError", "AXUIElement", "AXValue", "HIServices", "libc", "std"] } # Trợ năng: xem và dời cửa sổ của trình duyệt
+objc2-core-foundation = { version = "0.3.2", features = ["CFArray", "CFCGTypes", "CFDictionary", "CFNumber", "CFString"] }
+objc2-core-graphics = { version = "0.3.2", features = ["CGSession", "CGWindow"] }
 
 [target.'cfg(windows)'.dependencies]
+log = "0.4.35"
+# `windows-sys` không có phần COM, mà tên ứng dụng của cửa sổ chỉ đọc được qua COM. Bản này đã có sẵn trong cây, do phần thu tiếng dùng.
+windows = { version = "0.62.2", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Storage_EnhancedStorage",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Threading",
+  "Win32_System_Variant",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell_PropertiesSystem",
+  "Win32_UI_WindowsAndMessaging",
+] }
 windows-sys = { version = "0.61.2", features = [
   "Win32_Foundation",
   "Win32_Security",

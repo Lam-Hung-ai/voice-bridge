@@ -2,6 +2,17 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 27/12/2026: cửa sổ chat trên Windows và macOS
+
+Extension không đổi, vẫn là 0.28.0.
+
+- **Trước:** ở hai hệ này ứng dụng báo "chưa hỗ trợ" khi cần mở trang chat, nên chưa nói được câu nào.
+- **Đã đổi:** mở ngầm, ẩn, đưa ra để đăng nhập, và đóng trang chat. Con trỏ được trả về ô đang gõ. Trên macOS phải có quyền Trợ năng, là quyền mà phím nói cũng cần; chưa có thì không mở, để cửa sổ chat khỏi nằm chắn trước mặt.
+- **Đo được** trên máy của GitHub, Chrome và Edge thật: con trỏ rời ô đang gõ 40–70 ms trên Windows, 0–1140 ms trên macOS. Trang ẩn vẫn trả lời server, chậm nhất 0,1 giây trên Windows, 0,4 giây trên macOS.
+- **Bài thử bắt được:** trình duyệt vừa khởi động tự hiện lại cửa sổ ta vừa ẩn. Lần đầu tôi tưởng điều kiện của bài thử quá chặt nên nới ra, và suýt bỏ qua lỗi này.
+- **Bác bỏ:** gửi phím thật vào cửa sổ ẩn trên Windows. Lúc được lúc không, tùy từng cửa sổ, nên đã bỏ hẳn.
+- **Chưa thử:** bốn trang chat thật trên Windows và macOS, máy có nhiều màn hình, Gemini trên Windows (L-S5-06).
+
 ## 27/12/2026: chọn micro, vị trí khung nổi, ô nói thử
 
 Extension không đổi, vẫn là 0.28.0.

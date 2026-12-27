@@ -11,3 +11,15 @@ pub mod session;
 #[cfg(windows)]
 #[path = "windows.rs"]
 pub mod session;
+
+/// Mở ngầm, ẩn, hiện, đóng cửa sổ của trình duyệt. Trên Linux các việc này nhờ Hyprland.
+#[cfg(target_os = "macos")]
+#[path = "macos_chat.rs"]
+pub mod chat_windows;
+#[cfg(windows)]
+#[path = "windows_chat.rs"]
+pub mod chat_windows;
+#[cfg(any(windows, target_os = "macos"))]
+mod chat_windows_common;
+#[cfg(any(windows, target_os = "macos"))]
+pub use chat_windows_common::AppWindow;

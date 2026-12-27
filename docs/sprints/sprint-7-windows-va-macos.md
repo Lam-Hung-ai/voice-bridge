@@ -20,9 +20,10 @@ Mã cho hai hệ này đã viết ở S2 tới S5 nhưng **chưa ai chạy**. Sp
 
 | Mã | Việc | Nghiệm thu | Trạng thái |
 |---|---|---|---|
+| S7-QA-01 | Chạy cả đường ống trên máy Windows và macOS của CI: engine, extension, trang giả, cửa sổ ẩn. S5 đã chứng minh máy đó mở được trình duyệt thật | Đủ chữ như trên Linux | ☐ |
 | S7-OPS-01 | CI dựng bản thử cho Windows và macOS | Tải về mở được | ☐ |
 | S7-DOC-01 | Danh sách bước thử cho người không biết mã, dưới 30 phút | | ☐ |
-| S7-WIN-01 | **Thử trước tiên:** trang chat có chạy khi cửa sổ bị ẩn không (RR-02) | Có câu trả lời cho từng trang | Chờ Q-03 |
+| S7-WIN-01 | **Thử trước tiên:** từng trang chat thật có chạy khi cửa sổ bị ẩn không (RR-02). Trang giả thì chạy, đo ở S5; Gemini nhiều khả năng không, vì phải được vẽ | Có câu trả lời cho từng trang | Chờ Q-03 |
 | S7-WIN-02 | Đo độ trễ mở micro của `handy-recorder`; trên Linux nó mất khoảng 340 ms | Không mất từ đầu | Chờ Q-03 |
 | S7-WIN-03 | Phím, dán chữ, khung nổi không nhận focus, cửa sổ chạy quyền quản trị | Tiêu chí "micro" và "dán nhầm" | Chờ Q-03 |
 | S7-MAC-01 | **Thử trước tiên:** như S7-WIN-01 | Như trên | Chờ Q-03 |

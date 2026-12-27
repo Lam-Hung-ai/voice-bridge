@@ -155,6 +155,23 @@ Bản đầu dùng `AudioContext` + `MediaStreamAudioDestinationNode`; từ 0.24
 - Dán trên Omarchy: `hyprctl dispatch 'o.universal_paste'` tự chọn đúng phím cho terminal.
 - Muốn thử chèn chữ mà không đụng người dùng: chạy một Hyprland lồng nhau trong workspace ẩn. `cargo e2e paste` làm đúng việc này. Đặt `XDG_RUNTIME_DIR` riêng và `HYPRLAND_NO_SD_VARS=1`, `HYPRLAND_NO_SD_TARGET=1`, `HYPRLAND_NO_SD_NOTIFY=1` để nó không đụng phiên thật. `sway` không màn hình không chứa được Hyprland 0.57 vì thiếu `xdg_wm_base` bản 6.
 
+### Cửa sổ chat trên Windows và macOS (27/12/2026, RR-02)
+Đo trên máy thật của GitHub (`windows-2025`, `macos-15`, `macos-26`) với Chrome và Edge cài sẵn ở đó. Đo lại: `pnpm rust:chat-windows`.
+
+| Cửa sổ | Khung hình mỗi giây | Hẹn giờ 20 ms, mỗi giây | Tin từ server tới chậm nhất |
+|---|---|---|---|
+| Đang thấy, Windows | 64 | 50 | 2–6 ms |
+| Windows: ngoài màn hình, `SW_HIDE`, bị che kín, trong suốt, thu nhỏ | 0 | 1 | 3–219 ms |
+| macOS: thu nhỏ, hoặc ẩn cả ứng dụng | 0 | 1 | 247–267 ms |
+| macOS: dời ra ngoài màn hình | 58 | 49 | 181–212 ms |
+
+- **Trang ẩn vẫn chạy, theo nhịp của server**, đúng tình trạng mà `page.js` đã được viết cho khi ẩn trên Hyprland. Chỉ trang cần được vẽ thật (Gemini) là chưa có cách ẩn trên Windows. macOS luôn để ló khoảng 40 điểm ảnh khi dời ra ngoài, nên trang vẫn được vẽ.
+- **Nhận đúng cửa sổ:** Windows đặt tên ứng dụng (AUMID) theo địa chỉ lúc mở, `Chrome.claude.ai_/new.Default`, và cắt phần giữa khi quá dài. macOS cho biết địa chỉ trang qua `AXDocument`.
+- **Không dặn trước được như Hyprland.** Cửa sổ mới hiện ra và giành con trỏ, rồi mới trả lại được: Windows 40–70 ms, macOS từ 0 tới hơn một giây trên máy ảo chậm.
+- **Trình duyệt vừa khởi động thì tự hiện lại cửa sổ vừa bị ẩn**, hơn một giây sau, và giành con trỏ lần nữa. Phải canh thêm vài giây.
+- Windows từ chối cho ứng dụng chạy ngầm đổi cửa sổ đang dùng. Chung hàng đợi phím (`AttachThreadInput`) thường là đủ; không thì gửi một phím mã 0 rồi xin lại. `SetForegroundWindow` có lúc báo thành công mà không đổi gì, phải tự xem lại.
+- `NSWorkspace` chỉ cập nhật ứng dụng đang dùng khi luồng chính chạy vòng lặp của macOS. `vbctl serve` không chạy vòng đó, nên phải hỏi qua quyền Trợ năng.
+
 ### Phím trên Hyprland (27/12/2026, đóng L-15 và RR-03)
 Ứng dụng **tự gán được phím lúc chạy**, không phải sửa tệp cấu hình của người dùng. Thử trên Hyprland 0.57.2, trong một phiên lồng nhau:
 
@@ -231,6 +248,7 @@ Ghi lại để không ai đi lại đường cũ.
 | PipeWire bị treo khi không lượt nào chạy | PipeWire khỏe; lệnh bị gửi nhầm profile Chrome |
 | Đứt từ vì tin tới trễ nên xếp lịch hụt | Đệm của ta luôn còn từ 59 ms ở mọi lượt hỏng. Chỗ hụt nằm sau đó, trong Chromium |
 | Ghi thẳng vào track và nạp trước 60 ms là đủ | Phần nạp trước bị vứt hết vì gửi quá sớm; vẫn hỏng 6/402 lượt |
+| Báo giả là cửa sổ ẩn vừa có con trỏ (`WM_ACTIVATE`, `WM_SETFOCUS`) thì Chrome trên Windows nhận được phím ta gửi | Tùy từng cửa sổ: cái thì luôn nhận, cái thì không bao giờ, sáu trình tự đều vậy. Ba lần đo đầu tình cờ trúng nên tưởng đã có quy luật. Đã bỏ, vì không trang nào cần phím thật |
 | Điều khiển qua DevTools cho chắc | Tác giả MicPipe báo từng bị bắt xác minh; quyền `debugger` cũng quá rộng |
 
 ## 7. Quy tắc bất biến khi sửa mã

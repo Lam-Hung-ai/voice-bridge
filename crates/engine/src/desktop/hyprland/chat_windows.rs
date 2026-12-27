@@ -1,11 +1,9 @@
 //! Mở, ẩn, đóng cửa sổ chat, và gửi phím thật vào cửa sổ đang ẩn. Qua `hyprctl`.
 
-use super::super::{ChatWindow, ChatWindows, DesktopError, Result, WindowId};
+use super::super::{ChatWindow, ChatWindows, DesktopError, Result, WindowId, start_browser};
 use super::{Hyprland, active_window, address, dispatch, hypr, line};
 use crate::chat_pages::host_in;
 use serde_json::Value;
-use std::os::unix::process::CommandExt;
-use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -158,19 +156,7 @@ impl ChatWindows for Hyprland {
         let _silent = silent.transpose().inspect_err(|e| {
             log::info!("không mở ngầm được, sẽ ẩn sau khi mở: {e}");
         });
-        // Cửa sổ kiểu ứng dụng: Chrome không tính nó là cửa sổ duyệt web, nên người dùng tắt rồi mở lại Chrome vẫn được khôi phục tab cũ.
-        let mut browser = Command::new(&chat.browser.program)
-            .args(&chat.browser.args)
-            .arg(format!("--profile-directory={}", chat.profile))
-            .arg(format!("--app={}", chat.url))
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            // Nếu trình duyệt đang tắt thì đây chính là trình duyệt người dùng sẽ dùng tiếp: tắt engine bằng Ctrl+C không được kéo nó theo.
-            .process_group(0)
-            .spawn()
-            .map_err(|e| DesktopError::Command("trình duyệt", e))?;
-        std::thread::spawn(move || browser.wait()); // không ai đợi thì nó thành tiến trình ma sau khi tắt
+        start_browser(chat)?;
         let end = Instant::now() + Duration::from_secs(15); // Chrome chưa chạy sẵn thì lần đầu mất vài giây
         while Instant::now() < end {
             let clients = hypr("clients");

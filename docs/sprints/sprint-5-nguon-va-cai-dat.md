@@ -19,7 +19,7 @@ Firefox, vì cách đưa âm thanh vào trang chỉ có ở Chromium. Hai tài k
 | Mã | Việc | Nghiệm thu | Trạng thái |
 |---|---|---|---|
 | S5-RUST-01 | Tự tìm **trình duyệt và profile** trên máy. Chỉ đọc tên, không đọc mật khẩu hay cookie | Bài thử với thư mục cấu hình giả của cả ba hệ | ☑ |
-| S5-RUST-02 | Nhận đúng cửa sổ của Chrome, Chromium, Brave (L-22) | Mỗi trình duyệt mở, ẩn, đóng được cửa sổ chat | ☑ `cargo e2e opening` |
+| S5-RUST-02 | Nhận đúng cửa sổ của Chrome, Chromium, Brave (L-22) | Mỗi trình duyệt mở, ẩn, đóng được cửa sổ chat | ☑ `cargo e2e opening`; Windows, macOS: `pnpm rust:chat-windows` |
 | S5-RUST-03 | Nhớ nguồn theo bộ ba (trình duyệt, profile, trang), nhận ra nhau bằng mã trong địa chỉ mở trang (L-07, L-08) | Cùng trang ở hai profile: lệnh tới đúng cái đã chọn; chương trình khác giả làm extension thì bị từ chối | ☑ `cargo e2e restarts`. Người dùng khác trên cùng máy vẫn đọc được mã từ dòng lệnh |
 | S5-RUST-04 | Bốn trạng thái nguồn, một chính một dự phòng. Phân biệt "chưa đăng nhập" với "trang đổi giao diện" | | ☑ `cargo e2e words`; Claude và Grok thật, chưa đăng nhập, đều báo đúng |
 | S5-RUST-05 | Tự mở trang khi nhấn phím mà trang đang đóng | Không mất lời nói trong lúc trang đang mở | ☑ |
@@ -37,9 +37,9 @@ Mục "Phím" cần cách kiểm phím của S3, mục "Lịch sử" cần màn 
 |---|---|---|---|
 | Tìm trình duyệt, profile | `~/.config` | Registry, `LOCALAPPDATA` | `/Applications`, `Application Support` |
 | Trình duyệt | Chrome, Chromium, Brave | Thêm Edge | Chrome, Brave, Edge |
-| Mở và ẩn cửa sổ chat | Hyprland, đã chạy với Chrome | **Chưa biết trang có chạy khi bị ẩn không** (RR-02) | Như Windows |
+| Mở và ẩn cửa sổ chat | Hyprland, đã chạy với Chrome | Ra ngoài màn hình, bỏ khỏi taskbar. Đã chạy với Chrome, Edge trên máy của CI | Thu nhỏ, cần quyền Trợ năng. Như Windows |
 
-Cột Windows và macOS là cách dự kiến, chưa thử.
+Cửa sổ chat trên Windows, macOS đã thử với trình duyệt thật trên máy của CI (`pnpm rust:chat-windows`), chưa thử với trang chat thật.
 
 ## Xong khi
 - Từ máy Omarchy chưa cấu hình gì tới câu nói đầu tiên mà không dùng dòng lệnh.
@@ -50,12 +50,13 @@ Cột Windows và macOS là cách dự kiến, chưa thử.
 ## Giao cho sprint khác
 - **S6:** nút cài extension trên dòng báo "chưa cài tiện ích" (`noExtension`), mở trang Store trong đúng trình duyệt và profile đó. Danh sách trình duyệt đã thử: Chrome, Chromium, Brave.
 - **S6-QA-02:** khi kiểm trang thật mỗi ngày, thử cả L-S5-01.
-- **S7:** cách mở và ẩn cửa sổ chat trên Windows, macOS để thử. Mở phải **không giành focus**: trang có thể mở giữa lúc người dùng đang gõ.
+- **S7:** thử cửa sổ chat trên Windows, macOS với trang thật. Con trỏ rời ô đang gõ 40–70 ms trên Windows, tới hơn một giây trên máy macOS chậm: xem ngoài đời có làm mất chữ đang gõ không. Gemini trên Windows (L-S5-06).
 
 ## Nhật ký
 
 | Ngày | Việc | Mã |
 |---|---|---|
+| 27/12/2026 | Cửa sổ chat trên Windows và macOS: đo trước trên máy của CI, rồi mới viết, rồi thử với Chrome và Edge thật ở đó | S5-RUST-02, RR-02 |
 | 27/12/2026 | Chọn micro, vị trí khung nổi, ô nói thử. Micro đã chọn mà rút ra thì dùng micro mặc định và nói rõ, thay vì không nghe được gì | S5-UI-03 |
 | 27/12/2026 | Một lượt `keys` hỏng trong ba lần chạy, không coi là chập chờn mà lần tới gốc: ra hai lỗi cũ về câu đã hủy | L-S5-04, L-S5-05 |
 | 27/12/2026 | Extension 0.28.0: mã ghép cặp, từ khóa từ ứng dụng, báo cần đăng nhập, làm mới trang cũ, chèn ít im lặng hơn khi trang đứng | S5-RUST-03, S5-RUST-04, S5-RUST-06, S5-EXT-01, L-S2-05 |
