@@ -120,17 +120,28 @@ fn chrome_closed_while_speaking(e: &mut Env) -> Res {
     e.stop_daemon("-TERM")?;
     e.start_daemon()?;
     e.open_browser(Place::Virtual, true)?;
-    let text = retry(e, &failed)?;
+    let (text, on_disk) = (retry(e, &failed)?, recorded(e, &failed)?);
     e.check(
-        "  mở lại Chrome rồi thử lại: đủ chữ, không phải nói lại",
-        ends_like(&said.text, &text) && entries(e)?[0]["text"] == text,
-        format!(
-            "{text} | {} | bản thu: {}",
-            said.text,
-            recorded(e, &failed)?
-        ),
+        "  bản thu trên đĩa có đủ mọi từ",
+        ends_like(&said.text, &without_one_tear(&on_disk)),
+        format!("{on_disk} | {}", said.text),
+    );
+    e.check(
+        "  mở lại Chrome rồi thử lại: ra đúng từng từ trong bản thu, không phải nói lại",
+        text == on_disk && entries(e)?[0]["text"] == text,
+        format!("{text} | {on_disk}"),
     );
     Ok(())
+}
+
+/// Chrome đang giữ micro mà chết thì PipeWire trên máy chậm khựng một nhịp, đứt đôi từ đang nói: 10 trong 32 lần trên máy CI, lần
+/// nào lỗ cũng có sẵn trong bản thu. Tiếng đó chưa từng tới engine, nên bỏ qua đúng một chỗ như vậy.
+fn without_one_tear(heard: &str) -> String {
+    let mut words: Vec<&str> = heard.split_whitespace().collect();
+    if let Some(at) = words.windows(2).position(|pair| pair[0] == pair[1]) {
+        words.remove(at);
+    }
+    words.join(" ")
 }
 
 fn keep_nothing(e: &Env) -> Res {

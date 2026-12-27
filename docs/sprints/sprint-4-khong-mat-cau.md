@@ -52,6 +52,7 @@ Mã dùng chung hoàn toàn; `rusqlite` đóng kèm SQLite. Phần khác nhau ch
 | 27/12/2026 | Cố tình phá ba chỗ (không ghi tiếng, tắt `secure_delete`, hoàn tác mà không ghi lại): bài thử bắt được cả ba | |
 | 27/12/2026 | Bản nháp dài hơn 1 MB vượt giới hạn dòng trả lời, cả danh sách không đọc được. Lặp lại bằng bài thử rồi nâng giới hạn theo cỡ tin lớn nhất của WebSocket | S4-RUST-02 |
 | 27/12/2026 | CI đỏ ba lần vì cùng một kiểu: câu đầu sau khi mở trang bị đứt một từ. Đo trên 24 máy CI rồi giữ đệm dày cho đúng câu đó | S4-RUST-06, L-S2-05 |
+| 27/12/2026 | Nhóm `history` trên CI hỏng 10/32 lần ở đúng một từ. Cho bài thử nghe thẳng bản thu trên đĩa thì thấy lỗ đã có sẵn: PipeWire khựng khi Chrome đang giữ micro mà bị giết. Engine lưu đúng; sửa phép so của bài thử | S4-RUST-01 |
 
 ## Tổng kết
 Chưa đóng.
