@@ -79,7 +79,7 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 2. `pnpm verify` đạt; đụng tới lượt nói, dán chữ hay cửa sổ thì chạy thêm nhóm `cargo e2e` liên quan.
 3. Đụng tới `ext/` hoặc đường đi của lượt nói: thử trên trang thật, ít nhất 5 lượt mỗi trang.
 4. Đủ ba hệ điều hành theo mục 3.
-5. Tên trong mã là tiếng Anh chuẩn; chữ trên giao diện có đủ tiếng Việt và tiếng Anh; tài liệu viết tiếng Việt.
+5. Tên trong mã là tiếng Anh chuẩn; chữ trên giao diện có đủ tiếng Việt và tiếng Anh; tài liệu viết tiếng Việt với thuật ngữ tiếng Anh.
 6. Tài liệu sửa trong cùng PR; đổi hành vi thì thêm mục vào [07](07-nhat-ky-cai-tien.md).
 7. Lỗi, quyết định, thay đổi phát sinh đã ghi vào [`nhat-ky/`](nhat-ky/README.md).
 
