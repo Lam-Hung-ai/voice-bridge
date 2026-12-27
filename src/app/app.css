@@ -50,3 +50,32 @@ li {
 [role="alert"] {
   color: var(--bad);
 }
+
+button {
+  padding: 0.15rem 0.7rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid light-dark(#d1d5db, #4b5563);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+button:hover:enabled {
+  border-color: currentcolor;
+}
+
+button:disabled {
+  color: var(--muted);
+}
+
+select,
+input[type="checkbox"] {
+  accent-color: var(--ok);
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ok);
+  outline-offset: 2px;
+}

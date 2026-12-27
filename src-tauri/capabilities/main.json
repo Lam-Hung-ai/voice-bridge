@@ -1,13 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Cửa sổ chính: xem trạng thái engine và lịch sử, thử lại một câu",
+  "description": "Cửa sổ chính: xem trạng thái engine và lịch sử, thử lại một câu, xem và đổi cài đặt",
   "windows": ["main"],
   "permissions": [
     "allow-engine-view",
     "allow-interface-language",
     "allow-history-page",
     "allow-retry-entry",
+    "allow-preferences",
+    "allow-change-preferences",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

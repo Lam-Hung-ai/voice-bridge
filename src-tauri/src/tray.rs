@@ -1,10 +1,9 @@
 //! Biểu tượng ở khay hệ thống: mở cửa sổ, chạy cùng máy, thoát.
 
-use crate::window;
+use crate::{preferences, window};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{App, AppHandle, Manager};
-use tauri_plugin_autostart::ManagerExt;
+use tauri::{App, AppHandle, Manager, Wry};
 use voice_bridge_engine::client::Client;
 use voice_bridge_engine::dictation::Command;
 use voice_bridge_engine::settings::InterfaceLanguage;
@@ -33,7 +32,26 @@ fn labels(language: InterfaceLanguage) -> Labels {
     }
 }
 
-pub fn build(app: &App, language: InterfaceLanguage) -> tauri::Result<()> {
+/// Các mục phải đổi theo cài đặt.
+pub struct TrayMenu {
+    talk: MenuItem<Wry>,
+    open: MenuItem<Wry>,
+    start_at_login: CheckMenuItem<Wry>,
+    quit: MenuItem<Wry>,
+}
+
+impl TrayMenu {
+    pub fn update(&self, language: InterfaceLanguage, start_at_login: bool) -> tauri::Result<()> {
+        let text = labels(language);
+        self.talk.set_text(text.talk)?;
+        self.open.set_text(text.open)?;
+        self.quit.set_text(text.quit)?;
+        self.start_at_login.set_text(text.start_at_login)?;
+        self.start_at_login.set_checked(start_at_login)
+    }
+}
+
+pub fn build(app: &App, language: InterfaceLanguage, start_at_login: bool) -> tauri::Result<()> {
     let text = labels(language);
     let no_key = None::<&str>;
     // Đường dự phòng khi phím không dùng được: bị ứng dụng khác chiếm, hoặc macOS chặn vì đang mở ô mật khẩu.
@@ -45,7 +63,7 @@ pub fn build(app: &App, language: InterfaceLanguage) -> tauri::Result<()> {
         "start-at-login",
         text.start_at_login,
         true,
-        starts_at_login(app.handle()),
+        start_at_login,
         no_key,
     )?;
     let line = PredefinedMenuItem::separator(app)?;
@@ -60,7 +78,7 @@ pub fn build(app: &App, language: InterfaceLanguage) -> tauri::Result<()> {
             "talk" => toggle_talking(app),
             "open" => window::open(app),
             "quit" => app.exit(0),
-            "start-at-login" => toggle_start_at_login(app, &at_login),
+            "start-at-login" => preferences::toggle_start_at_login(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -78,6 +96,12 @@ pub fn build(app: &App, language: InterfaceLanguage) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     tray.build(app)?;
+    app.manage(TrayMenu {
+        talk,
+        open,
+        start_at_login: at_login,
+        quit,
+    });
     Ok(())
 }
 
@@ -88,31 +112,4 @@ fn toggle_talking(app: &AppHandle) {
             log::warn!("chưa bật được nói rảnh tay: {e}");
         }
     });
-}
-
-/// Hệ điều hành giữ câu trả lời, không chép vào cài đặt: người dùng tắt được nó ở ngoài ứng dụng.
-fn starts_at_login(app: &AppHandle) -> bool {
-    let login = app.autolaunch();
-    let on = login.is_enabled().unwrap_or(false);
-    // Bản cài mới có thể nằm chỗ khác, nên đăng ký lại. Bản đang phát triển thì đừng chiếm chỗ của bản đã cài.
-    if on
-        && !cfg!(debug_assertions)
-        && let Err(e) = login.enable()
-    {
-        log::warn!("không cập nhật được việc khởi động cùng máy: {e}");
-    }
-    on
-}
-
-fn toggle_start_at_login(app: &AppHandle, item: &CheckMenuItem<tauri::Wry>) {
-    let login = app.autolaunch();
-    let on = login.is_enabled().unwrap_or(false);
-    let changed = if on { login.disable() } else { login.enable() };
-    if let Err(e) = changed {
-        log::warn!("không đổi được việc khởi động cùng máy: {e}");
-    }
-    // Hiện đúng điều hệ điều hành đang giữ, kể cả khi đổi không được.
-    if let Err(e) = item.set_checked(login.is_enabled().unwrap_or(false)) {
-        log::warn!("không cập nhật được khay: {e}");
-    }
 }

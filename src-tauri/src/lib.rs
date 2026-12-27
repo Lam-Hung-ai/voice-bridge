@@ -4,9 +4,11 @@
 
 mod commands;
 mod overlay;
+mod preferences;
 mod tray;
 mod window;
 
+pub use preferences::Preferences;
 use std::sync::{Mutex, PoisonError};
 use tauri::plugin::TauriPlugin;
 use tauri::{App, AppHandle, Builder, Emitter, Manager, RunEvent, Runtime};
@@ -15,7 +17,7 @@ use tokio::sync::watch;
 use voice_bridge_engine::client::Client;
 use voice_bridge_engine::config::{self, Config};
 use voice_bridge_engine::host::EngineHost;
-use voice_bridge_engine::settings::{self, InterfaceLanguage, Settings};
+use voice_bridge_engine::settings::{self, Settings};
 use voice_bridge_engine::state::EngineView;
 
 /// Khởi động cùng máy thì không hiện cửa sổ.
@@ -29,23 +31,25 @@ struct RunningEngine(Mutex<Option<EngineHost>>);
 pub fn assemble<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         commands::engine_view,
-        commands::interface_language,
         commands::talk,
         commands::history_page,
-        commands::retry_entry
+        commands::retry_entry,
+        preferences::preferences,
+        preferences::change_preferences,
+        preferences::interface_language
     ])
 }
 
-/// Đưa trạng thái engine và ngôn ngữ tới giao diện, và lệnh của giao diện tới engine.
+/// Đưa trạng thái engine và cài đặt tới giao diện, và lệnh của giao diện tới engine.
 pub fn connect_interface<R: Runtime>(
     app: &AppHandle<R>,
     mut views: watch::Receiver<EngineView>,
     client: Client,
-    language: InterfaceLanguage,
+    preferences: Preferences,
 ) {
     app.manage(views.clone());
     app.manage(client);
-    app.manage(language);
+    app.manage(preferences);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         while views.changed().await.is_ok() {
@@ -87,17 +91,18 @@ pub fn run() -> tauri::Result<()> {
 
 fn start(app: &App) -> tauri::Result<()> {
     let settings = settings();
-    let language = settings
-        .language
-        .resolve(sys_locale::get_locale().as_deref());
+    let system_language = sys_locale::get_locale();
+    let language = settings.language.resolve(system_language.as_deref());
     let config = Config::from_env().with_settings(&settings);
     let client = Client::new(config.endpoint.clone());
     overlay::build(app.handle())?; // trước engine: phím nói dùng được thì khung nổi cũng phải sẵn sàng
     let (engine, views) = EngineHost::start(config, config::sites_to_open())?;
     app.manage(RunningEngine(Mutex::new(Some(engine))));
     overlay::follow(app.handle(), views.clone());
-    connect_interface(app.handle(), views, client, language);
-    tray::build(app, language)?;
+    let preferences = Preferences::new(config::settings_file(), settings, system_language);
+    connect_interface(app.handle(), views, client, preferences);
+    let start_at_login = preferences::refresh_start_at_login(app.handle());
+    tray::build(app, language, start_at_login)?;
     #[cfg(unix)]
     quit_when_told(app.handle());
     if !std::env::args().any(|a| a == HIDDEN) {

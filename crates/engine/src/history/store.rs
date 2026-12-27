@@ -57,6 +57,8 @@ pub enum StoreError {
     Gone,
     #[error("bản thu không ghi được ra đĩa")]
     AudioLost,
+    #[error("người dùng chọn không lưu lịch sử")]
+    Off,
 }
 
 type Result<T> = std::result::Result<T, StoreError>;
@@ -103,6 +105,11 @@ impl Store {
             recording: None,
             audio_lost: None,
         })
+    }
+
+    /// Có hiệu lực từ lần dọn kế tiếp.
+    pub fn set_keep(&mut self, keep: KeepHistory) {
+        self.keep_text = keep.limit();
     }
 
     /// Lần chạy trước tắt giữa chừng thì để lại câu chưa xong. Trả về câu mới nhất còn nghe được.

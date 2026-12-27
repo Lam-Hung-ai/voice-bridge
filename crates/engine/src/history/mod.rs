@@ -110,15 +110,16 @@ enum Job {
     Draft(EntryId, SystemTime, String, String),
     Page(Option<EntryId>, Answer<HistoryPage>),
     Load(EntryId, Answer<(SystemTime, Recording)>),
+    Keep(KeepHistory),
     /// Mọi việc gửi trước đó đã xong.
     Flush(oneshot::Sender<()>),
 }
 
 type Answer<T> = oneshot::Sender<Result<T, StoreError>>;
 
-/// Đầu gửi việc. Bản sao nào cũng dẫn tới cùng một kho.
+/// Đầu gửi việc.
 pub struct History {
-    /// `None`: không lưu gì.
+    /// `None`: không được giao kho nào.
     jobs: Option<Sender<Job>>,
     state: watch::Receiver<Option<HistoryState>>,
     interrupted: watch::Receiver<Option<EntryId>>,
@@ -135,30 +136,21 @@ impl History {
         let (state, states) = watch::channel(shown);
         let (interrupted, found) = watch::channel(None);
         let (jobs, inbox) = channel();
-        let work = move || match keep {
-            Some(KeepHistory::Nothing) => {
-                if let Err(e) = store::erase(&dir) {
-                    log::warn!("chưa xóa được lịch sử cũ: {e}");
-                }
-            }
-            Some(keep) => Worker {
+        let started = keep.is_some_and(|keep| {
+            let worker = Worker {
                 dir,
                 keep,
                 store: None,
                 state,
-            }
-            .run(&inbox, &interrupted),
-            None => {}
-        };
-        let recording = keep.is_some_and(|keep| keep != KeepHistory::Nothing);
-        let started = keep.is_none()
-            || thread::Builder::new()
+            };
+            thread::Builder::new()
                 .name("history".into())
-                .spawn(work)
+                .spawn(move || worker.run(&inbox, &interrupted))
                 .inspect_err(|e| log::error!("không mở được thread lịch sử: {e}"))
-                .is_ok();
+                .is_ok()
+        });
         Self {
-            jobs: (recording && started).then_some(jobs),
+            jobs: started.then_some(jobs),
             state: states,
             interrupted: found,
         }
@@ -168,6 +160,11 @@ impl History {
         if let Some(jobs) = &self.jobs {
             let _ = jobs.send(job); // thread chỉ dừng khi hỏng, và lúc đó đã ghi nhật ký
         }
+    }
+
+    /// Đổi thời hạn giữ. Chọn không lưu gì là xóa ngay mọi thứ đã lưu.
+    pub fn set_keep(&self, keep: KeepHistory) {
+        self.send(Job::Keep(keep));
     }
 
     pub fn begin(&self, id: EntryId, at: SystemTime) {
@@ -195,16 +192,13 @@ impl History {
     }
 
     pub fn draft(&self, id: EntryId, at: SystemTime, host: &str, text: &str) {
-        if self.jobs.is_none() {
-            log::warn!("ô nhập của {host} có sẵn chữ; không giữ lại vì lịch sử đang tắt");
-        }
         self.send(Job::Draft(id, at, host.to_owned(), text.to_owned()));
     }
 
     /// `false`: đáng lẽ phải lưu mà không lưu được.
     pub async fn finish(&self, id: EntryId, at: SystemTime, outcome: Outcome) -> bool {
         if self.jobs.is_none() {
-            return true; // người dùng chọn không lưu
+            return true; // không ai nhờ lưu
         }
         let (done, saved) = oneshot::channel();
         self.send(Job::Finish(id, at, outcome, done));
@@ -269,15 +263,19 @@ struct Worker {
 
 impl Worker {
     fn run(mut self, jobs: &Receiver<Job>, interrupted: &watch::Sender<Option<EntryId>>) {
-        match self.with(Store::recover) {
-            Ok(Some(id)) => {
-                interrupted.send_replace(Some(id));
-                self.changed();
+        if self.keep == KeepHistory::Nothing {
+            self.erase();
+        } else {
+            match self.with(Store::recover) {
+                Ok(Some(id)) => {
+                    interrupted.send_replace(Some(id));
+                    self.changed();
+                }
+                Ok(None) => {}
+                Err(e) => self.failed("mở", &e),
             }
-            Ok(None) => {}
-            Err(e) => self.failed("mở", &e),
+            self.purge();
         }
-        self.purge();
         let mut purged = Instant::now();
         loop {
             match jobs.recv_timeout(PURGE_EVERY.saturating_sub(purged.elapsed())) {
@@ -293,6 +291,8 @@ impl Worker {
 
     fn work(&mut self, job: Job) {
         match job {
+            Job::Keep(keep) => self.set_keep(keep),
+            _ if self.keep == KeepHistory::Nothing => refuse(job),
             Job::Begin(id, at) => {
                 if let Err(e) = self.with(|s| s.begin(id, at)) {
                     self.failed("ghi", &e);
@@ -346,6 +346,32 @@ impl Worker {
         }
     }
 
+    fn set_keep(&mut self, keep: KeepHistory) {
+        self.keep = keep;
+        self.state.send_modify(|state| {
+            if let Some(state) = state {
+                state.keep = keep;
+                state.failing = false;
+                state.revision += 1;
+            }
+        });
+        if keep == KeepHistory::Nothing {
+            self.erase();
+        } else {
+            if let Some(store) = &mut self.store {
+                store.set_keep(keep);
+            }
+            self.purge();
+        }
+    }
+
+    fn erase(&mut self) {
+        self.store = None; // Windows không cho xóa tệp đang mở
+        if let Err(e) = store::erase(&self.dir) {
+            self.failed("xóa hết", &e.into());
+        }
+    }
+
     fn with<T>(
         &mut self,
         work: impl FnOnce(&mut Store) -> Result<T, StoreError>,
@@ -358,6 +384,9 @@ impl Worker {
     }
 
     fn purge(&mut self) {
+        if self.keep == KeepHistory::Nothing {
+            return;
+        }
         match self.with(|s| s.purge(SystemTime::now())) {
             Ok(true) => self.changed(),
             Ok(false) => {}
@@ -389,6 +418,26 @@ impl Worker {
             let state = state.as_mut().filter(|state| !state.failing);
             state.map(|state| state.failing = true).is_some()
         });
+    }
+}
+
+/// Đang không lưu gì. Câu vẫn ra chữ, nên không phải là lỗi.
+fn refuse(job: Job) {
+    // Bên hỏi có thể đã bỏ đi, nên không cần biết có gửi được không.
+    match job {
+        Job::Finish(.., done) => drop(done.send(true)),
+        Job::Page(_, answer) => drop(answer.send(Err(StoreError::Off))),
+        Job::Load(_, answer) => drop(answer.send(Err(StoreError::Off))),
+        Job::Flush(done) => drop(done.send(())),
+        Job::Draft(_, _, host, _) => {
+            log::warn!("ô nhập của {host} có sẵn chữ; không giữ lại vì lịch sử đang tắt");
+        }
+        Job::Begin(..)
+        | Job::Audio(..)
+        | Job::EndAudio(_)
+        | Job::Restore(..)
+        | Job::Discard(_)
+        | Job::Keep(_) => {}
     }
 }
 

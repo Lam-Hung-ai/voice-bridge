@@ -90,7 +90,8 @@ pub fn talking(e: &mut Env, _: &Group) -> Res {
     e.start_audio()?;
     pause(400);
     plug_microphone(e)?;
-    e.set("VOICE_BRIDGE_TALK_KEY", "F9");
+    e.unset("VOICE_BRIDGE_TALK_KEY"); // lấy phím từ tệp cài đặt, như người dùng thật
+    e.write_settings(&json!({"talkKey": "F9"}))?;
     e.start_daemon()?;
     e.open_browser(Place::NestedDesktop, true)?;
     let typed = e.path("foot.txt");
@@ -117,6 +118,7 @@ pub fn talking(e: &mut Env, _: &Group) -> Res {
     the_screen_locks(&d)?;
     focus(e, &terminal)?;
     the_key_belongs_to_someone_else(&d)?;
+    another_key_is_chosen(&d)?;
     a_killed_engine_gives_everything_back(&d)
 }
 
@@ -407,6 +409,37 @@ fn the_key_belongs_to_someone_else(d: &Desk) -> Res {
     configure(e, "")?;
     d.until("phím nói sẵn sàng lại", key_is("ready"))?;
     Ok(())
+}
+
+/// Đổi phím trong cài đặt: dùng được ngay, không phải mở lại ứng dụng, và phím cũ trở về với hệ thống.
+fn another_key_is_chosen(d: &Desk) -> Res {
+    let e = d.e;
+    let choose = |key: &str| -> Res {
+        e.write_settings(&json!({"talkKey": key}))?;
+        let reply = e.ask(&json!({"op": "applySettings"}))?;
+        if reply["type"] != "ok" {
+            return Err(reply.to_string().into());
+        }
+        let ready = |s: &Value| s["talkKey"]["shortcut"] == key && key_is("ready")(s);
+        d.until("phím mới sẵn sàng", ready).map(drop)
+    };
+    choose("Ctrl+Alt+K")?;
+    d.received(100)?;
+    let mut wtype = e.cli.command("wtype");
+    wtype.args("-M ctrl -M alt -P k -s 2600 -p k -m alt -m ctrl".split(' '));
+    let mut held = wtype.stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    let mut said = say_aloud(e, 5, 64)?;
+    said.finish()?;
+    held.wait()?;
+    let got = d.received(5000)?;
+    d.keys("-P F9 -p F9")?;
+    let old = d.received(1000)?;
+    e.check(
+        "đổi phím nói lúc đang chạy: phím mới dùng được ngay, F9 trở về với ứng dụng",
+        ends_like(&said.text, got.trim_end()) && old == "\u{1b}[20~" && !d.listening()?,
+        format!("{got:?} | {} | {old:?}", said.text),
+    );
+    choose("F9")
 }
 
 fn a_killed_engine_gives_everything_back(d: &Desk) -> Res {

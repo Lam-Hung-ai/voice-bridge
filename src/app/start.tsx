@@ -1,10 +1,9 @@
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import * as z from "zod";
 import { messages, MessagesContext, type Language } from "../shared/i18n";
-import { call } from "../shared/ipc/client";
+import { followLanguage } from "../shared/ipc/language";
 
-/** Dựng một cửa sổ. Rust chọn ngôn ngữ, để mọi cửa sổ và khay luôn giống nhau. */
+/** Dựng một cửa sổ. Rust chọn ngôn ngữ, để mọi cửa sổ và khay luôn giống nhau, kể cả khi người dùng vừa đổi. */
 export function start(content: ReactNode) {
   const element = document.getElementById("root");
   if (!element) throw new Error("tệp HTML thiếu #root");
@@ -17,7 +16,7 @@ export function start(content: ReactNode) {
       </StrictMode>,
     );
   };
-  call("interface_language", z.enum(["vi", "en"])).then(show, () => {
+  followLanguage(show, () => {
     show("en"); // không hỏi được thì vẫn phải hiện ra
   });
 }

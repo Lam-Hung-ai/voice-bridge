@@ -7,6 +7,7 @@ use crate::desktop::{self, Desktop, UserDesktop};
 use crate::dictation::{Command, Dictation};
 use crate::engine::Engine;
 use crate::notifier;
+use crate::settings;
 use crate::turn::{Fail, object};
 use futures_util::{SinkExt, StreamExt};
 use interprocess::local_socket::ListenerOptions;
@@ -208,6 +209,9 @@ async fn command(engine: Rc<Engine>, dictation: Rc<Dictation>, stream: Stream) {
         (Ok(_), Ok(request)) if request.get("op").is_some_and(|op| op == "talk") => {
             talk(&dictation, &request)
         }
+        (Ok(_), Ok(request)) if request.get("op").is_some_and(|op| op == "applySettings") => {
+            apply_settings(&engine, &dictation).await
+        }
         (Ok(_), Ok(request)) => engine
             .command(request)
             .await
@@ -228,6 +232,25 @@ fn talk(dictation: &Dictation, request: &Object) -> Object {
             object(json!({"type": "ok"}))
         }
         None => Fail::new(ErrorCode::BadCommand, "không có việc này").to_object(),
+    }
+}
+
+/// Lệnh `applySettings`: giao diện vừa ghi tệp cài đặt. Nội dung lấy từ tệp chứ không từ lệnh, để engine nào cũng thấy như nhau.
+async fn apply_settings(engine: &Engine, dictation: &Rc<Dictation>) -> Object {
+    let file = engine.config.settings_file.clone();
+    match spawn_blocking(move || settings::load(&file)).await {
+        Ok(Ok(loaded)) => {
+            dictation.apply(&loaded.settings);
+            object(json!({"type": "ok"}))
+        }
+        Ok(Err(e)) => {
+            Fail::new(ErrorCode::Internal, format!("không đọc được cài đặt: {e}")).to_object()
+        }
+        Err(e) => Fail::new(
+            ErrorCode::Internal,
+            format!("việc đọc cài đặt bị ngắt: {e}"),
+        )
+        .to_object(),
     }
 }
 

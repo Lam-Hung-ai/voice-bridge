@@ -14,8 +14,8 @@ Tệp này là bản tổng quan. Việc cụ thể ở [`sprints/`](sprints/), 
 | [**S1** Lõi Rust](sprints/sprint-1-loi-rust.md) | F9 chạy bằng Rust. Extension đã nộp Store | S0 | Đang làm |
 | [**S2** Ứng dụng tự chạy](sprints/sprint-2-ung-dung-tu-chay.md) | Mở ứng dụng là nói được, không cần tmux | Lõi của S1 | Đang làm: đã vào `main`, chờ dùng thử một ngày |
 | [**S3** Phím và khung nổi](sprints/sprint-3-phim-va-khung-noi.md) | Giữ để nói, chạm hai lần để rảnh tay, `Esc` để hủy, khung sóng âm | Hợp đồng chung của S2 | Đã gộp vào `main`, chờ dùng thử một ngày |
-| [**S4** Không mất câu](sprints/sprint-4-khong-mat-cau.md) | Lịch sử, thử lại, khôi phục sau khi tắt đột ngột | Hợp đồng chung của S2 | Xong mã, chờ dùng thử |
-| [**S5** Nguồn và cài đặt](sprints/sprint-5-nguon-va-cai-dat.md) | Chọn trình duyệt và tài khoản, đổi phím, đổi ngôn ngữ | Hợp đồng chung của S2 | Chưa bắt đầu |
+| [**S4** Không mất câu](sprints/sprint-4-khong-mat-cau.md) | Lịch sử, thử lại, khôi phục sau khi tắt đột ngột | Hợp đồng chung của S2 | Đã gộp vào `main`, chờ dùng thử |
+| [**S5** Nguồn và cài đặt](sprints/sprint-5-nguon-va-cai-dat.md) | Chọn trình duyệt và tài khoản, đổi phím, đổi ngôn ngữ | Hợp đồng chung của S2 | Đang làm |
 | [**S6** Phát hành bản Linux](sprints/sprint-6-phat-hanh-linux.md) | Người lạ tự cài và nói được trong 5 phút. **Công khai cho Omarchy** | S3, S4, S5, Store duyệt | Chưa bắt đầu |
 | [**S7** Windows, macOS](sprints/sprint-7-windows-va-macos.md) | Chạy thật trên hai hệ này | S2 tới S5, có máy | Chờ máy |
 | [**S8** Phát hành rộng](sprints/sprint-8-phat-hanh-rong.md) | **Công khai bản Windows, macOS**, tự cập nhật | S6, S7 | Để sau |
@@ -71,7 +71,8 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 | Phím | Qua bài thử | Qua bài thử | Qua bài thử |
 | Khung nổi, khay | Qua bài thử | Qua bài thử | Qua bài thử |
 | Lịch sử | Qua bài thử | Qua bài thử | Qua bài thử |
-| Màn hình cài đặt | Chưa viết | Chưa viết | Chưa viết |
+| Màn hình cài đặt | Qua bài thử | Qua bài thử | Qua bài thử |
+| Tìm trình duyệt, profile | Qua bài thử | Qua bài thử | Qua bài thử |
 
 **Đạt**: đã chạy thật. **Qua bài thử**: bài thử đạt nhưng **chưa ai dùng thật**. Với Windows, macOS đó chỉ là biên dịch, lint và bài thử đơn vị trên máy của CI; với Linux là cả đường ống trong một Hyprland riêng. Sprint nào đổi mức của một ô thì sửa bảng này trong cùng PR.
 

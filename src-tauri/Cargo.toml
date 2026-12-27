@@ -24,6 +24,7 @@ tauri-plugin-autostart = "2.7.0"
 tauri-plugin-log = "2.10.2"
 tauri-plugin-single-instance = "2.5.5"
 tokio = { workspace = true, features = ["macros", "signal", "sync"] }
+voice-bridge-core.workspace = true
 voice-bridge-engine.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -36,6 +37,7 @@ tauri-nspanel = "2.1.1"
 [dev-dependencies]
 serde_json.workspace = true
 tauri = { version = "2.13.1", features = ["test"] }
+tempfile.workspace = true
 
 [lints]
 workspace = true

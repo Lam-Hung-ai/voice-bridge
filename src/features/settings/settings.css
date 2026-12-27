@@ -1,0 +1,45 @@
+.settings h2 {
+  margin: 1.5rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+.settings .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  min-height: 2.25rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid light-dark(#e5e7eb, #374151);
+}
+
+.settings .value {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.settings .row > p,
+.settings .confirm p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.settings kbd {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid light-dark(#d1d5db, #4b5563);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.settings .confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+}
+
+.settings .danger {
+  color: var(--bad);
+}

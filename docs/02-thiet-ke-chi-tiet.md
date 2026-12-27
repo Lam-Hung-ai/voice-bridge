@@ -22,6 +22,8 @@ Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đ�
 | `crates/native/` | Vài lời gọi hệ điều hành không thư viện an toàn nào có. **Crate duy nhất được dùng `unsafe`** | |
 | `src-tauri/src/overlay.rs`, `src/features/overlay/` | Khung nổi: cửa sổ, và phần vẽ | Ứng dụng desktop |
 | `src/features/history/` | Màn hình lịch sử: sao chép, thử lại, khôi phục | Ứng dụng desktop |
+| `src-tauri/src/preferences.rs`, `src/features/settings/` | Cài đặt: đọc, đổi, ghi tệp, báo engine | Ứng dụng desktop |
+| `crates/engine/src/browsers.rs` | Trình duyệt và profile đang có trên máy, cho cả ba hệ. Chỉ đọc tên profile | Trong ứng dụng, chưa nối vào giao diện |
 | `start.sh` | Dựng `vbctl`, mở tmux hai tab `server`, `test` | |
 | `ext/manifest.json` | MV3. `key` cố định nên ID luôn là `amhcioodpgpempepjkchdoaodfhaedjg` | Chrome |
 | `ext/background.js` | Service worker: định tuyến, kho công thức | Chrome |
@@ -180,6 +182,10 @@ Mẫu trả lời của `status`: `tests/contract/status.json`. Khóa trong kế
 - `{"op": "retryEntry", "entry", "site"?}` nhận dạng lại một câu, trả lời khi đã có kết quả. Chữ mới vào lịch sử, **không dán đi đâu**.
 - Lỗi riêng: `HISTORY_UNAVAILABLE` (không mở được, hoặc đang tắt), `RECORDING_GONE` (bản thu đã quá hạn).
 
+**`applySettings`**: tệp cài đặt vừa đổi, engine đọc lại và dùng ngay. Lệnh không mang theo giá trị nào, nên engine trong ứng dụng hay `vbctl serve` đều thấy như nhau.
+- Đổi phím nói: đang giữ phím cũ thì dừng câu đó và vẫn lấy chữ, trả phím cũ cho hệ thống, rồi mới nghe phím mới. Tin tới muộn từ phím cũ bị bỏ.
+- Đổi thời hạn lịch sử: dọn ngay theo hạn mới. Chọn `nothing` là xóa hết, kể cả câu đang nói (câu đó vẫn ra chữ).
+
 **`watch`** giữ kết nối và gửi trạng thái cho giao diện, mỗi lần đổi một dòng JSON. Mẫu đủ các trường: `tests/contract/engine-state.json`.
 - Mỗi dòng là **cả trạng thái**, không phải phần thay đổi. Bên nhận chậm thì bỏ qua các bản cũ, không làm chậm lượt nói.
 - Đang thu thì gửi mỗi 50 ms, kèm thời gian và độ to giọng (0 tới 1, tiếng ồn nền là 0).
@@ -196,6 +202,8 @@ Mẫu trả lời của `status`: `tests/contract/status.json`. Khóa trong kế
 - **Engine riêng thì tự mở trang**, mặc định Claude và Grok, và đóng các cửa sổ chat khi ứng dụng thoát. Engine của người khác thì để yên.
 
 Giao diện nhận `EngineView`, một trong ba dạng: `starting`, `running {state}`, `stopped {code}`. Mẫu: `tests/contract/engine-view.json`. Lệnh `engine_view` cho giá trị lúc này, sự kiện `engine-view` cho mỗi lần đổi. `tests/contract/error-codes.json` là danh sách mọi mã lỗi, để giao diện không thiếu câu nào.
+
+**Cài đặt** (`src-tauri/src/preferences.rs`): lệnh `preferences` đọc, `change_preferences {kind, value}` đổi **một mục**, sự kiện `preferences` và `interface-language` báo giá trị mới. Trình tự: kiểm giá trị, ghi tệp, báo giao diện và khay, rồi `applySettings`. Giao diện luôn hiện giá trị Rust báo lại, nên ghi hỏng thì ô tự về như cũ. "Khởi động cùng máy" hỏi thẳng hệ điều hành, không chép vào tệp. Engine chưa chạy thì nó tự đọc tệp lúc bật.
 
 ### Server ↔ extension: WebSocket
 Mỗi profile Chrome có extension là **một kết nối riêng**. `State.owner[host]` cho biết kết nối nào giữ tab đó; lệnh chỉ gửi tới kết nối ấy.
