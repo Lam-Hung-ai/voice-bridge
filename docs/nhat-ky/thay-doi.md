@@ -11,3 +11,7 @@ Ghi khi đổi phạm vi, thứ tự, hoặc **thứ sprint khác đang dựa v�
 | TD-S3-02 | 27/12/2026 | `UserDesktop::paste` trả về đã có người đọc hay chưa; thêm `locked`, `prepare_paste`, `leave_clipboard`, `watch_keys`. `desktop::detect()` trên Windows, macOS nay trả về `Portable` | Dán đúng lúc, và nghe phím | S5, S7 |
 | TD-S3-03 | 27/12/2026 | Khuôn dữ liệu trạng thái chuyển từ `src/features/engine-status/` sang `src/shared/ipc/engine-view.ts` | Khung nổi cũng dùng | S4, S5 |
 | TD-S3-04 | 27/12/2026 | Bản Linux cần thêm thư viện hệ thống `gtk-layer-shell` | Khung nổi không giành focus | S6 |
+| TD-S4-01 | 27/12/2026 | Trạng thái engine có thêm `history`; `overlay` có thêm `interrupted`; `notice` có thêm `notSaved`. Lệnh socket mới `history`, `retryEntry`. Mã lỗi mới `HISTORY_UNAVAILABLE`, `RECORDING_GONE` | Màn hình lịch sử và khôi phục | S5 |
+| TD-S4-02 | 27/12/2026 | `Config::with_talk_key` đổi thành `with_settings`: nhận cả phím nói và thời hạn giữ lịch sử. Cài đặt có khóa mới `keepHistory` | Cùng lấy từ một tệp | S5 |
+| TD-S4-03 | 27/12/2026 | `drafts.txt` không còn được ghi; bản nháp vào lịch sử với `kind` là `draft` | L-10 | S6 |
+| TD-S4-04 | 27/12/2026 | Giao diện theo dõi engine bằng `useEngineView()` trong `src/shared/ipc/` | Hai màn hình cùng dùng | S5 |

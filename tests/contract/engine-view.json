@@ -40,6 +40,11 @@
           "kind": "ready"
         }
       },
+      "history": {
+        "keep": "oneDay",
+        "failing": false,
+        "revision": 3
+      },
       "overlay": {
         "kind": "listening",
         "handsFree": false

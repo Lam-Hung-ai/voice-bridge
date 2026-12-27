@@ -1,9 +1,10 @@
 //! Báo trạng thái cho giao diện: gom từ `State`, gửi khi có gì đổi. Không ai nghe thì gần như không tốn gì.
 
 use super::capture::LONGEST_TURN;
-use super::pages::PROTOCOL;
-use super::{Engine, State, flag, text};
+use super::pages::{PROTOCOL, usable};
+use super::{Engine, State, text};
 use crate::Object;
+use crate::history::HistoryState;
 use crate::state::{
     EngineState, ExtensionStatus, FinishedTurn, Outcome, Overlay, ProcessingTurn, RecordingTurn,
     Source, SourceStatus,
@@ -29,6 +30,7 @@ impl Engine {
 
     /// Chạy suốt đời engine.
     pub async fn report_changes(&self) {
+        let mut history = self.history.watch();
         loop {
             let recording = self.state.borrow().recording.is_some();
             let pause = if recording {
@@ -36,8 +38,14 @@ impl Engine {
             } else {
                 WHEN_IDLE
             };
-            let _ = timeout(pause, self.changed.notified()).await;
-            let now = self.state.borrow_mut().report();
+            let _ = timeout(pause, async {
+                tokio::select! {
+                    () = self.changed.notified() => {}
+                    () = next_change(&mut history) => {}
+                }
+            })
+            .await;
+            let now = self.state.borrow_mut().report(self.history.state());
             self.feed.send_if_modified(|old| {
                 let changed = *old != now;
                 if changed {
@@ -49,8 +57,15 @@ impl Engine {
     }
 }
 
+/// Không giữ lịch sử thì không bao giờ có gì đổi.
+async fn next_change(history: &mut watch::Receiver<Option<HistoryState>>) {
+    if history.changed().await.is_err() {
+        std::future::pending().await
+    }
+}
+
 impl State {
-    fn report(&mut self) -> EngineState {
+    fn report(&mut self, history: Option<HistoryState>) -> EngineState {
         self.unfinished.retain(|t| {
             let Some(result) = t.outcome() else {
                 return true;
@@ -97,6 +112,7 @@ impl State {
             processing: processing.map(|t| ProcessingTurn { turn: t.id }),
             last_turn: self.finished.clone(),
             talk_key: self.shown.talk_key.clone(),
+            history,
             overlay,
         }
     }
@@ -115,7 +131,7 @@ impl State {
 fn source((host, tab): &(String, Object)) -> Source {
     let status = if tab.is_empty() {
         SourceStatus::Opening
-    } else if flag(tab, "ready") && !text(tab, "start").is_empty() {
+    } else if usable(tab) {
         SourceStatus::Ready
     } else {
         SourceStatus::NoDictation

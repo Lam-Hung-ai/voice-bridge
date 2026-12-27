@@ -2,6 +2,7 @@
 //!
 //! Không bao giờ có nội dung nói ở đây. Mẫu chung với giao diện: `tests/contract/engine-state.json`.
 
+use crate::history::HistoryState;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -16,6 +17,8 @@ pub struct EngineState {
     pub last_turn: Option<FinishedTurn>,
     /// `None`: engine này không tự nghe phím.
     pub talk_key: Option<TalkKeyState>,
+    /// `None`: engine này không giữ lịch sử.
+    pub history: Option<HistoryState>,
     pub overlay: Overlay,
 }
 
@@ -66,6 +69,8 @@ pub enum Overlay {
     },
     /// Vừa hủy, còn lấy lại được.
     Cancelled,
+    /// Lần trước tắt giữa chừng, còn một câu nói dở. Hỏi người dùng có muốn lấy lại không.
+    Interrupted,
     Failed {
         /// Một mã trong `voice_bridge_core::error_code`.
         code: String,
@@ -85,6 +90,8 @@ pub enum Notice {
     /// Không dán vì cửa sổ đã đổi hoặc màn hình đang khóa; chữ nằm ở clipboard.
     Copied,
     MaybeIncomplete,
+    /// Đã ra chữ, nhưng không ghi được vào lịch sử.
+    NotSaved,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -163,7 +170,7 @@ pub enum Outcome {
 pub enum EngineView {
     Starting,
     Running {
-        state: EngineState,
+        state: Box<EngineState>,
     },
     /// Chưa chạy được, vẫn đang thử lại.
     Stopped {

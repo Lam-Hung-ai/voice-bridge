@@ -30,7 +30,9 @@ pub fn assemble<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         commands::engine_view,
         commands::interface_language,
-        commands::talk
+        commands::talk,
+        commands::history_page,
+        commands::retry_entry
     ])
 }
 
@@ -88,7 +90,7 @@ fn start(app: &App) -> tauri::Result<()> {
     let language = settings
         .language
         .resolve(sys_locale::get_locale().as_deref());
-    let config = Config::from_env().with_talk_key(&settings);
+    let config = Config::from_env().with_settings(&settings);
     let client = Client::new(config.endpoint.clone());
     overlay::build(app.handle())?; // trước engine: phím nói dùng được thì khung nổi cũng phải sẵn sàng
     let (engine, views) = EngineHost::start(config, config::sites_to_open())?;

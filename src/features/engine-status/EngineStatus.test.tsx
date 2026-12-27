@@ -22,6 +22,7 @@ const idle: EngineState = {
   processing: null,
   lastTurn: null,
   talkKey: { shortcut: "F9", status: { kind: "ready" } },
+  history: null,
   overlay: { kind: "hidden" },
 };
 const running = (change: Partial<EngineState>) => ({

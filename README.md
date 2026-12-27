@@ -18,6 +18,7 @@ alias vbctl=$PWD/target/release/vbctl
 vbctl status             # trang nào sẵn sàng
 vbctl retry [trang]      # phát lại lượt vừa nói, khỏi nói lại
 vbctl file mau.m4a grok  # thử bằng file
+vbctl history            # các câu đã nói; history retry <mã>: thử lại một câu
 vbctl stats              # độ trễ thực tế
 vbctl inspect <trang>    # trang có nút gì
 vbctl close              # đóng các cửa sổ chat ẩn
@@ -34,7 +35,7 @@ vbctl                    # toàn bộ lệnh
 - Âm thanh được gửi tới nhà cung cấp trang chat. Không dùng cho nội dung mật. Rủi ro điều khoản: [docs/06-khao-sat.md](docs/06-khao-sat.md), mục 5.
 
 ## Ứng dụng desktop (đang làm)
-Bản Tauri 2 cho mọi người dùng, hiện mới có khung và màn hình trạng thái server. Cần [mise](https://mise.jdx.dev), rustup và [thư viện hệ thống của Tauri](https://v2.tauri.app/start/prerequisites/).
+Bản Tauri 2 cho mọi người dùng: tự nghe phím, có khung nổi và lịch sử; chưa có màn hình cài đặt. Cần [mise](https://mise.jdx.dev), rustup và [thư viện hệ thống của Tauri](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
 mise trust && mise install && pnpm install

@@ -19,12 +19,19 @@ const overlaySchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("processing") }),
   z.strictObject({ kind: z.literal("openingPage"), host: z.string() }),
   z.strictObject({ kind: z.literal("cancelled") }),
+  z.strictObject({ kind: z.literal("interrupted") }),
   z.strictObject({ kind: z.literal("failed"), code: errorCodeSchema, canRetry: z.boolean() }),
   z.strictObject({
     kind: z.literal("notice"),
-    notice: z.enum(["holdToTalk", "copied", "maybeIncomplete"]),
+    notice: z.enum(["holdToTalk", "copied", "maybeIncomplete", "notSaved"]),
   }),
 ]);
+
+const historyStateSchema = z.strictObject({
+  keep: z.enum(["nothing", "oneDay", "fourteenDays", "forever"]),
+  failing: z.boolean(),
+  revision: z.number(),
+});
 
 export const engineStateSchema = z.strictObject({
   extension: z.enum(["disconnected", "outdated", "appOutdated", "needsConsent", "connected"]),
@@ -58,6 +65,7 @@ export const engineStateSchema = z.strictObject({
     })
     .nullable(),
   talkKey: z.strictObject({ shortcut: z.string(), status: keyStatusSchema }).nullable(),
+  history: historyStateSchema.nullable(),
   overlay: overlaySchema,
 });
 
@@ -70,6 +78,7 @@ export const engineViewSchema = z.discriminatedUnion("kind", [
 export type EngineState = z.infer<typeof engineStateSchema>;
 export type EngineView = z.infer<typeof engineViewSchema>;
 export type KeyStatus = z.infer<typeof keyStatusSchema>;
+export type HistoryState = z.infer<typeof historyStateSchema>;
 export type OverlayState = z.infer<typeof overlaySchema>;
 export type Notice = Extract<OverlayState, { kind: "notice" }>["notice"];
 

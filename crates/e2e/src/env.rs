@@ -619,19 +619,34 @@ impl<'a> Env<'a> {
 
     /// Gửi tín hiệu tới engine và đợi nó tắt.
     pub fn stop_daemon(&self, kind: &str) -> Res {
+        self.stop("daemon", kind)
+    }
+
+    /// Như khi người dùng tắt hẳn Chrome.
+    pub fn stop_browser(&self) -> Res {
+        self.stop("chrome", "-KILL")
+    }
+
+    fn stop(&self, name: &str, kind: &str) -> Res {
         let mut procs = lock(&self.shared.procs);
-        let i = procs
-            .iter()
-            .rposition(|(n, _)| *n == "daemon")
-            .ok_or("engine chưa chạy")?;
-        let (_, mut child) = procs.remove(i);
+        let i = procs.iter().rposition(|(n, _)| *n == name);
+        let (_, mut child) = procs.remove(i.ok_or_else(|| format!("{name} chưa chạy"))?);
         drop(procs);
         signal(kind, &format!("-{}", child.id()));
         if wait(&mut child, Duration::from_secs(8)) {
             return Ok(());
         }
         stop_group(&mut child, "-KILL", Duration::from_secs(1));
-        Err(format!("engine không tắt sau 8 giây khi nhận {kind}").into())
+        Err(format!("{name} không tắt sau 8 giây khi nhận {kind}").into())
+    }
+
+    /// Hỏi thẳng engine qua socket, một dòng hỏi và một dòng trả lời.
+    pub fn ask(&self, request: &Value) -> Res<Value> {
+        let mut socket = UnixStream::connect(self.socket())?;
+        writeln!(socket, "{request}")?;
+        let mut line = String::new();
+        BufReader::new(socket).read_line(&mut line)?;
+        Ok(serde_json::from_str(&line)?)
     }
 
     // ---------- trang ----------

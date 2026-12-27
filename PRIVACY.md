@@ -10,12 +10,16 @@ Last updated: 27 December 2026. This policy covers the Voice bridge desktop app 
 
 | Data | Used for | Goes to | Kept |
 |---|---|---|---|
-| Your voice, only while you hold the dictation key, or until you stop hands-free dictation | Turning speech into text | The chat page the app opened: Claude (Anthropic), Grok (xAI), ChatGPT (OpenAI) or Gemini (Google). If one page fails, the same recording may be sent to another of these pages you have open | In the app's memory until the next recording or until the app closes. What the provider keeps is set by their policy |
-| The text the page returns | Typing it where your cursor is | The app and the clipboard on your computer | Not saved to disk |
+| Your voice, only while you hold the dictation key, or until you stop hands-free dictation | Turning speech into text | The chat page the app opened: Claude (Anthropic), Grok (xAI), ChatGPT (OpenAI) or Gemini (Google). If one page fails, the same recording may be sent to another of these pages you have open | On your computer for 1 day, so a failed or unfinished sentence can be tried again. Sentences you cancel are not kept. What the provider keeps is set by their policy |
+| The text the page returns | Typing it where your cursor is | The app, the clipboard, and the history on your computer | On your computer for 14 days, so you can find it again. You can choose 1 day, forever, or to keep nothing |
 | What was on your clipboard | Putting it back after the text is inserted | Stays in the app on your computer | In memory, until something else is copied or the app closes |
-| A draft already in the message box of that chat window | So clearing the box does not lose it | A file on your computer | Until you delete it |
+| A draft already in the message box of that chat window | So clearing the box does not lose it | The history on your computer | As long as your text, 14 days unless you change it |
 | Which buttons the page uses, and how long it takes | Finding the dictation button faster next time | The extension's own storage in your browser | Until you remove the extension |
 | Timings, for example how long a page took to answer. Never what you said | Measuring speed | A file on your computer | Until you delete it |
+
+## History on your computer
+
+Recordings and text are kept only on this computer and are never sent to us or synced. Only your user account can open the files, but they are **not encrypted**: a person or program using your account can read them. Set `"keepHistory": "nothing"` in the settings file to turn history off. That deletes everything already kept, and from then on nothing you say is written to disk, so an unfinished sentence cannot be recovered if the app stops suddenly.
 
 ## What the extension does and does not do
 
@@ -34,7 +38,7 @@ The use of information received from Google APIs will adhere to the [Chrome Web 
 
 ## Deleting your data
 
-Remove the extension to delete what it stored. On Linux, the app's files are in `~/.local/state/voice-bridge`; delete that folder. For what you dictated, use the settings of your account at the chat provider.
+Remove the extension to delete what it stored. On Linux, the app's files are in `~/.local/state/voice-bridge`; what you said is in its `history` folder. Close the app, then delete either one. For what you dictated, use the settings of your account at the chat provider.
 
 ## Changes and contact
 
@@ -52,12 +56,16 @@ Cập nhật: 27/12/2026. Áp dụng cho ứng dụng Voice bridge và tiện í
 
 | Dữ liệu | Để làm gì | Gửi tới | Giữ bao lâu |
 |---|---|---|---|
-| Giọng nói, chỉ khi bạn đang giữ phím nói, hoặc tới khi bạn dừng nói rảnh tay | Chuyển thành chữ | Trang chat do ứng dụng mở: Claude (Anthropic), Grok (xAI), ChatGPT (OpenAI) hoặc Gemini (Google). Một trang lỗi thì cùng bản thu đó có thể được gửi tới trang khác trong số này mà bạn đang mở | Trong bộ nhớ của ứng dụng tới lượt nói sau hoặc tới khi tắt ứng dụng. Nhà cung cấp giữ bao lâu là theo chính sách của họ |
-| Chữ mà trang trả về | Chèn vào chỗ con trỏ | Ứng dụng và clipboard trên máy bạn | Không ghi ra đĩa |
+| Giọng nói, chỉ khi bạn đang giữ phím nói, hoặc tới khi bạn dừng nói rảnh tay | Chuyển thành chữ | Trang chat do ứng dụng mở: Claude (Anthropic), Grok (xAI), ChatGPT (OpenAI) hoặc Gemini (Google). Một trang lỗi thì cùng bản thu đó có thể được gửi tới trang khác trong số này mà bạn đang mở | Trên máy bạn 1 ngày, để thử lại câu bị lỗi hoặc nói dở. Câu bạn đã hủy thì không giữ. Nhà cung cấp giữ bao lâu là theo chính sách của họ |
+| Chữ mà trang trả về | Chèn vào chỗ con trỏ | Ứng dụng, clipboard và lịch sử trên máy bạn | Trên máy bạn 14 ngày, để tìm lại. Bạn chọn được 1 ngày, mãi mãi, hoặc không giữ gì |
 | Nội dung đang có trên clipboard | Trả lại sau khi chèn chữ | Chỉ ở trong ứng dụng trên máy bạn | Trong bộ nhớ, tới khi bạn sao chép thứ khác hoặc tắt ứng dụng |
-| Bản nháp có sẵn trong ô nhập của cửa sổ chat đó | Để khi dọn ô nhập không làm mất | Một tệp trên máy bạn | Tới khi bạn xóa |
+| Bản nháp có sẵn trong ô nhập của cửa sổ chat đó | Để khi dọn ô nhập không làm mất | Lịch sử trên máy bạn | Như chữ của bạn, 14 ngày nếu bạn không đổi |
 | Trang dùng nút nào, mất bao lâu | Lần sau tìm nút đọc chính tả nhanh hơn | Kho riêng của tiện ích trong trình duyệt | Tới khi bạn gỡ tiện ích |
 | Số đo thời gian, ví dụ trang trả lời sau bao lâu. Không bao giờ có nội dung nói | Đo tốc độ | Một tệp trên máy bạn | Tới khi bạn xóa |
+
+## Lịch sử trên máy bạn
+
+Bản thu và chữ chỉ nằm trên máy này, không bao giờ gửi cho chúng tôi hay đồng bộ đi đâu. Chỉ tài khoản của bạn mở được các tệp đó, nhưng chúng **không được mã hóa**: người hoặc chương trình dùng tài khoản của bạn vẫn đọc được. Muốn tắt, đặt `"keepHistory": "nothing"` trong tệp cài đặt. Khi đó mọi thứ đã giữ bị xóa, và từ đó không có gì bạn nói được ghi ra đĩa, nên ứng dụng tắt đột ngột thì không khôi phục được câu đang nói dở.
 
 ## Tiện ích làm gì và không làm gì
 
@@ -76,7 +84,7 @@ Việc dùng thông tin nhận từ API của Google tuân theo [Chính sách d�
 
 ## Xóa dữ liệu
 
-Gỡ tiện ích là xóa hết những gì nó lưu. Trên Linux, tệp của ứng dụng ở `~/.local/state/voice-bridge`; xóa thư mục đó. Những gì bạn đã nói thì xóa trong phần cài đặt tài khoản ở trang chat.
+Gỡ tiện ích là xóa hết những gì nó lưu. Trên Linux, tệp của ứng dụng ở `~/.local/state/voice-bridge`; những gì bạn nói nằm trong thư mục con `history`. Tắt ứng dụng rồi xóa thư mục nào tùy bạn. Những gì bạn đã nói thì xóa trong phần cài đặt tài khoản ở trang chat.
 
 ## Thay đổi và liên hệ
 

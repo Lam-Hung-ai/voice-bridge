@@ -142,6 +142,7 @@ async fn run(server: Server, desktop: Arc<dyn Desktop>, stop: impl Future<Output
     spawn_local(async move { e.report_changes().await });
     log::info!("engine sẵn sàng");
     stop.await;
+    engine.history.flush().await;
     let _ = spawn_blocking(move || user.leave_clipboard()).await; // không trả lại được thì đã ghi nhật ký
     log::info!("engine đã tắt");
 }

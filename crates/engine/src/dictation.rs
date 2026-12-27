@@ -7,6 +7,7 @@ use crate::Object;
 use crate::config;
 use crate::desktop::{KeyWatch, SleepWatch, Tell, UserDesktop, UserEvent, WindowId};
 use crate::engine::Engine;
+use crate::history::EntryId;
 use crate::state::{KeyStatus, Notice, Overlay, TalkKeyState};
 use crate::turn::{Fail, Turn};
 use serde_json::Value;
@@ -27,6 +28,8 @@ const CHECK_SCREEN: Duration = Duration::from_millis(500);
 const SLEPT: Duration = Duration::from_secs(3);
 /// Nhắc "giữ phím để nói" vài lần đầu thôi.
 const HINTS: u32 = 3;
+/// Chờ trang chat sẵn sàng rồi mới hỏi về câu nói dở: hỏi sớm thì bấm cũng chưa làm được gì.
+const CHECK_PAGES: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
@@ -68,6 +71,21 @@ enum Message {
     Command(Command, Instant),
 }
 
+enum Kept {
+    /// Vừa hủy hoặc vừa hỏng, bản thu còn trong bộ nhớ.
+    Turn(Rc<Turn>),
+    /// Lần chạy trước bỏ dở, bản thu nằm trong lịch sử.
+    Entry(EntryId),
+}
+
+/// Chữ ra rồi thì đưa đi đâu.
+enum Destination {
+    /// Vào cửa sổ này nếu người dùng còn ở đó.
+    Window(Option<WindowId>),
+    /// Người dùng có thể đã ở chỗ khác hẳn lúc nói câu này, nên không dán.
+    Clipboard,
+}
+
 pub struct Dictation {
     engine: Rc<Engine>,
     desktop: Arc<dyn UserDesktop>,
@@ -77,8 +95,8 @@ pub struct Dictation {
     key: RefCell<TalkKey>,
     /// Lượt đang nghe do phần này điều khiển.
     current: RefCell<Option<Rc<Turn>>>,
-    /// Câu vừa hủy hoặc hỏng, còn lấy lại được.
-    kept: RefCell<Option<Rc<Turn>>>,
+    /// Câu lấy lại được bằng [`Command::Again`].
+    kept: RefCell<Option<Kept>>,
     /// Lời nhắn đang hiện thì tự hết lúc nào.
     message_until: Cell<Option<Instant>>,
     /// Tăng mỗi lần đổi lời nhắn.
@@ -116,6 +134,7 @@ impl Dictation {
         });
         spawn_local(Rc::clone(&this).run(inbox));
         spawn_local(Rc::clone(&this).listen_to_the_desktop());
+        spawn_local(Rc::clone(&this).offer_recovery());
         this
     }
 
@@ -173,6 +192,9 @@ impl Dictation {
             Message::User(UserEvent::Interrupted) => self.interrupted(),
             Message::User(UserEvent::KeyStatus(status)) => self.show_key(status),
             Message::Command(Command::Again, _) => self.again(),
+            Message::Command(Command::Cancel, _) if self.asking_about_interrupted() => {
+                self.say(Overlay::Hidden, None);
+            }
             Message::Command(command, at) => {
                 self.adopt();
                 self.input(
@@ -224,7 +246,7 @@ impl Dictation {
             Action::Stop { at } => t.end_at(self.origin + at),
             Action::Cancel => {
                 t.cancel();
-                self.kept.replace(Some(t));
+                self.kept.replace(Some(Kept::Turn(t)));
                 self.say(Overlay::Cancelled, Some(5));
             }
             Action::Discard | Action::Start => {
@@ -327,9 +349,17 @@ impl Dictation {
             };
             spawn_blocking(look).await.ok().flatten()
         };
+        self.finish(&t, Destination::Window(target)).await;
+    }
+
+    async fn finish(self: &Rc<Self>, t: &Rc<Turn>, to: Destination) {
         let result = t.result().await;
-        self.deliver(&t, &result, target).await;
+        self.deliver(t, &result, to).await;
         self.count_unfinished(-1);
+        // Có chuyện quan trọng hơn đang hiện thì thôi: cửa sổ chính vẫn ghi rõ là lịch sử đang hỏng.
+        if !t.wait_saved().await && self.shown_message() == Overlay::Hidden {
+            self.notice(Notice::NotSaved);
+        }
     }
 
     /// Hết giờ, hoặc micro hỏng: không ai nhả phím cả, nên phải tự trả chỗ.
@@ -343,7 +373,7 @@ impl Dictation {
         }
     }
 
-    async fn deliver(self: &Rc<Self>, t: &Rc<Turn>, result: &Object, target: Option<WindowId>) {
+    async fn deliver(self: &Rc<Self>, t: &Rc<Turn>, result: &Object, to: Destination) {
         if result.get("type").is_some_and(|kind| kind == "error") {
             let code = result.get("code").and_then(Value::as_str);
             let code = code
@@ -352,7 +382,8 @@ impl Dictation {
             // Im lặng, hoặc chính người dùng hủy: không có gì để báo.
             if !matches!(code, ErrorCode::Cancelled | ErrorCode::NoSpeech) {
                 let can_retry = t.recording.borrow().has_speech();
-                self.kept.replace(can_retry.then(|| Rc::clone(t)));
+                self.kept
+                    .replace(can_retry.then(|| Kept::Turn(Rc::clone(t))));
                 self.say_failed(code, can_retry);
             }
             return;
@@ -364,7 +395,14 @@ impl Dictation {
         let typed = format!("{text}{}", config::suffix());
         let _in_turn = self.pasting.lock().await;
         let desktop = Arc::clone(&self.desktop);
-        let done = spawn_blocking(move || insert(&*desktop, &typed, target.as_ref())).await;
+        let put = move || match to {
+            Destination::Window(target) => insert(&*desktop, &typed, target.as_ref()),
+            Destination::Clipboard => {
+                desktop.copy(&typed)?;
+                Ok(Delivery::CopiedOnly)
+            }
+        };
+        let done = spawn_blocking(put).await;
         match done {
             Ok(Ok(Delivery::Pasted))
                 if result.get("maybeIncomplete") == Some(&Value::Bool(true)) =>
@@ -377,29 +415,66 @@ impl Dictation {
             }
             Ok(Err(e)) => {
                 log::warn!("không đưa được chữ ra ngoài: {e}");
-                self.kept.replace(Some(Rc::clone(t)));
+                self.kept.replace(Some(Kept::Turn(Rc::clone(t))));
                 self.say_failed(e.code, true);
             }
             Err(e) => {
                 log::error!("luồng dán chữ hỏng: {e}");
-                self.kept.replace(Some(Rc::clone(t)));
+                self.kept.replace(Some(Kept::Turn(Rc::clone(t))));
                 self.say_failed(ErrorCode::Internal, true);
             }
         }
     }
 
     fn again(self: &Rc<Self>) {
-        let Some(old) = self.kept.take() else {
-            return;
-        };
-        match self.engine.again(&old, None) {
-            Ok(t) => {
+        match self.kept.take() {
+            Some(Kept::Turn(old)) => match self.engine.again(&old, None) {
+                Ok(t) => {
+                    self.say(Overlay::Hidden, None);
+                    spawn_local(Rc::clone(self).see_through(t));
+                }
+                Err(e) => {
+                    self.kept.replace(Some(Kept::Turn(old)));
+                    self.say_failed(e.code, true);
+                }
+            },
+            Some(Kept::Entry(id)) => {
                 self.say(Overlay::Hidden, None);
-                spawn_local(Rc::clone(self).see_through(t));
+                spawn_local(Rc::clone(self).recover(id));
+            }
+            None => {}
+        }
+    }
+
+    // ---------- câu nói dở từ lần chạy trước ----------
+
+    async fn offer_recovery(self: Rc<Self>) {
+        let id = self.engine.history.interrupted().await;
+        // Người dùng đang bận nói câu khác thì đợi: câu cũ nằm trong lịch sử, không mất đi đâu.
+        while !self.engine.can_dictate()
+            || self.unfinished.get() > 0
+            || self.shown_message() != Overlay::Hidden
+        {
+            sleep(CHECK_PAGES).await;
+        }
+        self.kept.replace(Some(Kept::Entry(id)));
+        self.say(Overlay::Interrupted, Some(20));
+    }
+
+    fn asking_about_interrupted(&self) -> bool {
+        self.shown_message() == Overlay::Interrupted
+    }
+
+    async fn recover(self: Rc<Self>, id: EntryId) {
+        match self.engine.retry_entry(id, None).await {
+            Ok(t) => {
+                self.count_unfinished(1);
+                self.finish(&t, Destination::Clipboard).await;
             }
             Err(e) => {
-                self.kept.replace(Some(old));
-                self.say_failed(e.code, true);
+                let can_retry = e.code != ErrorCode::RecordingGone;
+                self.kept.replace(can_retry.then_some(Kept::Entry(id)));
+                self.say_failed(e.code, can_retry);
             }
         }
     }
@@ -449,6 +524,12 @@ impl Dictation {
 
     fn notice(&self, notice: Notice) {
         self.say(Overlay::Notice { notice }, Some(5));
+    }
+
+    fn shown_message(&self) -> Overlay {
+        let mut message = Overlay::Hidden;
+        self.engine.show(|shown| message.clone_from(&shown.message));
+        message
     }
 
     fn say_failed(&self, code: ErrorCode, can_retry: bool) {

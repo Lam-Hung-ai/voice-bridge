@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
 import { useMessages } from "../../shared/i18n";
-import { followEngine, type EngineState, type EngineView } from "../../shared/ipc/engine-view";
+import type { EngineState, EngineView } from "../../shared/ipc/engine-view";
 import type { ErrorCode } from "../../shared/ipc/error-codes";
+import { useEngineView } from "../../shared/ipc/use-engine-view";
 
 const EXTENSION_PROBLEM: Record<Exclude<EngineState["extension"], "connected">, ErrorCode> = {
   disconnected: "EXTENSION_NOT_CONNECTED",
@@ -12,15 +12,7 @@ const EXTENSION_PROBLEM: Record<Exclude<EngineState["extension"], "connected">, 
 
 export function EngineStatus() {
   const text = useMessages();
-  const [view, setView] = useState<EngineView>({ kind: "starting" });
-
-  useEffect(
-    () =>
-      followEngine(setView, () => {
-        setView({ kind: "stopped", code: "INTERNAL" });
-      }),
-    [],
-  );
+  const view = useEngineView();
 
   return (
     <section aria-label={text.statusLabel}>

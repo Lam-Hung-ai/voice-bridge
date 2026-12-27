@@ -1,6 +1,7 @@
 //! Nơi duy nhất đọc biến môi trường.
 
-use crate::settings::Settings;
+use crate::history;
+use crate::settings::{KeepHistory, Settings};
 use std::env;
 use std::path::{Path, PathBuf};
 use voice_bridge_core::shortcut::Shortcut;
@@ -24,6 +25,8 @@ pub struct Config {
     pub trail_ms: Option<usize>,
     /// Phím nói engine tự nghe. `None`: chỉ nghe lệnh, ví dụ trong bài thử.
     pub talk_key: Option<Shortcut>,
+    /// `None`: engine này không giữ lịch sử và không đụng tới lịch sử có sẵn, ví dụ trong bài thử.
+    pub keep_history: Option<KeepHistory>,
     /// Báo bằng thông báo của hệ thống, khi không có khung nổi.
     pub notify: bool,
 }
@@ -41,17 +44,24 @@ impl Config {
             tail_frames: var("WEBSTT_TAIL").and_then(|v| v.parse().ok()).unwrap_or(2),
             trail_ms: var("WEBSTT_TRAIL").and_then(|v| v.parse().ok()),
             talk_key: None,
+            keep_history: None,
             notify: false,
         }
     }
 
-    /// Nghe phím nói trong cài đặt. `VOICE_BRIDGE_TALK_KEY` thay cho cài đặt; đặt rỗng là không nghe phím nào.
-    pub fn with_talk_key(mut self, settings: &Settings) -> Self {
+    /// Nghe phím nói và giữ lịch sử như người dùng chọn. `VOICE_BRIDGE_TALK_KEY` thay cho phím trong cài đặt; đặt rỗng là
+    /// không nghe phím nào.
+    pub fn with_settings(mut self, settings: &Settings) -> Self {
+        self.keep_history = Some(settings.keep_history);
         self.talk_key = match env::var("VOICE_BRIDGE_TALK_KEY") {
             Err(_) => settings.shortcut(),
             Ok(chosen) => chosen.parse().ok(),
         };
         self
+    }
+
+    pub fn history_dir(&self) -> PathBuf {
+        history::beside_stats(&self.stats)
     }
 
     pub fn windows_file(&self) -> PathBuf {

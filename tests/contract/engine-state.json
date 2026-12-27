@@ -6,6 +6,7 @@
     "processing": null,
     "lastTurn": null,
     "talkKey": null,
+    "history": null,
     "overlay": {
       "kind": "hidden"
     }
@@ -22,6 +23,11 @@
     "processing": null,
     "lastTurn": null,
     "talkKey": null,
+    "history": {
+      "keep": "fourteenDays",
+      "failing": false,
+      "revision": 1
+    },
     "overlay": {
       "kind": "hidden"
     }
@@ -62,6 +68,11 @@
         "kind": "ready"
       }
     },
+    "history": {
+      "keep": "fourteenDays",
+      "failing": false,
+      "revision": 2
+    },
     "overlay": {
       "kind": "listening",
       "handsFree": false
@@ -86,6 +97,11 @@
         "by": "Dictate with web chat (hold)"
       }
     },
+    "history": {
+      "keep": "fourteenDays",
+      "failing": false,
+      "revision": 3
+    },
     "overlay": {
       "kind": "hidden"
     }
@@ -101,6 +117,11 @@
       "status": {
         "kind": "starting"
       }
+    },
+    "history": {
+      "keep": "fourteenDays",
+      "failing": false,
+      "revision": 4
     },
     "overlay": {
       "kind": "hidden"
@@ -128,6 +149,11 @@
         "kind": "ready"
       }
     },
+    "history": {
+      "keep": "fourteenDays",
+      "failing": false,
+      "revision": 5
+    },
     "overlay": {
       "kind": "listening",
       "handsFree": true
@@ -152,6 +178,11 @@
         "kind": "needsPermission"
       }
     },
+    "history": {
+      "keep": "fourteenDays",
+      "failing": false,
+      "revision": 6
+    },
     "overlay": {
       "kind": "processing"
     }
@@ -172,6 +203,11 @@
       "status": {
         "kind": "blocked"
       }
+    },
+    "history": {
+      "keep": "fourteenDays",
+      "failing": false,
+      "revision": 7
     },
     "overlay": {
       "kind": "openingPage",
@@ -195,6 +231,11 @@
         "kind": "lost"
       }
     },
+    "history": {
+      "keep": "fourteenDays",
+      "failing": false,
+      "revision": 8
+    },
     "overlay": {
       "kind": "cancelled"
     }
@@ -215,6 +256,11 @@
       "status": {
         "kind": "unsupported"
       }
+    },
+    "history": {
+      "keep": "fourteenDays",
+      "failing": false,
+      "revision": 9
     },
     "overlay": {
       "kind": "failed",
@@ -239,6 +285,11 @@
         "kind": "ready"
       }
     },
+    "history": {
+      "keep": "fourteenDays",
+      "failing": false,
+      "revision": 10
+    },
     "overlay": {
       "kind": "notice",
       "notice": "holdToTalk"
@@ -260,6 +311,11 @@
       "status": {
         "kind": "ready"
       }
+    },
+    "history": {
+      "keep": "fourteenDays",
+      "failing": false,
+      "revision": 11
     },
     "overlay": {
       "kind": "notice",
@@ -283,9 +339,67 @@
         "kind": "ready"
       }
     },
+    "history": {
+      "keep": "fourteenDays",
+      "failing": false,
+      "revision": 12
+    },
     "overlay": {
       "kind": "notice",
       "notice": "maybeIncomplete"
+    }
+  },
+  {
+    "extension": "connected",
+    "sources": [
+      {
+        "host": "claude.ai",
+        "status": "ready"
+      }
+    ],
+    "recording": null,
+    "processing": null,
+    "lastTurn": null,
+    "talkKey": {
+      "shortcut": "F9",
+      "status": {
+        "kind": "ready"
+      }
+    },
+    "history": {
+      "keep": "nothing",
+      "failing": false,
+      "revision": 0
+    },
+    "overlay": {
+      "kind": "interrupted"
+    }
+  },
+  {
+    "extension": "connected",
+    "sources": [
+      {
+        "host": "claude.ai",
+        "status": "ready"
+      }
+    ],
+    "recording": null,
+    "processing": null,
+    "lastTurn": null,
+    "talkKey": {
+      "shortcut": "F9",
+      "status": {
+        "kind": "ready"
+      }
+    },
+    "history": {
+      "keep": "forever",
+      "failing": true,
+      "revision": 41
+    },
+    "overlay": {
+      "kind": "notice",
+      "notice": "notSaved"
     }
   }
 ]

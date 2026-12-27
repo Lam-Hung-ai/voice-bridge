@@ -148,6 +148,7 @@ async fn follow(client: &Client, view: &watch::Sender<EngineView>) -> Infallible
 async fn read_states(client: &Client, view: &watch::Sender<EngineView>) -> Result<(), ClientError> {
     let mut states = client.watch().await?;
     while let Some(state) = states.next().await? {
+        let state = Box::new(state);
         set(view, EngineView::Running { state });
     }
     Ok(())

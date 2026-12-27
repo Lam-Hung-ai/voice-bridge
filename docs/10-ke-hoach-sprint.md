@@ -13,8 +13,8 @@ Tệp này là bản tổng quan. Việc cụ thể ở [`sprints/`](sprints/), 
 | [**S0** Chốt âm thanh](sprints/sprint-0-chot-am-thanh.md) | Một cách đưa âm thanh cho mọi hệ điều hành | | Chờ Q-01 |
 | [**S1** Lõi Rust](sprints/sprint-1-loi-rust.md) | F9 chạy bằng Rust. Extension đã nộp Store | S0 | Đang làm |
 | [**S2** Ứng dụng tự chạy](sprints/sprint-2-ung-dung-tu-chay.md) | Mở ứng dụng là nói được, không cần tmux | Lõi của S1 | Đang làm: đã vào `main`, chờ dùng thử một ngày |
-| [**S3** Phím và khung nổi](sprints/sprint-3-phim-va-khung-noi.md) | Giữ để nói, chạm hai lần để rảnh tay, `Esc` để hủy, khung sóng âm | Hợp đồng chung của S2 | Đang làm: xong mã, chờ dùng thử một ngày |
-| [**S4** Không mất câu](sprints/sprint-4-khong-mat-cau.md) | Lịch sử, thử lại, khôi phục sau khi tắt đột ngột | Hợp đồng chung của S2 | Chưa bắt đầu |
+| [**S3** Phím và khung nổi](sprints/sprint-3-phim-va-khung-noi.md) | Giữ để nói, chạm hai lần để rảnh tay, `Esc` để hủy, khung sóng âm | Hợp đồng chung của S2 | Đã gộp vào `main`, chờ dùng thử một ngày |
+| [**S4** Không mất câu](sprints/sprint-4-khong-mat-cau.md) | Lịch sử, thử lại, khôi phục sau khi tắt đột ngột | Hợp đồng chung của S2 | Xong mã, chờ dùng thử |
 | [**S5** Nguồn và cài đặt](sprints/sprint-5-nguon-va-cai-dat.md) | Chọn trình duyệt và tài khoản, đổi phím, đổi ngôn ngữ | Hợp đồng chung của S2 | Chưa bắt đầu |
 | [**S6** Phát hành bản Linux](sprints/sprint-6-phat-hanh-linux.md) | Người lạ tự cài và nói được trong 5 phút. **Công khai cho Omarchy** | S3, S4, S5, Store duyệt | Chưa bắt đầu |
 | [**S7** Windows, macOS](sprints/sprint-7-windows-va-macos.md) | Chạy thật trên hai hệ này | S2 tới S5, có máy | Chờ máy |
@@ -44,7 +44,7 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 | `crates/e2e/`, `.github/workflows/` | S1, sau đó S6 |
 | `src-tauri/`, `src/app/`, `src/shared/`, `main.rs`, `server.rs`, `config.rs` | S2 |
 | Trạng thái phím; `dictation.rs`, `UserDesktop` (`desktop/hyprland/`: `user_desktop.rs`, `keys.rs`, `clipboard.rs`; `portable.rs`, `logind.rs`), `crates/native/`; `src/features/overlay/`, `src-tauri/src/overlay.rs` | S3 |
-| `engine/capture.rs`, `crates/engine/src/mic/`, kho lịch sử; `src/features/history/` | S4 |
+| `engine/capture.rs`, `engine/memory.rs`, `crates/engine/src/mic/`, `crates/engine/src/history/`; `src/features/history/` | S4 |
 | `sources.rs`, `engine/pages.rs`, `chat_pages.rs`, `ChatWindows` (`desktop/hyprland/chat_windows.rs`); `src/features/sources/`, `src/features/settings/` | S5 |
 
 **Tệp dùng chung**, sprint nào cũng có lúc phải đụng: `tests/contract/`, `engine/mod.rs`, `engine/drive.rs`, `state.rs`, `error_code.rs`, bảng chữ hai ngôn ngữ, và bốn chỗ khai báo lệnh ở [09](09-khung-ung-dung-desktop.md), mục 2. Sửa những tệp này thì tách thành PR nhỏ, đưa vào `main` trước, và ghi `TD` nếu làm đổi thứ sprint khác đang dựa vào.
@@ -70,7 +70,8 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 | Dán chữ | Đạt | Qua bài thử | Qua bài thử |
 | Phím | Qua bài thử | Qua bài thử | Qua bài thử |
 | Khung nổi, khay | Qua bài thử | Qua bài thử | Qua bài thử |
-| Lịch sử, màn hình cài đặt | Chưa viết | Chưa viết | Chưa viết |
+| Lịch sử | Qua bài thử | Qua bài thử | Qua bài thử |
+| Màn hình cài đặt | Chưa viết | Chưa viết | Chưa viết |
 
 **Đạt**: đã chạy thật. **Qua bài thử**: bài thử đạt nhưng **chưa ai dùng thật**. Với Windows, macOS đó chỉ là biên dịch, lint và bài thử đơn vị trên máy của CI; với Linux là cả đường ống trong một Hyprland riêng. Sprint nào đổi mức của một ô thì sửa bảng này trong cùng PR.
 
@@ -99,7 +100,7 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 | Thu micro | Linux: `pw-record`. Windows, macOS: [`handy-recorder`](https://github.com/handy-computer/handy-recorder) | Trên Linux, thư viện này mất khoảng 340 ms mới có tiếng, `pw-record` 60 ms ([04](04-kinh-nghiem.md)) |
 | Socket nội bộ | `interprocess` | Một cách gọi cho Unix socket và named pipe |
 | WebSocket | `tokio-tungstenite` | Cùng nền Tokio với Tauri |
-| Lịch sử | `rusqlite` | Handy cũng dùng; ít truy vấn nên không cần SQLx |
+| Lịch sử | `rusqlite`, đóng kèm SQLite | Handy cũng dùng; ít truy vấn nên không cần SQLx. Từ Linux, `pnpm rust:portable` lint được cho Windows, macOS nhờ bỏ qua bước biên dịch SQLite (`LIBSQLITE3_SYS_USE_PKG_CONFIG`) |
 | Phím và clipboard trên Linux | `wayland-client` và giao thức gốc | Có giờ của từng phím, và biết ai đọc clipboard. Không cần `ashpd`: nó chỉ bọc quanh cùng giao thức ([04](04-kinh-nghiem.md)) |
 | Biết máy sắp ngủ | `zbus` | Đã có sẵn trong cây thư viện của Tauri |
 | Clipboard, phím dán trên Windows, macOS | `clipboard-rs`, `enigo` | Giữ được chữ, HTML, RTF, ảnh, tệp; API an toàn |

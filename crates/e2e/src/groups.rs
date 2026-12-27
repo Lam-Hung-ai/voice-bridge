@@ -1,6 +1,7 @@
 //! Các nhóm thử. Tên từng phép kiểm giữ đúng như `test/run.py`, để đối chiếu hai bộ thử với nhau.
 
 use crate::env::{EXTENSION, Env, Place, Reply, head, join, tail, wait};
+use crate::history;
 use crate::keys;
 use crate::latency;
 use crate::paste;
@@ -43,7 +44,7 @@ const fn group(
     }
 }
 
-pub const GROUPS: [Group; 20] = [
+pub const GROUPS: [Group; 22] = [
     group(
         "media_recorder",
         "MediaRecorder",
@@ -124,6 +125,12 @@ pub const GROUPS: [Group; 20] = [
         )
     },
     group(
+        "history",
+        "Không mất câu: engine bị giết, Chrome tắt, và chọn không lưu gì",
+        &["ok.d.html?rec=mr&final=300"],
+        history::keeping,
+    ),
+    group(
         "endurance",
         "Lượt ngắn liên tiếp, rò rỉ bộ nhớ và tệp mở",
         &[
@@ -141,6 +148,15 @@ pub const GROUPS: [Group; 20] = [
             "s3.d.html?rec=ws&nghe=tp&interim=1&final=70",
         ],
         stalls,
+    ),
+    group(
+        "first_turn",
+        "Câu đầu tiên sau khi mở trang, lúc trang còn bận",
+        &[
+            "claude.d.html?rec=ws&nghe=tp&pre=90&conn=150&interim=1&final=70",
+            "grok.d.html?rec=ws&pre=130&conn=200&interim=1&final=120",
+        ],
+        first_turn,
     ),
     // Độ trễ của trang theo số đo trên trang thật: docs/05-so-do-do-tre.md
     group(
@@ -426,7 +442,7 @@ fn interruptions(e: &mut Env, _: &Group) -> Res {
 }
 
 /// Ba từ liền nhau của câu đã nói mà có trong nhật ký hay số đo là đã lộ nội dung.
-fn nothing_spoken_is_kept(e: &Env, spoken: &[&str]) -> Res {
+pub fn nothing_spoken_is_kept(e: &Env, spoken: &[&str]) -> Res {
     let mut kept = e.shared.log_of("daemon");
     let stats = std::fs::read_to_string(e.path("stats"))?;
     let turns = stats.lines().count();
@@ -839,7 +855,7 @@ pub struct Speaking {
     lag: f64,
 }
 
-fn speak(e: &Env, words: usize, seed: u64) -> Res<Speaking> {
+pub fn speak(e: &Env, words: usize, seed: u64) -> Res<Speaking> {
     let begun = Instant::now();
     e.cli.run(&["start"])?;
     let lag = seconds(begun) * 1000.0;
@@ -1009,6 +1025,64 @@ fn stalls(e: &mut Env, _: &Group) -> Res {
             format!("{right}/5 sau {LEARNING} lượt học, thiếu {missing} từ, đệm {leads:?}"),
         );
     }
+    Ok(())
+}
+
+// ---------- first_turn ----------
+
+/// Trang vừa mở còn chạy mã khởi động, nên đứng lâu hơn mọi lúc khác, đúng khi tiếng dồn sẵn được đưa vào.
+fn first_turn(e: &mut Env, _: &Group) -> Res {
+    let w = e.path("w.wav");
+    let begun = Instant::now();
+    let (mut turns, mut right, mut torn) = (0, 0, 0);
+    while seconds(begun) < 30.0 {
+        for site in ["claude", "grok"] {
+            let want = sentence(5, &[], turns).write(&w)?.text;
+            let r = e.cli.run(&["file", &w, &format!("{site}.localhost")])?;
+            let details = r.details();
+            let gaps = details["gaps"].as_u64().unwrap_or(0);
+            turns += 1;
+            right += usize::from(r.out == want);
+            torn += usize::from(gaps > 0);
+            if r.out != want || gaps > 0 {
+                e.say(format!(
+                    "    {site}: {} | {want} | hụt {gaps}, đệm {} {}",
+                    r.out,
+                    details["pageBufferMs"],
+                    if r.out.is_empty() { &r.err } else { "" }
+                ));
+            }
+        }
+        e.stop_browser()?;
+        e.open_browser(Place::Virtual, true)?;
+    }
+    e.check(
+        "câu đầu tiên sau khi mở trang: đủ chữ",
+        right as u64 == turns,
+        format!("{right}/{turns} lượt, {torn} lượt hụt tiếng"),
+    );
+    // Đứng một lần giữa câu, lâu hơn lớp đệm dày nhất. Từ dài 140 ms, nghỉ 70 ms: hai lần lệch nhau nửa nhịp thì ít nhất một lần
+    // rơi trúng giữa từ. Rơi vào chỗ nghỉ thì chữ vẫn đúng và không cần phát lại.
+    let mut replays = [0; 2];
+    let (mut right, mut heard) = (0, Vec::new());
+    for after in [500, 605] {
+        for (site, replays) in ["claude", "grok"].into_iter().zip(&mut replays) {
+            e.js(site, &format!("q.after={after};q.stall=600"))?;
+            let want = sentence(10, &[], turns).write(&w)?.text;
+            let r = e.cli.run(&["file", &w, &format!("{site}.localhost")])?;
+            let replayed = r.details()["replayed"] == true;
+            *replays += u32::from(replayed);
+            right += u32::from(r.out == want);
+            heard.push(format!("{site} {after}: {} (phát lại: {replayed})", r.out));
+        }
+        e.stop_browser()?;
+        e.open_browser(Place::Virtual, true)?;
+    }
+    e.check(
+        "trang vừa mở đứng 600 ms giữa câu: phát lại, đủ chữ",
+        right == 4 && replays.iter().all(|n| *n > 0),
+        heard.join(" | "),
+    );
     Ok(())
 }
 

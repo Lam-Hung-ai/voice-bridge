@@ -66,8 +66,8 @@ jobs:
       fail-fast: false
       matrix:
         groups:
-          - stalls claude media_recorder audio_worklet mic consent
-          - interruptions gemini grok broken_pages webrtc
+          - stalls claude media_recorder audio_worklet mic consent history
+          - interruptions gemini grok broken_pages webrtc first_turn
           - end_signal chatgpt endurance restarts locked_audio track_processor
     runs-on: ubuntu-26.04
     timeout-minutes: 20

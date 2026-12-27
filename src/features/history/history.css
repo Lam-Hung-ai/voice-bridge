@@ -1,0 +1,58 @@
+.history h2 {
+  margin: 1.5rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+.history .keeping,
+.history .when {
+  color: var(--muted);
+}
+
+.history li {
+  display: block;
+}
+
+.history li p {
+  margin: 0;
+}
+
+.history .when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  font-size: 0.85rem;
+}
+
+.history .words {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.history .bad {
+  color: var(--bad);
+}
+
+.history .actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.history button {
+  padding: 0.15rem 0.7rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid light-dark(#d1d5db, #4b5563);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.history button:hover:enabled {
+  border-color: currentcolor;
+}
+
+.history button:disabled {
+  color: var(--muted);
+}

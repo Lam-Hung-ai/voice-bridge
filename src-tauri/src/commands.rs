@@ -6,6 +6,7 @@ use tokio::sync::watch;
 use voice_bridge_engine::Fail;
 use voice_bridge_engine::client::Client;
 use voice_bridge_engine::dictation::Command;
+use voice_bridge_engine::history::{EntryId, HistoryPage};
 use voice_bridge_engine::settings::InterfaceLanguage;
 use voice_bridge_engine::state::EngineView;
 
@@ -52,4 +53,20 @@ pub async fn talk(action: TalkAction, client: State<'_, Client>) -> Result<(), C
         TalkAction::Again => Command::Again,
     };
     Ok(client.talk(command).await?)
+}
+
+/// Các câu đã nói, mới nhất trước. `before`: câu cuối của trang trước.
+#[tauri::command]
+pub async fn history_page(
+    before: Option<EntryId>,
+    client: State<'_, Client>,
+) -> Result<HistoryPage, CommandError> {
+    Ok(client.history(before).await?)
+}
+
+/// Xong là khi câu đó đã có chữ, hoặc hỏng hẳn. Chữ mới nằm trong lịch sử, không dán đi đâu.
+#[tauri::command]
+pub async fn retry_entry(entry: EntryId, client: State<'_, Client>) -> Result<(), CommandError> {
+    client.retry_entry(entry, None).await?;
+    Ok(())
 }

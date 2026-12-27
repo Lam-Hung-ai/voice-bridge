@@ -18,6 +18,7 @@ const state = (overlay: OverlayState, change: Partial<EngineState> = {}) => ({
     processing: null,
     lastTurn: null,
     talkKey: null,
+    history: null,
     overlay,
     ...change,
   },
@@ -91,6 +92,7 @@ test("giữ phím thì không có nút; nói rảnh tay thì có hủy và xong"
 
 test.each<[OverlayState, string, string]>([
   [{ kind: "cancelled" }, text.overlay.cancelled, text.overlay.undo],
+  [{ kind: "interrupted" }, text.overlay.interrupted, text.overlay.recover],
   [
     { kind: "failed", code: "PAGE_NOT_RESPONDING", canRetry: true },
     text.errors.PAGE_NOT_RESPONDING,
@@ -103,11 +105,18 @@ test.each<[OverlayState, string, string]>([
   expect(asked).toEqual([["talk", { action: "again" }]]);
 });
 
+test("chưa muốn khôi phục thì gạt câu hỏi đi được", async () => {
+  const asked = show(state({ kind: "interrupted" }));
+  await userEvent.click(await screen.findByRole("button", { name: text.overlay.later }));
+  expect(asked).toEqual([["talk", { action: "cancel" }]]);
+});
+
 test.each<[OverlayState, string]>([
   [{ kind: "processing" }, text.processing],
   [{ kind: "openingPage", host: "claude.ai" }, text.overlay.opening("Claude")],
   [{ kind: "failed", code: "NO_CHAT_PAGE", canRetry: false }, text.errors.NO_CHAT_PAGE],
   [{ kind: "notice", notice: "copied" }, text.overlay.notice.copied],
+  [{ kind: "notice", notice: "notSaved" }, text.overlay.notice.notSaved],
 ])("chỉ báo, không có gì để bấm: %j", async (overlay, shown) => {
   show(state(overlay));
   expect(await screen.findByText(shown)).toBeVisible();

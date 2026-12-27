@@ -2,7 +2,7 @@
 
 Cách chạy, cấu trúc và kiểm tra của ứng dụng Tauri. Làm **cái gì** và vì sao: [08](08-muc-tieu-ung-dung-desktop.md). Chuẩn kỹ thuật đầy đủ: [TAURI2_PRODUCTION_ENGINEERING_GUIDE.md](TAURI2_PRODUCTION_ENGINEERING_GUIDE.md); khung này làm theo mục 16.1 "Giai đoạn khởi tạo" của tài liệu đó.
 
-**Hiện có:** engine chạy ngay trong ứng dụng, phím nói riêng, khung nổi, biểu tượng ở khay, khởi động cùng máy, chỉ một bản chạy, và một cửa sổ báo engine, tiện ích, phím nói, từng trang chat có sẵn sàng không, bằng tiếng Việt hoặc tiếng Anh. Chưa có lịch sử, màn hình cài đặt.
+**Hiện có:** engine chạy ngay trong ứng dụng, phím nói riêng, khung nổi, biểu tượng ở khay, khởi động cùng máy, chỉ một bản chạy, và một cửa sổ báo engine, tiện ích, phím nói, từng trang chat có sẵn sàng không, cùng lịch sử các câu đã nói, bằng tiếng Việt hoặc tiếng Anh. Chưa có màn hình cài đặt.
 
 ## 1. Lệnh
 

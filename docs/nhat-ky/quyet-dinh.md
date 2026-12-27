@@ -20,10 +20,14 @@ Quyết định trước ngày 27/12/2026 nằm ở [08](../08-muc-tieu-ung-dung
 | QD-12 | 27/12/2026 | Biểu tượng là cây cầu treo với sóng giọng nói, dùng chung cho ứng dụng và extension | Người dùng yêu cầu có cây cầu | Chốt |
 | QD-13 | 27/12/2026 | Từ sprint 2, mọi tên trong mã là tiếng Anh chuẩn; tài liệu viết tiếng Việt với thuật ngữ chuyên ngành tiếng Anh. Chi tiết: `AGENTS.md`, luật 15 | Người dùng yêu cầu | Chốt |
 | QD-14 | 27/12/2026 | Khóa JSON của engine, extension và số đo đổi hết sang tiếng Anh; bản Rust và bản Python không gọi chéo được nữa | Người dùng trả lời Q-06. Chưa yêu cầu xóa bản Python, nên nó vẫn được giữ | Chốt |
+| QD-15 | 27/12/2026 | CI đạt hết thì agent tự gộp PR rồi làm tiếp sprint sau. Chất lượng hơn số lượng: sai thì sửa, không lách bài thử | Người dùng yêu cầu | Chốt |
 | QD-S3-01 | 27/12/2026 | Trên Hyprland nghe phím bằng giao thức gốc `hyprland_global_shortcuts_v1`, không dùng `ashpd` | Cổng `GlobalShortcuts` chỉ bọc quanh đúng giao thức này mà vẫn không tự gán phím. Đi thẳng thì ít thư viện hơn và có giờ của từng phím. KDE, GNOME làm sau sẽ cần cổng | Đề xuất |
 | QD-S3-02 | 27/12/2026 | Không giành phím người dùng đã gán; nói rõ ai đang giữ và tự nhận khi phím được thả ra | Lặng lẽ đè lên phím của người khác là hỏng thứ họ đang dùng | Đề xuất |
 | QD-S3-03 | 27/12/2026 | Windows, macOS giữ chữ trên clipboard 2 giây cố định, thay vì chép cơ chế `paste_tx` của Handy | Chromium luôn dò trước, nên biết lúc đọc rồi vẫn phải đợi chừng ấy. Đổi lại bớt khoảng 600 dòng `unsafe` không ai chạy thử được bây giờ. Thiếu: không biết khi nào không có ô nhận chữ. S7 xét lại trên máy thật | Đề xuất |
 | QD-S3-04 | 27/12/2026 | `unsafe` chỉ được có trong `crates/native` | Lớp nổi GTK và vài câu hỏi với Windows, macOS không có thư viện an toàn nào; các crate khác vẫn cấm hẳn | Đề xuất |
+| QD-S4-01 | 27/12/2026 | Khôi phục câu nói dở thì để chữ ở clipboard, không tự dán. Thử lại từ màn hình lịch sử thì chỉ cập nhật chữ ở đó | Lúc bấm, người dùng có thể đang ở cửa sổ khác lúc nói. Dán nhầm tệ hơn phải bấm dán | Đề xuất |
+| QD-S4-02 | 27/12/2026 | Câu đã hủy và cú chạm nhầm thì không giữ lại gì. Chỉ còn trong bộ nhớ để hoàn tác | Hủy là người dùng nói không muốn câu đó | Đề xuất |
+| QD-S4-03 | 27/12/2026 | Câu chưa có chữ hết hạn cùng lúc với âm thanh của nó: 1 ngày | Hết âm thanh thì không thử lại được nữa, giữ dòng đó chỉ thêm rối | Đề xuất |
 
 ## Câu hỏi chờ người dùng
 
@@ -36,3 +40,4 @@ Quyết định trước ngày 27/12/2026 nằm ở [08](../08-muc-tieu-ung-dung
 | Q-05 | S8, macOS | Có mở tài khoản Apple Developer (trả phí hằng năm) không? | Quyết khi S7 đạt trên máy Mac. Không có thì macOS cảnh báo khi mở ứng dụng | |
 | Q-06 | S2-RUST-09, phần khóa JSON | Đổi khóa JSON của engine sang tiếng Anh thì bản Python dự phòng không gọi chéo với bản Rust được nữa. Có đổi không? | Đổi | Đổi luôn (QD-14) |
 | Q-07 | Không chặn gì | Xóa bản Python dự phòng (`daemon.py`, `webstt.py`, `test/run.py`, `test/server.py`) khi nào? | Sau khi dùng ứng dụng ổn một ngày | |
+| Q-08 | S5, màn hình lịch sử | Có thêm nút xóa **từng câu** trong lịch sử không? Kế hoạch chưa có; nay muốn xóa một câu lỡ nói ra điều riêng tư thì phải đợi hết hạn hoặc xóa hết | Có, một nút cho mỗi câu | |

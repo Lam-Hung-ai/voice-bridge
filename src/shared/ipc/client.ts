@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as z from "zod";
+import { errorCodeSchema, type ErrorCode } from "./error-codes";
 
 // CSP của ứng dụng cấm eval; không có dòng này zod vẫn thử tạo mã lúc chạy và bị báo vi phạm.
 z.config({ jitless: true });
@@ -8,6 +9,14 @@ z.config({ jitless: true });
 /** Rust và giao diện không khớp nhau. Người dùng không tự sửa được, đây là lỗi của ứng dụng. */
 export class IpcError extends Error {
   override readonly name = "IpcError";
+}
+
+const refusalSchema = z.object({ code: errorCodeSchema });
+
+/** Mã lỗi Rust trả về cho một lệnh. Lỗi khác thì coi là lỗi của ứng dụng. */
+export function errorCodeOf(error: unknown): ErrorCode {
+  const refusal = refusalSchema.safeParse(error instanceof IpcError ? error.cause : undefined);
+  return refusal.success ? refusal.data.code : "INTERNAL";
 }
 
 function check<T>(raw: unknown, schema: z.ZodType<T>, from: string): T {

@@ -5,12 +5,15 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::path::Path;
 use std::process::ExitCode;
+use std::time::{SystemTime, UNIX_EPOCH};
 use voice_bridge_core::error_code::ErrorCode;
+use voice_bridge_engine::Fail;
 use voice_bridge_engine::chat_pages::{ChatPages, Progress};
 use voice_bridge_engine::client::Client;
 use voice_bridge_engine::config::{self, Config};
 use voice_bridge_engine::desktop;
 use voice_bridge_engine::dictation::{self, Command, Delivery};
+use voice_bridge_engine::history::EntryContent;
 use voice_bridge_engine::settings;
 
 const HELP: &str = "\
@@ -28,6 +31,8 @@ vbctl: nói -> web chat -> chữ.
   vbctl cancel                  bỏ lượt đang nói
   vbctl retry [site]            phát lại lượt vừa nói (khi trang lỗi, hoặc để thử trang khác)
   vbctl last                    in lại kết quả gần nhất
+  vbctl history                 các câu gần đây: mã, bao nhiêu phút trước, còn bản thu không, chữ
+  vbctl history retry <mã> [site]   thử lại một câu trong lịch sử
   vbctl stats                   độ trễ các lượt đã nói, theo trang
   vbctl file <audio> [site]     phát file thay cho micro
   vbctl learn <site> [audio]    dạy công thức: bạn tự bấm nút mic trên trang
@@ -98,6 +103,14 @@ async fn run(args: &[&str]) -> Outcome {
             println!("{done}");
             Ok(())
         }
+        ["history"] => history().await,
+        ["history", "retry", entry, site @ ..] => {
+            let entry = entry.parse().map_err(|_| "mã của câu phải là một số")?;
+            let client = Client::from_env();
+            let reply = client.retry_entry(entry, site.first().copied()).await;
+            print_reply("retry", &reply.map_err(explain)?);
+            Ok(())
+        }
         [action @ ("press" | "release" | "toggle" | "finish" | "again")] => talk(action).await,
         ["file", file, site @ ..] => show("file", site.first().copied(), Some(file)).await,
         ["trace", file, site] => show("trace", Some(site), Some(file)).await,
@@ -137,15 +150,24 @@ async fn show(op: &str, site: Option<&str>, file: Option<&str>) -> Outcome {
         return Err(format!("không có file {f}").into());
     }
     let reply = Client::from_env().ask(op, site, file.as_deref()).await;
-    let reply = reply.map_err(|e| match e.code {
+    print_reply(op, &reply.map_err(explain)?);
+    Ok(())
+}
+
+fn explain(e: Fail) -> String {
+    match e.code {
         ErrorCode::EngineNotRunning => e.to_string(),
         _ => format!("lỗi: {e}"),
-    })?;
+    }
+}
+
+/// Chữ ra stdout, số đo ra stderr.
+fn print_reply(op: &str, reply: &Value) {
     if let Some(text) = reply["text"].as_str() {
         println!("{text}");
     }
     if matches!(op, "inspect" | "forget" | "start") {
-        return Ok(());
+        return;
     }
     let details: Map<String, Value> = reply
         .as_object()
@@ -164,6 +186,27 @@ async fn show(op: &str, site: Option<&str>, file: Option<&str>) -> Outcome {
         println!("{details}");
     } else {
         eprintln!("{details}");
+    }
+}
+
+async fn history() -> Outcome {
+    let page = Client::from_env().history(None).await.map_err(explain)?;
+    let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64;
+    for entry in &page.entries {
+        let minutes = now.saturating_sub(entry.at) / 60_000;
+        let audio = entry
+            .audio_seconds
+            .map_or("-".to_owned(), |s| format!("{s:.1}s"));
+        let content = match &entry.content {
+            EntryContent::Spoken { text, .. } => text.clone(),
+            EntryContent::Failed { code } => format!("[{code}]"),
+            EntryContent::Interrupted => "[bỏ dở]".to_owned(),
+            EntryContent::Draft { text, host } => format!("[nháp ở {host}] {text}"),
+        };
+        println!("{}  {minutes}p  {audio}  {content}", entry.id);
+    }
+    if page.more {
+        println!("(còn câu cũ hơn)");
     }
     Ok(())
 }
@@ -209,7 +252,7 @@ fn serve_config() -> std::io::Result<Config> {
     let settings = settings::load(&config::settings_file())?.settings;
     Ok(Config {
         notify: true,
-        ..Config::from_env().with_talk_key(&settings)
+        ..Config::from_env().with_settings(&settings)
     })
 }
 
@@ -243,8 +286,8 @@ fn stats_table(rows: &str) -> String {
     }
     let head: String = COLUMNS.iter().map(|(c, _)| format!("{c:>15}")).collect();
     let mut table = format!(
-        "{:<20}{:>5}  {head}   (ms, trung vị/p95)\n",
-        "trang", "lượt"
+        "{:<20}{:>5}{:>5}  {head}   (hụt: số lượt trang hết tiếng để nghe giữa câu; còn lại là ms, trung vị/p95)\n",
+        "trang", "lượt", "hụt"
     );
     for (site, rows) in by_site {
         let cells: String = COLUMNS
@@ -260,7 +303,8 @@ fn stats_table(rows: &str) -> String {
                 format!("{cell:>15}")
             })
             .collect();
-        table += &format!("{site:<20}{:>5}  {cells}\n", rows.len());
+        let torn = rows.iter().filter(|r| r["gaps"].as_u64() > Some(0));
+        table += &format!("{site:<20}{:>5}{:>5}  {cells}\n", rows.len(), torn.count());
     }
     table
 }
@@ -274,7 +318,7 @@ mod tests {
     fn stats_from_before_the_renaming_still_count() {
         let rows = r#"
             {"trang":"claude.ai","ms":{"tong":500,"mo_mic":180,"trang_xu_ly":280}}
-            {"host":"claude.ai","ms":{"total":700,"micOpen":200,"pageProcessing":300}}
+            {"host":"claude.ai","gaps":2,"ms":{"total":700,"micOpen":200,"pageProcessing":300}}
             {"host":"claude.ai","ms":{"total":600,"micOpen":null,"trang_xu_ly":290}}
             không phải JSON"#;
         let table = stats_table(rows);
@@ -286,6 +330,7 @@ mod tests {
             [
                 "claude.ai",
                 "3",
+                "1",
                 dash,
                 "200/200",
                 dash,

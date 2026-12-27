@@ -28,13 +28,14 @@ Tên khóa đổi sang tiếng Anh ngày 27/12/2026. **Các bảng đo từ mụ
 | `total` | `tong` | Nhả phím tới lúc có chữ |
 | `settledBy` | `chot` | Trả chữ nhờ `endSignal` (tin báo hết chữ) hay `stillText` (chữ đứng yên) |
 | `noiseVoiceLevels` | `nen_giong` | Độ to của nền và của giọng |
-| `gaps`, `quietGaps` | `hut_tieng`, `hut_luc_im` | Số lần thiếu âm thanh: giữa lúc nói (phải là 0), lúc im (vô hại) |
+| `gaps`, `quietGaps` | `hut_tieng`, `hut_luc_im` | Số lần thiếu âm thanh: giữa lúc nói (phải là 0), lúc im (vô hại). `gaps` có trong `turns.jsonl` từ 27/12/2026; cột "hụt" của `vbctl stats` đếm số lượt bị |
 | `pageBufferMs`, `targetBufferMs` | `dem_trang_ms`, `dem_dat_ms` | Đệm trong trang: thấp nhất và cao nhất; mức muốn có |
 | `skippedSilenceMs` | `bo_im_lang_ms` | Im lặng đã bỏ bớt |
 | `charsPerSecond` | `nhip`, `nhip_chu` | Ký tự trên giây có tiếng |
 | `segments` | `so_doan` | Số lần trang phải mở micro |
 | `recordedSeconds` | `giay_noi` | Bản thu dài bao nhiêu giây |
 | `host`, `failover` | `trang`, `chuyen_trang` | Trang đã trả chữ; đã chuyển từ trang nào sang trang nào |
+| `replayed` | Mới | Câu đầu sau khi mở trang bị hụt tiếng nên đã phát lại một lần. Có trong `turns.jsonl` |
 | `maybeIncomplete`, `lateText`, `warnings` | `nghi_thieu`, `text_muon`, `canh_bao` | Nghi thiếu chữ; chữ ra thêm sau khi đã trả; cảnh báo lúc thu |
 | `unlockedBy` | `mo_khoa` | Cách mở khóa âm thanh của trang |
 | `time` | `luc` | Giờ Unix, chỉ có trong `turns.jsonl` |

@@ -1,15 +1,13 @@
 //! Trang chat và extension: kết nối nào giữ trang nào, trang nào dùng được, chọn trang cho một lượt.
 
-use super::{Engine, number, private_append, text, within};
+use super::{Engine, flag, number, text, within};
 use crate::Object;
-use crate::config::DRAFTS;
 use crate::turn::Fail;
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::io::Write;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::spawn_blocking;
 use tokio::time::timeout;
@@ -18,6 +16,11 @@ use voice_bridge_core::sources::{COOLDOWN, Candidate, host_of, plan};
 
 /// Phiên bản giao thức với extension. Chỉ tăng khi đổi theo cách làm bản cũ hỏng; phiên bản extension thì đổi tự do.
 pub(super) const PROTOCOL: u64 = 1;
+
+/// Trang có ô nhập và nút đọc chính tả.
+pub(super) fn usable(tab: &Object) -> bool {
+    flag(tab, "ready") && !text(tab, "start").is_empty()
+}
 
 impl Engine {
     pub fn connected(&self, tx: UnboundedSender<String>) -> u64 {
@@ -164,12 +167,12 @@ impl Engine {
 
     /// Chữ người dùng gõ dở trong ô nhập của trang chat: lưu lại trước khi trang dọn ô đó.
     fn save_draft(&self, host: &str, draft: &str) {
-        let path = self.config.stats.with_file_name(DRAFTS);
-        let written = private_append(&path).and_then(|mut f| writeln!(f, "--- {host}\n{draft}"));
-        match written {
-            Ok(()) => log::info!("ô nhập có sẵn chữ, đã sao lưu vào {}", path.display()),
-            Err(e) => log::warn!("không sao lưu được chữ có sẵn trong ô nhập: {e}"),
-        }
+        let id = {
+            let mut s = self.state.borrow_mut();
+            s.seq += 1;
+            s.seq
+        };
+        self.history.draft(id, SystemTime::now(), host, draft);
     }
 
     /// Phím thật từ hệ điều hành vào cửa sổ ẩn, khi trang bỏ qua cú bấm do mã tạo.
@@ -212,6 +215,12 @@ impl Engine {
         })
         .await;
         there()
+    }
+
+    /// Có trang nhận được lời nói ngay lúc này.
+    pub fn can_dictate(&self) -> bool {
+        let some_page = self.state.borrow().tabs.iter().any(|(_, tab)| usable(tab));
+        some_page && self.plan(None).is_ok()
     }
 
     pub(super) fn plan(&self, site: Option<&str>) -> Result<Vec<String>, Fail> {

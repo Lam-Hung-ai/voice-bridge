@@ -19,6 +19,7 @@ fn size_of(overlay: &Overlay) -> Option<(i32, i32)> {
         Overlay::Listening { hands_free: true } => (230, 44),
         Overlay::Processing | Overlay::OpeningPage { .. } => (250, 44),
         Overlay::Cancelled => (220, 44),
+        Overlay::Interrupted => (390, 44),
         Overlay::Failed { .. } => (480, 64), // câu báo lỗi có thể dài hai dòng
         Overlay::Notice { .. } => (290, 44),
     })

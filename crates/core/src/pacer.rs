@@ -10,6 +10,8 @@ const MS: f64 = FRAME_MS as f64;
 const FIRST_WANT: f64 = 100.0;
 /// Đệm mỏng nhất cho khung đầu tiên. Phải khớp với `play` trong ext/page.js: mỏng hơn thì lượt đầu trên trang vừa mở bị đứt giữa từ.
 const THINNEST: f64 = 60.0;
+/// Trang nhận trước được nhiều nhất chừng này; `ROOM` trong ext/page.js.
+const THICKEST: f64 = 240.0;
 /// Luôn chừa chừng này khung lặng trước âm kế tiếp: phụ âm đầu có thể nhỏ hơn ngưỡng.
 const LEAD_IN: usize = 3;
 /// Khoảng lặng giữa hai câu không bị rút ngắn dưới chừng này khung, để trang còn nhận ra ranh giới câu.
@@ -57,6 +59,8 @@ pub struct PacerStats {
 
 pub struct Pacer {
     pos: usize,
+    /// Đệm không bao giờ mỏng hơn chừng này, dù trang nói cần ít hơn.
+    least: f64,
     tail: f64,
     quiet: usize,
     first: bool,
@@ -76,6 +80,7 @@ impl Pacer {
     pub fn new(tail_frames: usize, trail_ms: usize) -> Self {
         Self {
             pos: 0,
+            least: 0.0,
             tail: tail_frames.max((trail_ms / FRAME_MS).saturating_sub(HANG)) as f64,
             quiet: SHORTEST_PAUSE, // im lặng trước câu đầu thì bỏ được ngay
             first: true,
@@ -89,6 +94,13 @@ impl Pacer {
                 ..PacerStats::default()
             },
         }
+    }
+
+    /// Trang vừa mở, chưa qua lượt nào: nó còn chạy mã khởi động nên đứng lâu hơn mọi lúc khác, mà chưa kịp học là mình bận
+    /// cỡ nào. Giữ đệm dày nhất cho lượt này; chữ ra chậm hơn khoảng 0,1 giây, đổi lại không đứt từ.
+    pub fn for_fresh_page(mut self) -> Self {
+        self.least = THICKEST;
+        self
     }
 
     pub fn pos(&self) -> usize {
@@ -109,7 +121,7 @@ impl Pacer {
             }
             let lead = self.lead(now);
             // Tiếng chưa gửi cũng là đệm: trễ bao nhiêu là tính cả hai.
-            let late = lead + behind as f64 * MS > self.stats.want + SLACK;
+            let late = lead + behind as f64 * MS > self.want() + SLACK;
             if late && self.spare(rec, behind) {
                 if behind > LEAD_IN {
                     self.skip();
@@ -117,7 +129,7 @@ impl Pacer {
                 }
                 return None; // để đệm trong trang vơi bớt; có tiếng là gửi ngay
             }
-            if lead >= self.stats.want {
+            if lead >= self.want() {
                 return None;
             }
             return Some(self.send(rec, now, behind));
@@ -143,11 +155,17 @@ impl Pacer {
     }
 
     fn send(&mut self, rec: &Recording, now: f64, behind: usize) -> Send {
+        // Tiếng đang chờ đi thành nhiều tin riêng. Trang vừa mở có thể đứng ngay sau tin đầu, nên đừng để nó coi chỗ đó là đệm.
+        let arrives_at_once = self.least < THICKEST;
         let send = Send {
             seq: self.frame_at.len(),
             frame: self.pos,
             first: std::mem::take(&mut self.first),
-            waiting_ms: (behind - 1) * FRAME_MS,
+            waiting_ms: if arrives_at_once {
+                (behind - 1) * FRAME_MS
+            } else {
+                0
+            },
         };
         self.sent_at.truncate(self.pos);
         self.sent_at.push(send.seq);
@@ -163,6 +181,10 @@ impl Pacer {
             self.clock = Some((send.seq as f64 - lead / MS, now));
         }
         send
+    }
+
+    fn want(&self) -> f64 {
+        self.stats.want.max(self.least)
     }
 
     /// Trang đang có sẵn bao nhiêu ms chưa phát.
