@@ -32,6 +32,7 @@ pnpm build && cargo e2e --app [nhóm...]  # cùng bộ thử, với engine chạ
 cargo e2e --exe webstt.py [nhóm...]   # cùng bộ thử, cho bản Python dự phòng; chỉ cần khi sửa ext/ hoặc chính nó
 pnpm tauri dev                        # ứng dụng desktop
 pnpm verify                           # mọi kiểm tra của ứng dụng desktop, giống CI
+pnpm rust:chat-windows                # chỉ Windows, macOS: cửa sổ chat với trình duyệt thật; CI chạy trên máy của hai hệ đó
 ```
 
 ## Quy tắc

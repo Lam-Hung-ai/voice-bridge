@@ -45,7 +45,7 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 | `src-tauri/`, `src/app/`, `src/shared/`, `main.rs`, `server.rs`, `config.rs` | S2 |
 | Trạng thái phím; `dictation.rs`, `UserDesktop` (`desktop/hyprland/`: `user_desktop.rs`, `keys.rs`, `clipboard.rs`; `portable.rs`, `logind.rs`), `crates/native/`; `src/features/overlay/`, `src-tauri/src/overlay.rs` | S3 |
 | `engine/capture.rs`, `engine/memory.rs`, `crates/engine/src/mic/`, `crates/engine/src/history/`; `src/features/history/` | S4 |
-| `sources.rs`, `engine/pages.rs`, `chat_pages.rs`, `ChatWindows` (`desktop/hyprland/chat_windows.rs`); `src/features/sources/`, `src/features/settings/` | S5 |
+| `sources.rs`, `engine/pages.rs`, `chat_pages.rs`, `ChatWindows` (`desktop/hyprland/chat_windows.rs`, `desktop/portable/chat_windows.rs`); `src/features/sources/`, `src/features/settings/` | S5 |
 
 **Tệp dùng chung**, sprint nào cũng có lúc phải đụng: `tests/contract/`, `engine/mod.rs`, `engine/drive.rs`, `state.rs`, `error_code.rs`, bảng chữ hai ngôn ngữ, và bốn chỗ khai báo lệnh ở [09](09-khung-ung-dung-desktop.md), mục 2. Sửa những tệp này thì tách thành PR nhỏ, đưa vào `main` trước, và ghi `TD` nếu làm đổi thứ sprint khác đang dựa vào.
 
@@ -66,7 +66,7 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 | Thu micro | Đạt | Qua bài thử | Qua bài thử |
 | Nói chuyện giữa ứng dụng và engine | Đạt | Qua bài thử | Qua bài thử |
 | Vỏ Tauri | Qua bài thử | Qua bài thử | Qua bài thử |
-| Mở và ẩn cửa sổ chat | Đạt | Chưa viết | Chưa viết |
+| Mở và ẩn cửa sổ chat | Đạt | Qua bài thử, trình duyệt thật | Qua bài thử, trình duyệt thật |
 | Dán chữ | Đạt | Qua bài thử | Qua bài thử |
 | Phím | Qua bài thử | Qua bài thử | Qua bài thử |
 | Khung nổi, khay | Qua bài thử | Qua bài thử | Qua bài thử |

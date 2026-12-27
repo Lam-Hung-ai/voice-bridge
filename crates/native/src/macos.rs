@@ -4,8 +4,13 @@ use objc2_app_kit::NSWorkspace;
 use objc2_core_foundation::{CFBoolean, CFDictionary, CFNumber, CFString, CFType};
 use objc2_core_graphics::CGSessionCopyCurrentDictionary;
 
-/// Số tiến trình của ứng dụng đang ở trên cùng. macOS không cho biết cửa sổ nào khi chưa có thêm quyền.
+/// Số tiến trình của ứng dụng đang ở trên cùng.
+///
+/// `NSWorkspace` chỉ cập nhật khi luồng chính đang chạy vòng lặp của macOS, mà `vbctl serve` thì không. Nên hỏi qua quyền Trợ năng trước.
 pub fn active_app() -> Option<i32> {
+    if let Some((pid, _)) = crate::chat_windows::front_application() {
+        return Some(pid);
+    }
     let front = NSWorkspace::sharedWorkspace().frontmostApplication()?;
     Some(front.processIdentifier())
 }

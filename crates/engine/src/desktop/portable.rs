@@ -3,9 +3,9 @@
 //! Dán ở đây giữ chữ trên clipboard một khoảng cố định rồi mới trả nội dung cũ, thay vì đợi báo có người đọc như trên Linux.
 //! Chromium luôn dò trước rồi mới đọc thật, nên có biết lúc đọc thì vẫn phải đợi thêm chừng ấy (docs/04, mục "Dán chữ").
 
-use super::{
-    ChatWindow, ChatWindows, DesktopError, KeyWatch, Result, Tell, UserDesktop, UserEvent, WindowId,
-};
+mod chat_windows;
+
+use super::{DesktopError, KeyWatch, Result, Tell, UserDesktop, UserEvent, WindowId};
 use crate::state::KeyStatus;
 use clipboard_rs::{Clipboard, ClipboardContent, ClipboardContext, ContentFormat};
 use enigo::{Direction, Enigo, Key, Keyboard, Settings};
@@ -43,6 +43,8 @@ fn lock<T>(slot: &Mutex<T>) -> MutexGuard<'_, T> {
 #[derive(Default)]
 pub struct Portable {
     pending: Arc<Mutex<Option<Pending>>>,
+    /// Các cửa sổ chat mà chính người dùng đã bấm để xem, nên không ẩn lại nữa. Xem `chat_windows`.
+    wanted: Arc<Mutex<HashSet<WindowId>>>,
 }
 
 /// Chữ đang nằm trên clipboard để ứng dụng đích đọc.
@@ -302,32 +304,6 @@ fn tell_key(
         tell(UserEvent::Release { at });
     } else if event.is_key_down && matches(cancel, event) && lock(held).contains(&cancel) {
         tell(UserEvent::Cancel { at });
-    }
-}
-
-// ---------- cửa sổ chat: chưa làm, xem docs/10, mục 3 ----------
-
-impl ChatWindows for Portable {
-    fn press_key(&self, _: &WindowId, _: &str) -> Result<()> {
-        Err(DesktopError::Unsupported)
-    }
-    fn open_chat(&self, _: &ChatWindow<'_>) -> Result<WindowId> {
-        Err(DesktopError::Unsupported)
-    }
-    fn hide_chat(&self, _: &WindowId, _: bool) -> Result<()> {
-        Err(DesktopError::Unsupported)
-    }
-    fn show_chat(&self, _: &WindowId) -> Result<()> {
-        Err(DesktopError::Unsupported)
-    }
-    fn is_open(&self, _: &WindowId) -> bool {
-        false
-    }
-    fn close_chat(&self, _: &WindowId) -> Result<()> {
-        Err(DesktopError::Unsupported)
-    }
-    fn release_hidden(&self) -> Result<()> {
-        Err(DesktopError::Unsupported)
     }
 }
 

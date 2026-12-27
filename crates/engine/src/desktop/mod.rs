@@ -13,6 +13,7 @@ mod unsupported;
 use crate::browsers::Launch;
 use crate::state::KeyStatus;
 use std::io;
+use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Instant;
 use thiserror::Error;
@@ -89,6 +90,35 @@ pub type Tell = Arc<dyn Fn(UserEvent) + Send + Sync>;
 pub trait KeyWatch: Send + Sync {
     /// Chỉ giữ phím hủy (`Esc`) trong lúc đang thu, còn lại nó thuộc về ứng dụng khác. Không được chờ lâu.
     fn hold_cancel_key(&self, hold: bool);
+}
+
+/// Chạy trình duyệt để mở trang này. Trình duyệt đang chạy sẵn thì tiến trình này chỉ nhắn cho nó rồi thoát.
+///
+/// Cửa sổ kiểu ứng dụng: Chrome không tính nó là cửa sổ duyệt web, nên người dùng tắt rồi mở lại Chrome vẫn được khôi phục tab cũ.
+fn start_browser(chat: &ChatWindow<'_>) -> Result<()> {
+    let mut command = Command::new(&chat.browser.program);
+    command
+        .args(&chat.browser.args)
+        .arg(format!("--profile-directory={}", chat.profile))
+        .arg(format!("--app={}", chat.url))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    // Nếu trình duyệt đang tắt thì đây chính là trình duyệt người dùng sẽ dùng tiếp: tắt engine bằng Ctrl+C không được kéo nó theo.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    #[cfg(windows)]
+    {
+        const DETACHED_PROCESS: u32 = 0x8;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x200;
+        let flags = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP;
+        std::os::windows::process::CommandExt::creation_flags(&mut command, flags);
+    }
+    let mut browser = command
+        .spawn()
+        .map_err(|e| DesktopError::Command("trình duyệt", e))?;
+    std::thread::spawn(move || browser.wait()); // không ai đợi thì nó thành tiến trình ma sau khi tắt
+    Ok(())
 }
 
 /// Phần màn hình làm việc của người dùng: họ đang ở đâu, clipboard, phím, thông báo. Cũng chậm như trên.

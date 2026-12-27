@@ -104,6 +104,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | L-S5-03 | Thấp | Bộ thử thỉnh thoảng không nối được `pw-cat` vào micro giả: `pw-link` báo "No such file or directory" | Gặp một lần ở nhóm `keys`. Nối 7.800 lần trong PipeWire riêng không lặp lại được, nên **chưa rõ nguyên nhân**. Nay nối lại trong 5 giây và ghi danh sách cổng ra kết quả để lần sau có bằng chứng | S5 | Đã nhận |
 | L-S5-04 | Cao | **Chữ của câu đã hủy nằm lại trong lịch sử**, dưới dạng bản nháp, tới 14 ngày. `PRIVACY.md` hứa là không giữ | Trang trả chữ dần (kiểu Claude): nói, hủy, rồi nói câu khác. Trang ghi nốt bản chữ cuối sau khi extension đã dọn ô nhập, nên lượt sau tưởng đó là chữ người dùng gõ dở. Lặp lại 3/3 bằng `cargo e2e mic`; có từ sprint 4 | S5 | Đã sửa (0.28.0) |
 | L-S5-05 | Trung bình | Hoàn tác một câu vừa hủy thì **từ cuối bị cụt**, máy bận thì mất hẳn từ đó | Hủy là ngừng thu ngay, bỏ phần còn trong bộ đệm micro. Đo 40 bản thu: từ cuối còn 106–128 trong 140 ms, 40/40 đều cụt; có từ sprint 3 | S5 | Đã sửa |
+| L-S5-06 | Trung bình | Gemini trên **Windows** nhiều khả năng không chạy khi cửa sổ bị ẩn: trang phải được vẽ, mà mọi cách ẩn đã thử đều làm Chrome ngừng vẽ | Đo trên máy Windows của CI, xem [04](../04-kinh-nghiem.md). Chưa thử với trang Gemini thật | S7 | Mới |
 
 ## S6 phát hiện
 

@@ -6,6 +6,13 @@ targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-apple-
 # Chỉ xét "không còn bảo trì" với thư viện dự án khai trực tiếp: Tauri 2 trên Linux dùng bộ GTK 3 đã ngừng bảo trì.
 unmaintained = "workspace"
 yanked = "deny"
+# Ngoại lệ nào không còn cần thì kiểm tra báo hỏng, để nhớ mà xóa.
+unused-ignored-advisory = "deny"
+ignore = [
+  # zbus 5, chỉ còn do tauri-plugin-single-instance 2.5.5 kéo vào; engine đã dùng bản vá 6.9.0. Muốn khai thác phải chạy được chương trình
+  # dưới chính tài khoản này, và nhiều nhất là mở ứng dụng lần hai thì cửa sổ không hiện. Bỏ khi plugin có bản dùng zbus 6.9 trở lên.
+  { id = "RUSTSEC-2026-0724", reason = "chỉ còn trong plugin single-instance, chưa có bản vá; ảnh hưởng nhỏ" },
+]
 
 [licenses]
 # Các giấy phép dùng được trong ứng dụng MIT. Giấy phép mới xuất hiện thì xem xét rồi mới thêm.

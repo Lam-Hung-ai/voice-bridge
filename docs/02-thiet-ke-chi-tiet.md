@@ -360,7 +360,8 @@ Lệnh ở `dictation.rs` và `chat_pages.rs` trong `crates/engine/src/`, phần
 - **Mở ngầm:** ngay trước khi mở, đặt một `hl.window_rule` có tên, chỉ khớp cửa sổ của đúng trang đó, đưa nó thẳng vào `special:webstt` và `no_initial_focus`. Cửa sổ vừa hiện thì tắt quy tắc, để không giấu nhầm cửa sổ người dùng tự mở. Nhờ vậy mở trang giữa lúc đang gõ mà ô đó không mất focus lúc nào.
 - **Nhận cửa sổ:** trình duyệt đặt tên cửa sổ ứng dụng là `<trình duyệt>-<tên miền>__<đường dẫn>-<profile>`, ví dụ `chrome-claude.ai__new-Default`, `brave-grok.com__-Default` (Chromium cũng dùng chữ `chrome`). Trước khi gửi phím, ẩn hay đóng đều kiểm lại đó còn là cửa sổ trình duyệt, vì Hyprland dùng lại địa chỉ của cửa sổ đã đóng.
 - Trình duyệt chạy trong nhóm tiến trình riêng: `Ctrl+C` ở engine không kéo theo trình duyệt của người dùng.
-- Gemini (`NEEDS_FRAMES`): tạo output headless `WEBSTT` 1280x800@15 ở tọa độ −20000, chuyển cửa sổ sang đó.
+- **Windows, macOS** (`desktop/portable/chat_windows.rs`, phần chạm hệ thống ở `crates/native/src/windows_chat.rs`, `macos_chat.rs`): xem danh sách cửa sổ trước và sau khi mở, cửa sổ mới có đúng địa chỉ là của ta. Trả con trỏ về chỗ cũ, ẩn, rồi một luồng riêng canh thêm 8 giây vì trình duyệt vừa khởi động còn tự hiện lại nó; người dùng bấm xem trang thì thôi canh ngay. Windows đưa ra ngoài màn hình và bỏ khỏi taskbar; macOS thu nhỏ. Mã cửa sổ kèm tên ứng dụng (Windows) hoặc số tiến trình (macOS), nên không nhầm với cửa sổ khác dùng lại số cũ. Không gửi phím thật vào cửa sổ ẩn. Vì sao: [04](04-kinh-nghiem.md), mục "Cửa sổ chat trên Windows và macOS".
+- Gemini (`NEEDS_FRAMES`), trên Hyprland: tạo output headless `WEBSTT` 1280x800@15 ở tọa độ −20000, chuyển cửa sổ sang đó.
 ### Phím nói (`talk_key.rs`, `dictation.rs`, `desktop/hyprland/keys.rs`)
 Mọi thứ vào **một hàng đợi**, mỗi thứ mang giờ nó thật sự xảy ra: phím, nút trên khung nổi, `vbctl`, khóa màn hình, máy ngủ. `TalkKey` là máy trạng thái thuần, không có đồng hồ:
 
@@ -530,5 +531,7 @@ Bốn phép của bộ Python không thử gì khi chạy với `vbctl`, vì b�
 Hai phép về trang hỏng (`broken_pages`) đòi đúng `dead.localhost -> ok.localhost`: bộ Python chỉ so chữ, nên trang tốt nối trước là đạt mà không hề chuyển trang.
 
 Bộ Rust có thêm nhóm `paste`, `stalls`, `track_processor`, và bài thử cho chính "tai nghe" của nó (`speech.rs`): nghe lại đúng câu, và nhận ra khi mất từ đầu, mất từ cuối hay đứt giữa từ.
+
+**Windows và macOS** có một bài thử riêng với trình duyệt thật, chạy trên máy của CI: `pnpm rust:chat-windows` (`crates/engine/tests/chat_windows.rs`). Mỗi trình duyệt: mở khi nó đang tắt và khi đang chạy, con trỏ về đúng chỗ cũ, trang ẩn vẫn trả lời, đưa ra, ẩn lại, đóng, và không đụng cửa sổ của người dùng.
 
 **Đạt ở đây chưa có nghĩa là chạy trên trang thật.** Xem bài học số 1 ở [04-kinh-nghiem.md](04-kinh-nghiem.md).
