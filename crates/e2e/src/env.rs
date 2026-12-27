@@ -27,7 +27,9 @@ pub const NESTED_PID: &str = "hypr.pid";
 const TABS_LIMIT: Duration = Duration::from_secs(30);
 const CLI_LIMIT: Duration = Duration::from_secs(60);
 /// Dọn theo thứ tự này: trình duyệt trước, âm thanh sau cùng.
-const STOP_ORDER: [&str; 7] = ["foot", "chrome", "daemon", "x", "pp", "wp", "pw"];
+const STOP_ORDER: [&str; 9] = [
+    "history", "lock", "foot", "chrome", "daemon", "x", "pp", "wp", "pw",
+];
 
 pub fn tail(s: &str, chars: usize) -> &str {
     let skip = s.chars().count().saturating_sub(chars);
@@ -364,6 +366,7 @@ impl<'a> Env<'a> {
             set("VOICE_BRIDGE_SETTINGS", at("settings.json")),
             set("VOICE_BRIDGE_LOGS", at("logs")),
             set("VOICE_BRIDGE_SITES", String::new()), // không mở trang thật
+            set("VOICE_BRIDGE_TALK_KEY", String::new()), // không giành phím của máy thật
             set("PIPEWIRE_RUNTIME_DIR", at("rt")),
             set("PULSE_RUNTIME_PATH", at("rt/pulse")),
             set("PULSE_SERVER", format!("unix:{}/pulse/native", at("rt"))),
@@ -428,10 +431,7 @@ impl<'a> Env<'a> {
         if options.place == Place::NestedDesktop {
             return Ok(env);
         }
-        env.spawn_audio("pw", &["pipewire"])?;
-        pause(400);
-        env.spawn_audio("wp", &["wireplumber", "--profile=policy"])?;
-        env.spawn_audio("pp", &["pipewire-pulse"])?;
+        env.start_audio()?;
         env.spawn(
             "x",
             &[
@@ -446,13 +446,25 @@ impl<'a> Env<'a> {
         )?;
         pause(600);
         env.start_daemon()?;
-        env.open_browser(options)?;
+        env.open_browser(options.place, options.autoplay)?;
         Ok(env)
     }
 
-    fn open_browser(&mut self, options: &Options<'_>) -> Res {
-        let real = options.place == Place::RealDesktop;
-        let platform = if real { "wayland" } else { "x11" };
+    pub fn start_audio(&self) -> Res {
+        self.spawn_audio("pw", &["pipewire"])?;
+        pause(400);
+        self.spawn_audio("wp", &["wireplumber", "--profile=policy"])?;
+        self.spawn_audio("pp", &["pipewire-pulse"])
+    }
+
+    /// Mở trình duyệt có extension, rồi các trang chat giả.
+    pub fn open_browser(&mut self, place: Place, autoplay: bool) -> Res {
+        let real = place == Place::RealDesktop;
+        let platform = if place == Place::Virtual {
+            "x11"
+        } else {
+            "wayland"
+        };
         let mut browser = vec![
             "chromium".to_owned(),
             format!("--ozone-platform={platform}"),
@@ -464,7 +476,7 @@ impl<'a> Env<'a> {
             format!("--remote-debugging-port={}", self.devtools),
             "--remote-allow-origins=*".into(),
         ];
-        if options.autoplay && !real {
+        if autoplay && !real {
             browser.push("--autoplay-policy=no-user-gesture-required".into());
         }
         if real {

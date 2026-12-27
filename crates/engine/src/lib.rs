@@ -12,6 +12,7 @@ pub mod dictation;
 mod engine;
 pub mod host;
 mod mic;
+mod notifier;
 mod server;
 pub mod settings;
 pub mod state;

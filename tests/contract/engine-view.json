@@ -19,7 +19,8 @@
       "recording": {
         "turn": 1798336870001,
         "elapsedMs": 1240,
-        "level": 0.5
+        "level": 0.5,
+        "endsInMs": null
       },
       "processing": {
         "turn": 1798336870000
@@ -32,6 +33,16 @@
           "characters": 91,
           "maybeIncomplete": false
         }
+      },
+      "talkKey": {
+        "shortcut": "F9",
+        "status": {
+          "kind": "ready"
+        }
+      },
+      "overlay": {
+        "kind": "listening",
+        "handsFree": false
       }
     }
   },

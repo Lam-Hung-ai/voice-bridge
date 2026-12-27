@@ -94,6 +94,7 @@ pub struct Turn {
     pub closed_at: Cell<Option<Instant>>,
     /// Micro đã mở xong (hoặc lượt đã có kết quả).
     pub ready: watch::Sender<bool>,
+    stopped: watch::Sender<bool>,
     result: watch::Sender<Option<Object>>,
 }
 
@@ -121,14 +122,21 @@ impl Turn {
             first_frame_at: Cell::new(None),
             closed_at: Cell::new(None),
             ready: watch::Sender::new(false),
+            stopped: watch::Sender::new(false),
             result: watch::Sender::new(None),
         }
     }
 
     /// Nhả phím, hủy, hoặc hết giờ: ngừng thu.
     pub fn end(&self) {
+        self.end_at(Instant::now());
+    }
+
+    /// `at`: lúc người dùng thật sự nhả phím, có thể sớm hơn lúc biết chuyện đó một chút.
+    pub fn end_at(&self, at: Instant) {
         if self.stopped_at.get().is_none() {
-            self.stopped_at.set(Some(Instant::now()));
+            self.stopped_at.set(Some(at));
+            self.stopped.send_replace(true);
             self.changed.notify_one();
         }
     }
@@ -181,6 +189,11 @@ impl Turn {
             .ok()
             .and_then(|r| r.clone())
             .unwrap_or_else(|| Fail::new(ErrorCode::Internal, "lượt nói bị bỏ dở").to_object())
+    }
+
+    /// Đã ngừng thu, do người dùng hay do tự hết.
+    pub async fn wait_stopped(&self) {
+        let _ = self.stopped.subscribe().wait_for(|s| *s).await;
     }
 
     pub async fn wait_ready(&self) {

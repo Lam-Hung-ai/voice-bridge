@@ -14,6 +14,77 @@ pub struct EngineState {
     pub recording: Option<RecordingTurn>,
     pub processing: Option<ProcessingTurn>,
     pub last_turn: Option<FinishedTurn>,
+    /// `None`: engine này không tự nghe phím.
+    pub talk_key: Option<TalkKeyState>,
+    pub overlay: Overlay,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TalkKeyState {
+    /// Viết như trong cài đặt, ví dụ `Ctrl+Alt+Space`.
+    pub shortcut: String,
+    pub status: KeyStatus,
+}
+
+/// Phím nói dùng được chưa.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum KeyStatus {
+    Starting,
+    Ready,
+    /// Phím đã được gán cho việc khác; ta không giành.
+    Taken {
+        by: String,
+    },
+    /// macOS: người dùng chưa cho phép ứng dụng nghe phím.
+    NeedsPermission,
+    /// macOS: một ứng dụng đang mở ô mật khẩu nên hệ thống chặn mọi phím.
+    Blocked,
+    /// Mất kết nối với hệ thống phím.
+    Lost,
+    Unsupported,
+}
+
+/// Khung nổi phải hiện gì. Giao diện chỉ vẽ đúng thứ này; hết giờ hay đổi trạng thái đều do engine quyết.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Overlay {
+    #[default]
+    Hidden,
+    /// Độ to và thời gian ở `recording`.
+    Listening {
+        hands_free: bool,
+    },
+    Processing,
+    /// Đang mở trang chat để nhận câu vừa nói.
+    OpeningPage {
+        host: String,
+    },
+    /// Vừa hủy, còn lấy lại được.
+    Cancelled,
+    Failed {
+        /// Một mã trong `voice_bridge_core::error_code`.
+        code: String,
+        /// Bản thu còn đó và có tiếng nói.
+        can_retry: bool,
+    },
+    Notice {
+        notice: Notice,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Notice {
+    /// Vừa chạm một cái rồi thả.
+    HoldToTalk,
+    /// Không dán vì cửa sổ đã đổi hoặc màn hình đang khóa; chữ nằm ở clipboard.
+    Copied,
+    MaybeIncomplete,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,6 +123,8 @@ pub struct RecordingTurn {
     pub elapsed_ms: u64,
     /// Độ to giọng nói, 0 tới 1. Tiếng ồn nền là 0.
     pub level: f64,
+    /// Chỉ có trong phút cuối, trước khi lượt tự dừng.
+    pub ends_in_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

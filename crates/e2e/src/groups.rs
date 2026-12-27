@@ -1,6 +1,7 @@
 //! Các nhóm thử. Tên từng phép kiểm giữ đúng như `test/run.py`, để đối chiếu hai bộ thử với nhau.
 
 use crate::env::{EXTENSION, Env, Place, Reply, head, join, tail, wait};
+use crate::keys;
 use crate::latency;
 use crate::paste;
 use crate::speech::{Rng, Say, write_wav};
@@ -42,7 +43,7 @@ const fn group(
     }
 }
 
-pub const GROUPS: [Group; 19] = [
+pub const GROUPS: [Group; 20] = [
     group(
         "media_recorder",
         "MediaRecorder",
@@ -182,9 +183,18 @@ pub const GROUPS: [Group; 19] = [
         place: Place::NestedDesktop,
         ..group(
             "paste",
-            "Dán chữ, press và release, trong một Hyprland riêng",
+            "Dán chữ và clipboard, trong một Hyprland riêng",
             &["paste.a.html"],
             paste::pasting,
+        )
+    },
+    Group {
+        place: Place::NestedDesktop,
+        ..group(
+            "keys",
+            "Phím nói từ lúc nhấn tới lúc có chữ, trong một Hyprland riêng",
+            &["ok.d.html?rec=ws&conn=100&interim=1&final=300"],
+            keys::talking,
         )
     },
 ];
@@ -808,7 +818,7 @@ fn audio_tools(socket: &str) -> usize {
 // ---------- mic ----------
 
 /// Cắm một micro vào PipeWire riêng của nhóm thử.
-fn plug_microphone(e: &Env) -> Res {
+pub fn plug_microphone(e: &Env) -> Res {
     e.cli.tool(
         "pw-cli",
         &[
@@ -822,20 +832,26 @@ fn plug_microphone(e: &Env) -> Res {
 }
 
 /// Người đang nói vào micro vừa cắm.
-struct Speaking {
-    text: String,
+pub struct Speaking {
+    pub text: String,
     mouth: Child,
     /// Lệnh `start` mất bao nhiêu ms.
     lag: f64,
 }
 
 fn speak(e: &Env, words: usize, seed: u64) -> Res<Speaking> {
-    let w = e.path("w.wav");
-    let text = sentence(words, &[(3, 350)], seed).write(&w)?.text;
     let begun = Instant::now();
     e.cli.run(&["start"])?;
     let lag = seconds(begun) * 1000.0;
     pause(150);
+    let speaking = say_aloud(e, words, seed)?;
+    Ok(Speaking { lag, ..speaking })
+}
+
+/// Nói một câu vào micro giả. Không đụng gì tới engine.
+pub fn say_aloud(e: &Env, words: usize, seed: u64) -> Res<Speaking> {
+    let w = e.path("w.wav");
+    let text = sentence(words, &[(3, 350)], seed).write(&w)?.text;
     let runtime = e.path("rt");
     let mouth = Command::new("pw-cat")
         .args(["-p", "--target", "0", "-P", "{ node.name=mouth }"])
@@ -854,7 +870,11 @@ fn speak(e: &Env, words: usize, seed: u64) -> Res<Speaking> {
             if !link.args([port, "fakemic:input_MONO"]).status()?.success() {
                 return Err("không nối được tiếng vào micro giả".into());
             }
-            return Ok(Speaking { text, mouth, lag });
+            return Ok(Speaking {
+                text,
+                mouth,
+                lag: 0.0,
+            });
         }
         if seconds(begun) > 5.0 {
             return Err("pw-cat không hiện ra trong PipeWire".into());
@@ -864,7 +884,7 @@ fn speak(e: &Env, words: usize, seed: u64) -> Res<Speaking> {
 
 impl Speaking {
     /// Đợi nói xong. Chưa nối được dây thì `pw-cat` không bao giờ tự thoát.
-    fn finish(&mut self) -> Res {
+    pub fn finish(&mut self) -> Res {
         if wait(&mut self.mouth, Duration::from_secs(15)) {
             return Ok(());
         }
@@ -875,7 +895,7 @@ impl Speaking {
 }
 
 /// Đầu file phát ra trước khi nối dây xong, nên chỉ so từ thứ hai trở đi.
-fn ends_like(said: &str, heard: &str) -> bool {
+pub fn ends_like(said: &str, heard: &str) -> bool {
     let rest = heard.split_once(' ').map_or("", |(_, rest)| rest);
     !heard.is_empty() && said.ends_with(rest)
 }

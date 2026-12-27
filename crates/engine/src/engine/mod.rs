@@ -11,7 +11,7 @@ mod report;
 use crate::Object;
 use crate::config::Config;
 use crate::desktop::ChatWindows;
-use crate::state::{EngineState, FinishedTurn};
+use crate::state::{EngineState, FinishedTurn, Overlay, TalkKeyState};
 use crate::turn::{Attempt, Fail, Mode, Turn, object};
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -58,6 +58,16 @@ struct State {
     poked: HashMap<(String, String), Instant>,
     stray_stop: Option<Instant>,
     seq: u64,
+    shown: Shown,
+}
+
+/// Phần chỉ `dictation` mới biết, để giao diện hiện ra.
+#[derive(Default)]
+pub struct Shown {
+    pub talk_key: Option<TalkKeyState>,
+    pub hands_free: bool,
+    /// Lời nhắn đang hiện. Có lượt đang thu thì lượt đó được hiện trước.
+    pub message: Overlay,
 }
 
 pub struct Engine {
@@ -109,6 +119,37 @@ impl Engine {
             changed: Rc::default(),
             feed: watch::Sender::default(),
         }
+    }
+
+    pub fn show(&self, change: impl FnOnce(&mut Shown)) {
+        change(&mut self.state.borrow_mut().shown);
+        self.changed.notify_one();
+    }
+
+    /// Bắt đầu nghe micro, không đợi micro mở xong: micro hỏng thì lượt tự kết thúc với lỗi.
+    pub fn listen(self: &Rc<Self>) -> Result<Rc<Turn>, Fail> {
+        self.must_be_free()?;
+        Ok(self.begin(self.plan(None)?, None, Mode::Dictate))
+    }
+
+    /// Lượt đang nghe micro, dù ai bắt đầu nó.
+    pub fn listening(&self) -> Option<Rc<Turn>> {
+        let state = self.state.borrow();
+        state.recording.clone().filter(|t| t.file.is_none())
+    }
+
+    /// Trả chỗ cho lượt sau. Lượt này vẫn chạy tiếp tới khi có chữ.
+    pub fn release(&self, t: &Rc<Turn>) {
+        self.state.borrow_mut().release(t);
+    }
+
+    /// Nhận dạng lại một câu đã thu.
+    pub fn again(self: &Rc<Self>, old: &Turn, site: Option<&str>) -> Result<Rc<Turn>, Fail> {
+        let plan = self.plan(site)?;
+        let t = self.new_turn(plan, None, Mode::Dictate, Rc::clone(&old.recording));
+        t.end();
+        spawn_local(Rc::clone(self).drive(Rc::clone(&t)));
+        Ok(t)
     }
 
     fn begin(self: &Rc<Self>, plan: Vec<String>, file: Option<PathBuf>, mode: Mode) -> Rc<Turn> {
@@ -182,11 +223,7 @@ impl Engine {
                     .ok_or_else(|| {
                         Fail::new(ErrorCode::NothingToRetry, "chưa có lượt nào để phát lại")
                     })?;
-                let plan = self.plan(site)?;
-                let t = self.new_turn(plan, None, Mode::Dictate, Rc::clone(&old.recording));
-                t.end();
-                Rc::clone(self).drive(Rc::clone(&t)).await;
-                Ok(t.result().await)
+                Ok(self.again(&old, site)?.result().await)
             }
             op @ ("inspect" | "forget") => self.ask_page(op, site).await,
             "key" => {

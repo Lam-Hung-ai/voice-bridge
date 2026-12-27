@@ -1,7 +1,9 @@
 //! Nơi duy nhất đọc biến môi trường.
 
+use crate::settings::Settings;
 use std::env;
 use std::path::{Path, PathBuf};
+use voice_bridge_core::shortcut::Shortcut;
 
 /// ID của extension; chỉ nhận kết nối từ đúng nó, vì trang web bất kỳ cũng thử nối tới 127.0.0.1 được.
 const EXTENSION_ID: &str = "amhcioodpgpempepjkchdoaodfhaedjg";
@@ -20,6 +22,10 @@ pub struct Config {
     pub extension_dir: Option<PathBuf>,
     pub tail_frames: usize,
     pub trail_ms: Option<usize>,
+    /// Phím nói engine tự nghe. `None`: chỉ nghe lệnh, ví dụ trong bài thử.
+    pub talk_key: Option<Shortcut>,
+    /// Báo bằng thông báo của hệ thống, khi không có khung nổi.
+    pub notify: bool,
 }
 
 impl Config {
@@ -34,7 +40,18 @@ impl Config {
             extension_dir: var("WEBSTT_EXT").map(PathBuf::from),
             tail_frames: var("WEBSTT_TAIL").and_then(|v| v.parse().ok()).unwrap_or(2),
             trail_ms: var("WEBSTT_TRAIL").and_then(|v| v.parse().ok()),
+            talk_key: None,
+            notify: false,
         }
+    }
+
+    /// Nghe phím nói trong cài đặt. `VOICE_BRIDGE_TALK_KEY` thay cho cài đặt; đặt rỗng là không nghe phím nào.
+    pub fn with_talk_key(mut self, settings: &Settings) -> Self {
+        self.talk_key = match env::var("VOICE_BRIDGE_TALK_KEY") {
+            Err(_) => settings.shortcut(),
+            Ok(chosen) => chosen.parse().ok(),
+        };
+        self
     }
 
     pub fn windows_file(&self) -> PathBuf {

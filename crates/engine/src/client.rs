@@ -1,6 +1,7 @@
 //! Hỏi engine đang chạy: gửi một dòng JSON, nhận một dòng JSON.
 
 use crate::config;
+use crate::dictation::Command;
 use crate::state::EngineState;
 use crate::turn::Fail;
 use interprocess::local_socket::tokio::{Stream, prelude::*};
@@ -72,8 +73,18 @@ impl Client {
         site: Option<&str>,
         file: Option<&str>,
     ) -> Result<Value, Fail> {
-        let request = json!({"op": op, "site": site, "file": file});
-        let reply = call(&self.endpoint, &request).await?;
+        self.send(&json!({"op": op, "site": site, "file": file}))
+            .await
+    }
+
+    /// Phím và nút: engine nhận lệnh rồi trả lời ngay.
+    pub async fn talk(&self, command: Command) -> Result<(), Fail> {
+        let request = json!({"op": "talk", "action": command.name()});
+        self.send(&request).await.map(drop)
+    }
+
+    async fn send(&self, request: &Value) -> Result<Value, Fail> {
+        let reply = call(&self.endpoint, request).await?;
         if reply["type"] == "error" {
             let message = reply["error"].as_str().unwrap_or("lỗi");
             let code = reply["code"].as_str().and_then(ErrorCode::parse);

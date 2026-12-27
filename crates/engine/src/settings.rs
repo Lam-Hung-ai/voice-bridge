@@ -5,15 +5,19 @@ use serde_json::{Map, Value};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+use voice_bridge_core::shortcut::Shortcut;
 
 /// Tăng khi đổi nghĩa của một khóa đã có. Thêm khóa mới thì không cần.
 const VERSION: u32 = 1;
+const DEFAULT_TALK_KEY: &str = "F9";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     version: u32,
     pub language: Language,
+    /// Phím nói, ví dụ `F9` hoặc `Ctrl+Alt+Space`.
+    pub talk_key: String,
     /// Khóa của bản mới hơn, hoặc người dùng tự thêm. Giữ nguyên khi ghi lại, để lùi về bản cũ không mất gì.
     #[serde(flatten)]
     unknown: Map<String, Value>,
@@ -24,8 +28,22 @@ impl Default for Settings {
         Self {
             version: VERSION,
             language: Language::System,
+            talk_key: DEFAULT_TALK_KEY.to_owned(),
             unknown: Map::new(),
         }
+    }
+}
+
+impl Settings {
+    /// Phím ghi sai thì dùng phím mặc định, để người dùng vẫn nói được.
+    pub fn shortcut(&self) -> Option<Shortcut> {
+        self.talk_key
+            .parse()
+            .or_else(|e| {
+                log::warn!("phím nói trong cài đặt không dùng được ({e}), dùng {DEFAULT_TALK_KEY}");
+                DEFAULT_TALK_KEY.parse()
+            })
+            .ok()
     }
 }
 
@@ -147,6 +165,21 @@ mod tests {
     }
 
     #[test]
+    fn a_talk_key_that_makes_no_sense_falls_back_to_the_usual_one() {
+        for (written, used) in [
+            ("ctrl+alt+space", "Ctrl+Alt+Space"),
+            ("a", "F9"),
+            ("", "F9"),
+        ] {
+            let settings = Settings {
+                talk_key: written.into(),
+                ..Settings::default()
+            };
+            assert_eq!(settings.shortcut().unwrap().to_string(), used);
+        }
+    }
+
+    #[test]
     fn a_broken_file_is_kept_aside_and_defaults_are_used() {
         for text in [
             "",
@@ -166,13 +199,13 @@ mod tests {
 
     #[test]
     fn keys_from_a_newer_version_survive_a_save_by_this_one() {
-        let (_dir, path) = file(r#"{"version":9,"language":"en","talkKey":{"code":"F9"}}"#);
+        let (_dir, path) = file(r#"{"version":9,"language":"en","history":{"days":14}}"#);
         let mut settings = load(&path).unwrap().settings;
         assert_eq!(settings.language, Language::En);
         settings.language = Language::Vi;
         save(&path, &settings).unwrap();
         let written: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-        assert_eq!(written["talkKey"]["code"], "F9");
+        assert_eq!(written["history"]["days"], 14);
         assert_eq!(written["version"], 9);
         assert_eq!(written["language"], "vi");
     }

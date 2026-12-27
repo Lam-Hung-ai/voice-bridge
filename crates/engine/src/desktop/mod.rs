@@ -3,11 +3,16 @@
 
 #[cfg(target_os = "linux")]
 mod hyprland;
+#[cfg(target_os = "linux")]
+mod logind;
 mod unsupported;
 
+use crate::state::KeyStatus;
 use std::io;
 use std::sync::Arc;
+use std::time::Instant;
 use thiserror::Error;
+use voice_bridge_core::shortcut::Shortcut;
 
 /// Định danh cửa sổ theo cách riêng của từng hệ điều hành.
 pub type WindowId = String;
@@ -52,15 +57,57 @@ pub trait ChatWindows: Send + Sync {
     fn release_hidden(&self) -> Result<()>;
 }
 
-/// Phần màn hình làm việc của người dùng: họ đang ở đâu, clipboard, thông báo. Cũng chậm như trên.
+/// Chuyện xảy ra ở phía người dùng mà lượt nói phải biết. Giờ của phím là lúc phím thật sự đổi, không phải lúc xử lý tới.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UserEvent {
+    Press {
+        at: Instant,
+    },
+    Release {
+        at: Instant,
+    },
+    Cancel {
+        at: Instant,
+    },
+    KeyStatus(KeyStatus),
+    /// Máy sắp ngủ, hoặc không còn nghe được phím.
+    Interrupted,
+}
+
+pub type Tell = Arc<dyn Fn(UserEvent) + Send + Sync>;
+
+/// Đang nghe phím. Bỏ giá trị này đi là thôi nghe và trả phím lại cho hệ thống.
+pub trait KeyWatch: Send + Sync {
+    /// Chỉ giữ phím hủy (`Esc`) trong lúc đang thu, còn lại nó thuộc về ứng dụng khác. Không được chờ lâu.
+    fn hold_cancel_key(&self, hold: bool);
+}
+
+/// Phần màn hình làm việc của người dùng: họ đang ở đâu, clipboard, phím, thông báo. Cũng chậm như trên.
 pub trait UserDesktop: Send + Sync {
     /// Cửa sổ đang nhận phím.
     fn active_window(&self) -> Option<WindowId>;
 
-    /// Dán vào cửa sổ đang nhận phím, rồi trả lại clipboard cũ.
-    fn paste(&self, text: &str) -> Result<()>;
+    /// Màn hình đang khóa: không được dán gì, không được mở micro.
+    fn locked(&self) -> bool {
+        false
+    }
+
+    /// Sắp dán: chép clipboard hiện tại ra trước, để lúc dán không phải đợi. Trả về ngay.
+    fn prepare_paste(&self) {}
+
+    /// Dán vào cửa sổ đang nhận phím. `true`: ứng dụng đích đã đọc, clipboard cũ tự quay lại.
+    /// `false`: không có ô nào nhận chữ, nên chữ chưa vào đâu cả.
+    fn paste(&self, text: &str) -> Result<bool>;
 
     fn copy(&self, text: &str) -> Result<()>;
+
+    /// Ứng dụng sắp tắt: trả lại clipboard cũ và để nó sống tiếp mà không cần ứng dụng.
+    fn leave_clipboard(&self) {}
+
+    /// Nghe phím nói. Kết quả của việc giành phím tới sau, qua [`UserEvent::KeyStatus`].
+    fn watch_keys(&self, _talk: &Shortcut, _tell: &Tell) -> Result<Box<dyn KeyWatch>> {
+        Err(DesktopError::Unsupported)
+    }
 
     /// Một thông báo duy nhất, cập nhật tại chỗ. `millis` = 0: giữ tới khi được thay.
     fn notify(&self, title: &str, body: &str, millis: u32) -> Result<()>;
@@ -75,7 +122,32 @@ impl<T: ChatWindows + UserDesktop> Desktop for T {}
 pub fn detect() -> Arc<dyn Desktop> {
     #[cfg(target_os = "linux")]
     if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
-        return Arc::new(hyprland::Hyprland);
+        return Arc::new(hyprland::Hyprland::default());
     }
     Arc::new(unsupported::Unsupported)
+}
+
+/// Báo máy sắp ngủ, và xin hệ điều hành đợi một chút để kịp đóng micro và lấy chữ.
+pub struct SleepWatch {
+    #[cfg(target_os = "linux")]
+    inner: logind::Watch,
+}
+
+impl SleepWatch {
+    pub fn start(tell: &Tell) -> Self {
+        #[cfg(not(target_os = "linux"))]
+        let _ = tell; // Windows, macOS: nhận ra lúc máy thức dậy, xem `dictation.rs`
+        Self {
+            #[cfg(target_os = "linux")]
+            inner: logind::Watch::start(Arc::clone(tell)),
+        }
+    }
+
+    /// Còn lượt chưa có chữ hay không: hết việc thì máy được ngủ ngay.
+    pub fn busy(&self, busy: bool) {
+        #[cfg(not(target_os = "linux"))]
+        let _ = busy;
+        #[cfg(target_os = "linux")]
+        self.inner.busy(busy);
+    }
 }

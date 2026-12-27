@@ -14,7 +14,9 @@ use voice_bridge_core::error_code::ErrorCode;
 const FRAME: Duration = Duration::from_millis(FRAME_MS as u64);
 /// Nhả phím sớm khi chưa dứt lời: thu thêm tối đa chừng này.
 const AFTER_RELEASE: Duration = Duration::from_millis(300);
-const LONGEST_TURN: Duration = Duration::from_secs(600);
+/// Tiếng nói ngay trước lúc nhả phím còn nằm trong bộ đệm của micro.
+const IN_THE_BUFFER: Duration = Duration::from_millis(60);
+pub(super) const LONGEST_TURN: Duration = Duration::from_secs(600);
 
 impl Engine {
     pub(super) async fn capture(self: Rc<Self>, t: Rc<Turn>) {
@@ -48,7 +50,6 @@ impl Engine {
     }
 
     async fn take_frames(source: &mut Source, t: &Turn) -> Result<(), Fail> {
-        let mut after_stop = 0;
         loop {
             let frame = source.next(t).await?;
             if t.first_frame_at.get().is_none() {
@@ -65,9 +66,8 @@ impl Engine {
             let Some(stopped) = t.stopped_at.get() else {
                 continue;
             };
-            after_stop += 1;
-            if after_stop < 3 {
-                continue; // tiếng nói ngay trước lúc nhả phím còn nằm trong bộ đệm của micro
+            if stopped.elapsed() < IN_THE_BUFFER {
+                continue;
             }
             let mut rec = t.recording.borrow_mut();
             rec.set_stopping();

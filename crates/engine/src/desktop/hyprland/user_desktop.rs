@@ -1,50 +1,85 @@
-//! Cửa sổ người dùng đang dùng, clipboard, dán chữ, thông báo. Qua `hyprctl`, `wl-clipboard`, `notify-send`.
+//! Cửa sổ người dùng đang dùng, clipboard, dán chữ, phím, thông báo.
 
-use super::super::{DesktopError, Result, UserDesktop, WindowId};
-use super::{Hyprland, active_window, dispatch, feed, line, output};
+use super::super::{DesktopError, KeyWatch, Result, Tell, UserDesktop, WindowId};
+use super::clipboard::Clipboard;
+use super::keys::Keys;
+use super::{Hyprland, active_window, dispatch, feed, hypr, line};
 use crate::config::{beside, endpoint};
-use std::thread::sleep;
-use std::time::Duration;
+use serde_json::Value;
+use std::sync::PoisonError;
+use voice_bridge_core::shortcut::Shortcut;
 
 const TEXT: &str = "text/plain;charset=utf-8";
-/// Kiểu nội dung clipboard giữ lại được, ưu tiên từ trên xuống.
-const KEEP: [&str; 6] = [
-    "text/uri-list",
-    "image/png",
-    TEXT,
-    "UTF8_STRING",
-    "text/plain",
-    "image/jpeg",
-];
+
+impl Hyprland {
+    fn clipboard(&self) -> Result<Clipboard> {
+        let mut slot = self
+            .clipboard
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(open) = slot.as_ref().filter(|c| !c.broken()) {
+            return Ok(open.clone());
+        }
+        let new = Clipboard::connect()?;
+        *slot = Some(new.clone());
+        Ok(new)
+    }
+}
+
+/// `universal_paste` của Omarchy tự chọn đúng phím cho terminal; Hyprland thường thì dùng Ctrl+V.
+fn press_paste() -> Result<()> {
+    dispatch("o.universal_paste").or_else(|_| {
+        dispatch(r#"hl.dsp.send_shortcut({ mods = "CTRL", key = "V", window = "activewindow" })"#)
+    })
+}
+
+/// Hyprland không báo thẳng là đang khóa, nhưng nói ra khi được hỏi vì sao một màn hình chưa được vẽ trực tiếp.
+fn is_locked(monitors: &Value) -> bool {
+    let blockers = |m: &Value| m["solitaryBlockedBy"].as_array().cloned();
+    let mut monitors = monitors.as_array().into_iter().flatten();
+    monitors.any(|m| blockers(m).into_iter().flatten().any(|b| b == "LOCK"))
+}
 
 impl UserDesktop for Hyprland {
     fn active_window(&self) -> Option<WindowId> {
         active_window()
     }
 
-    fn paste(&self, text: &str) -> Result<()> {
-        let types = line("wl-paste", &["--list-types"])?;
-        let kept = KEEP
-            .into_iter()
-            .find(|k| types.lines().any(|t| t == *k))
-            .map(|k| output("wl-paste", &["--no-newline", "--type", k]).map(|data| (k, data)))
-            .transpose()?;
-        feed("wl-copy", &["--sensitive", "--type", TEXT], text.as_bytes())?;
-        // `universal_paste` của Omarchy tự chọn đúng phím cho terminal; Hyprland thường thì dùng Ctrl+V.
-        if dispatch("o.universal_paste").is_err() {
-            dispatch(
-                r#"hl.dsp.send_shortcut({ mods = "CTRL", key = "V", window = "activewindow" })"#,
-            )?;
+    fn locked(&self) -> bool {
+        is_locked(&hypr("monitors"))
+    }
+
+    fn prepare_paste(&self) {
+        match self.clipboard() {
+            Ok(clipboard) => clipboard.copy_ahead(),
+            Err(e) => log::warn!("chưa dùng được clipboard: {e}"),
         }
-        sleep(Duration::from_millis(400)); // ứng dụng cần kịp đọc trước khi clipboard cũ quay lại
-        match kept {
-            Some((kind, data)) => feed("wl-copy", &["--type", kind], &data),
-            None => line("wl-copy", &["--clear"]).map(drop),
-        }
+    }
+
+    fn paste(&self, text: &str) -> Result<bool> {
+        self.clipboard()?.paste(text, press_paste)
     }
 
     fn copy(&self, text: &str) -> Result<()> {
         feed("wl-copy", &["--type", TEXT], text.as_bytes())
+    }
+
+    fn leave_clipboard(&self) {
+        let slot = self
+            .clipboard
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let Some((kind, bytes)) = slot.as_ref().and_then(Clipboard::give_up) else {
+            return;
+        };
+        // `wl-copy` để lại một tiến trình giữ clipboard thay ta.
+        if let Err(e) = feed("wl-copy", &["--type", &kind], &bytes) {
+            log::warn!("không trả lại được clipboard: {e}");
+        }
+    }
+
+    fn watch_keys(&self, talk: &Shortcut, tell: &Tell) -> Result<Box<dyn KeyWatch>> {
+        Ok(Box::new(Keys::watch(talk, tell)?))
     }
 
     fn notify(&self, title: &str, body: &str, millis: u32) -> Result<()> {
@@ -80,5 +115,27 @@ impl UserDesktop for Hyprland {
             ],
         )?;
         std::fs::remove_file(&file).map_err(|e| DesktopError::Command("xóa số thông báo", e))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn any_locked_monitor_means_locked() {
+        let monitor = |blockers: Value| json!({"name": "x", "solitaryBlockedBy": blockers});
+        let open = monitor(json!(["WINDOWED", "CANDIDATE"]));
+        assert!(!is_locked(&json!([open])));
+        assert!(!is_locked(&json!([monitor(Value::Null)])));
+        assert!(
+            !is_locked(&Value::Null),
+            "không hỏi được thì đừng tự coi là khóa"
+        );
+        assert!(is_locked(&json!([
+            open,
+            monitor(json!(["NOTIFICATION", "LOCK"]))
+        ])));
     }
 }
