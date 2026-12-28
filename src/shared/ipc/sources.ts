@@ -17,15 +17,27 @@ export const sourceSchema = z.strictObject({
 /** Một trang chat, trong một trình duyệt và một tài khoản. */
 export type Source = z.infer<typeof sourceSchema>;
 
+const color = z.string().regex(/^#[0-9a-f]{6}$/);
+
+const profileSchema = z.strictObject({
+  /** Tên thư mục, không phải tên người dùng đặt. */
+  directory: z.string(),
+  name: z.string(),
+  colors: z.strictObject({ background: color, text: color }).nullable(),
+  hasPicture: z.boolean(),
+});
+export type Profile = z.infer<typeof profileSchema>;
+
 const browserChoicesSchema = z.array(
-  z.strictObject({
-    id: browserSchema,
-    profiles: z.array(z.strictObject({ directory: z.string(), name: z.string() })),
-  }),
+  z.strictObject({ id: browserSchema, profiles: z.array(profileSchema) }),
 );
 export type Browser = z.infer<typeof browserChoicesSchema>[number];
 
 export const browserChoices = () => call("browser_choices", browserChoicesSchema);
+
+/** Ảnh đại diện (PNG) của một profile. Rỗng là không có. */
+export const profilePicture = (browser: Browser["id"], profile: string) =>
+  call("profile_picture", z.instanceof(ArrayBuffer), { browser, profile });
 
 /** Đưa trang ra để đăng nhập; đăng nhập xong thì nó tự ẩn. */
 export const showSource = (host: string) => call("show_source", z.null(), { host });

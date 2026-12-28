@@ -2,6 +2,12 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 28/12/2026: ô chọn trình duyệt hiện ảnh đại diện của profile
+
+- **Trước:** mọi profile của một trình duyệt chỉ khác nhau ở cái tên, cạnh cùng một logo.
+- **Đổi:** mỗi profile hiện ảnh tài khoản mà trình duyệt đang hiện, logo trình duyệt nhỏ ở góc; không có ảnh thì chữ cái đầu trên màu của profile. Ứng dụng đọc thêm tệp ảnh đó và hai màu trong `Local State` (PRIVACY.md đã ghi). Chỉ nhận tệp PNG thường, tối đa 4 MB và 1024 px, nằm ngay trong thư mục profile. Lệnh mới `profile_picture` trả byte thô; giao diện chỉ nêu trình duyệt và tên thư mục, không đưa được đường dẫn. Vẽ lên `<canvas>` nên CSP không đổi.
+- **Đo được:** bài thử cửa sổ thật trên WebKitGTK đọc đúng màu điểm ảnh từ một profile giả. Chưa xem trên Windows, macOS.
+
 ## 28/12/2026: giao diện ba tab, hướng dẫn cài tiện ích ngay trong cửa sổ (extension 0.28.3)
 
 - **Trước:** mọi thứ nằm trong một cột dài (trạng thái, trang chat, cài đặt, lịch sử, báo lỗi). Trình duyệt chưa có tiện ích thì chỉ có dòng đỏ, không nói cách cài. Nạp tay tiện ích (cách mọi người đang dùng) thì trang của nó ghi "Bản nạp tay để phát triển". Mọi trang đều cần đăng nhập thì phần trạng thái không có câu nào về việc đó.

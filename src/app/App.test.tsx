@@ -1,6 +1,6 @@
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { messages, MessagesContext } from "../shared/i18n";
@@ -11,14 +11,14 @@ import type { Browser, Source } from "../shared/ipc/sources";
 import { App } from "./App";
 
 const text = messages.vi;
+function profile(directory: string, name: string, hasPicture = false): Browser["profiles"][number] {
+  return { directory, name, hasPicture, colors: null };
+}
 const CHROME: Browser = {
   id: "chrome",
-  profiles: [
-    { directory: "Default", name: "Cá nhân" },
-    { directory: "Profile 1", name: "Công ty" },
-  ],
+  profiles: [profile("Default", "Cá nhân"), profile("Profile 1", "Công ty")],
 };
-const BRAVE: Browser = { id: "brave", profiles: [{ directory: "Default", name: "Hồ sơ 1" }] };
+const BRAVE: Browser = { id: "brave", profiles: [profile("Default", "Hồ sơ 1")] };
 const claude: Source = { site: "claude", browser: "chrome", profile: "Default" };
 const grok: Source = { site: "grok", browser: "chrome", profile: "Default" };
 
@@ -46,6 +46,7 @@ function show(machine: Machine = {}) {
   };
   const changes: Change[] = [];
   const shown: unknown[] = [];
+  const asked: unknown[] = [];
   const state: EngineState = {
     extension: "connected",
     sources: states,
@@ -65,6 +66,9 @@ function show(machine: Machine = {}) {
           return current;
         case "browser_choices":
           return browsers;
+        case "profile_picture":
+          asked.push(args);
+          return new ArrayBuffer(8);
         case "microphones":
           return [];
         case "new_version":
@@ -94,7 +98,7 @@ function show(machine: Machine = {}) {
       <App />
     </MessagesContext>,
   );
-  return { changes, shown };
+  return { changes, shown, asked };
 }
 
 const sourceList = () => screen.findByRole("region", { name: text.sources.title });
@@ -113,7 +117,8 @@ test("lần đầu: nói rõ giọng nói đi đâu, rồi mới hỏi đang dù
 
   await user.click(where);
   const places = await screen.findAllByRole("option");
-  expect(places.map((place) => place.textContent)).toEqual([
+  // Chữ cái trong vòng tròn chỉ để nhìn; tên của mục là phần chữ cạnh nó.
+  expect(places.map((place) => place.querySelector(".select-value")?.textContent)).toEqual([
     "Chrome · Cá nhân",
     "Chrome · Công ty",
     "Brave",
@@ -294,4 +299,37 @@ test("không ghi được thì không nói là đã bỏ trang", async () => {
   expect(await screen.findByText(text.errors.SETTINGS_NOT_SAVED)).toBeVisible();
   expect(names(list)).toEqual(["Claude", "Grok"]);
   expect(within(list).queryByRole("status")).toBeNull();
+});
+
+test("profile có ảnh thì hỏi Rust đúng profile đó, một lần, rồi vẽ; không có thì hiện chữ cái đầu", async () => {
+  const user = userEvent.setup();
+  const drawImage = vi.fn();
+  vi.stubGlobal(
+    "createImageBitmap",
+    vi.fn(() => Promise.resolve({})),
+  );
+  const context = vi
+    .spyOn(HTMLCanvasElement.prototype, "getContext")
+    .mockReturnValue({ drawImage, clearRect: vi.fn() } as unknown as CanvasRenderingContext2D);
+  const colors = { background: "#ffffff", text: "#008577" };
+  const chrome: Browser = {
+    id: "chrome",
+    profiles: [profile("Default", "Cá nhân", true), { ...profile("Profile 1", "Công ty"), colors }],
+  };
+  const { asked } = show({ sources: [claude], setUp: true, browsers: [chrome, BRAVE] });
+  const list = await sourceList();
+  const place = await within(list).findByRole("combobox", { name: text.sources.place("Claude") });
+  await waitFor(() => {
+    expect(drawImage).toHaveBeenCalled();
+  });
+  await user.click(place);
+  const work = await screen.findByRole("option", { name: "Chrome · Công ty" });
+  const initial = within(work).getByText("C");
+  expect(initial).toHaveStyle({ color: "rgb(0, 133, 119)" });
+  // Trình duyệt chỉ có một tài khoản và không có ảnh: chỉ logo của nó.
+  const brave = screen.getByRole("option", { name: "Brave" });
+  expect(brave.querySelector(".avatar")).toBeNull();
+  expect(asked).toEqual([{ browser: "chrome", profile: "Default" }]);
+  context.mockRestore();
+  vi.unstubAllGlobals();
 });

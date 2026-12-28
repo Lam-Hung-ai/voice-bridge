@@ -49,9 +49,11 @@ export class Machine {
   readonly settingsFile = join(this.home, "settings.json");
   readonly logs = join(this.home, "logs");
 
-  static async start(settings: object): Promise<Machine> {
+  /** `prepare` đặt thêm tệp vào thư mục nhà của máy này; chương trình để ở `bin/` thì ứng dụng tìm thấy. */
+  static async start(settings: object, prepare?: (home: string) => void): Promise<Machine> {
     const machine = new Machine();
     try {
+      prepare?.(machine.home);
       writeFileSync(machine.settingsFile, JSON.stringify(settings));
       await machine.boot();
       return machine;
@@ -78,7 +80,7 @@ export class Machine {
       stdio: "ignore",
       detached: true, // để dọn được cả ứng dụng do nó mở
       env: {
-        PATH,
+        PATH: `${join(this.home, "bin")}:${PATH ?? ""}`,
         LANG,
         LD_LIBRARY_PATH,
         HOME: this.home,

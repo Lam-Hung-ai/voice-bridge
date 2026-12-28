@@ -41,6 +41,7 @@ pub fn assemble<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::history_page,
         commands::retry_entry,
         commands::browser_choices,
+        commands::profile_picture,
         commands::show_source,
         commands::microphones,
         commands::quit,

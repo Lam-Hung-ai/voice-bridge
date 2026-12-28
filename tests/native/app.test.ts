@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import { messages } from "../../src/shared/i18n/messages";
 import { Machine } from "./driver";
@@ -90,6 +92,41 @@ test("quyền và CSP có hiệu lực trong bản đã dựng", async () => {
       expect.stringContaining("not allowed"),
     );
   }
+  await app.close();
+});
+
+/** Ảnh PNG 64×64 một màu (216, 27, 96). */
+const SQUARE =
+  "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAT0lEQVR42u3PQQkAAAgEsOthOWMbxwi+hcEKLFP9WgQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQELgulpTE825iKrgAAAABJRU5ErkJggg==";
+
+/** Một Chromium giả với một profile có ảnh và một profile chỉ có màu. Không đụng gì tới trình duyệt thật. */
+function fakeChromium(home: string) {
+  mkdirSync(join(home, "bin"));
+  writeFileSync(join(home, "bin", "chromium"), "");
+  const data = join(home, ".config", "chromium");
+  mkdirSync(join(data, "Default"), { recursive: true });
+  writeFileSync(join(data, "Default", "picture.png"), Buffer.from(SQUARE, "base64"));
+  const info_cache = {
+    Default: { name: "Thử", gaia_picture_file_name: "picture.png", is_using_default_avatar: true },
+    "Profile 1": {
+      name: "Việc",
+      default_avatar_fill_color: -1,
+      default_avatar_stroke_color: -16743049,
+    },
+  };
+  writeFileSync(join(data, "Local State"), JSON.stringify({ profile: { info_cache } }));
+}
+
+test("ảnh đại diện của profile đi từ đĩa lên cửa sổ thật mà không nới CSP", async () => {
+  machine = await Machine.start(SET_UP, fakeChromium);
+  const app = await machine.open();
+  await expect
+    .poll(() =>
+      app.run(`const canvas = document.querySelector(".select .avatar canvas:not([hidden])");
+        const middle = canvas && canvas.width / 2;
+        return canvas && [...canvas.getContext("2d").getImageData(middle, middle, 1, 1).data];`),
+    )
+    .toEqual([216, 27, 96, 255]);
   await app.close();
 });
 
