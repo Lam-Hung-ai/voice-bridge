@@ -43,3 +43,7 @@ Chỉ ghi mốc của cả dự án: `BẮT ĐẦU`, `KẾT THÚC`, `PHÁT HÀNH
 | 27/12/2026 | — | ĐỔI KẾ HOẠCH | Làm cho cả ba hệ điều hành; Windows và macOS chờ có máy mới thử | TD-02, QD-06 |
 | 27/12/2026 | — | ĐỔI KẾ HOẠCH | Tách `sprints/` và `nhat-ky/` để các sprint chạy độc lập | TD-03 |
 | 27/12/2026 | S3 | BẮT ĐẦU | Phím nói riêng, khung nổi | |
+| 27/12/2026 | S2 | BẮT ĐẦU | Ứng dụng tự chạy engine; ghi bù ngày 28/12 | |
+| 27/12/2026 | S4 | BẮT ĐẦU | Lịch sử, không mất câu; ghi bù ngày 28/12 | |
+| 27/12/2026 | S5 | BẮT ĐẦU | Nguồn và cài đặt; ghi bù ngày 28/12 | |
+| 27/12/2026 | S6 | BẮT ĐẦU | Gói cài Arch, phát hành bản Linux; ghi bù ngày 28/12 | |
