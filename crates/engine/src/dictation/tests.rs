@@ -167,7 +167,7 @@ struct Bench {
 
 /// Extension báo đang có trang nào.
 fn page_tabs(host: &str, token: &str) -> Value {
-    json!({"type": "tabs", "tabs": [{"host": host, "token": token}], "version": "1", "protocol": 2})
+    json!({"type": "tabs", "tabs": [{"host": host, "token": token}], "version": "1", "protocol": 3})
 }
 
 /// Extension báo tình trạng của một trang.

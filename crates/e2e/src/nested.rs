@@ -94,7 +94,7 @@ pub fn open(e: &mut Env) -> Res {
     )?;
     script(&e.path("start.sh"), &start)?;
     let lua = format!(
-        r#"hl.exec_cmd("{}", {{ workspace = "special:webstt-thu silent", no_initial_focus = true }})"#,
+        r#"hl.exec_cmd("{}", {{ workspace = "special:voice-bridge-thu silent", no_initial_focus = true }})"#,
         e.path("start.sh")
     );
     let opened = Command::new("hyprctl")

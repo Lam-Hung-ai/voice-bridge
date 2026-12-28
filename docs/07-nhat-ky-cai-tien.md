@@ -2,6 +2,12 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 28/12/2026: bỏ tên cũ webstt (extension 0.28.6)
+
+- **Trước:** tên cũ `webstt` còn trong biến môi trường, đuôi địa chỉ `#webstt`, socket, bản Python và tài liệu.
+- **Đổi:** `WEBSTT_*` thành `VOICE_BRIDGE_*`, `#voice-bridge`, `voice-bridge.sock`, `webstt.py` thành `voice_bridge.py`; giao thức tiện ích lên 3 để bản cũ bị báo là cũ. Người đang dùng phải đổi phím tắt và biến môi trường đã đặt theo tên cũ. Đoạn chuyển dữ liệu từ thư mục `webstt` giữ nguyên.
+- **Chưa thử:** Linux, macOS, và bản Python (cần Linux).
+
 ## 28/12/2026: ẩn cửa sổ chat cho chắc trên macOS và Windows, trang tải lại không làm mất lượt
 
 Extension không đổi, vẫn là 0.28.3.
@@ -130,7 +136,7 @@ Extension không đổi, vẫn là 0.28.0.
 
 Extension và engine phải cùng lên bản này (`protocol` 2). Bản Python dự phòng vẫn dùng được extension mới.
 
-- **Trước:** engine nhận mọi trang có `#webstt`, nên cùng một trang mở ở hai profile thì lệnh tới cái mở sau cùng, và chương trình khác giả làm extension thì nhận được giọng nói. Trang đổi nhãn nút là phải đợi Store duyệt bản mới. Chưa đăng nhập và trang đổi giao diện báo cùng một câu.
+- **Trước:** engine nhận mọi trang có `#voice-bridge`, nên cùng một trang mở ở hai profile thì lệnh tới cái mở sau cùng, và chương trình khác giả làm extension thì nhận được giọng nói. Trang đổi nhãn nút là phải đợi Store duyệt bản mới. Chưa đăng nhập và trang đổi giao diện báo cùng một câu.
 - **Đã đổi:**
   - Mỗi cửa sổ chat có một mã ngẫu nhiên; engine chỉ gửi tiếng và nhận chữ từ đúng cửa sổ nó đã mở.
   - Từ khóa nhận nút gửi từ ứng dụng, thêm chín ngôn ngữ. Từ sai chỉ làm không tìm thấy nút, không làm bấm nhầm nút gửi.
@@ -218,7 +224,7 @@ Extension không đổi, vẫn là 0.27.0.
   - Có biểu tượng ở khay, khởi động cùng máy, chỉ một bản chạy. Đóng cửa sổ thì ứng dụng vẫn nghe phím.
   - Giao diện và khay có tiếng Việt, tiếng Anh, theo ngôn ngữ của hệ điều hành.
   - Nhật ký ra tệp, tối đa 4 MB. Diễn biến của lệnh `trace` có thể chứa nội dung nói nên chỉ hiện trên màn hình `vbctl serve`.
-  - Dữ liệu chuyển từ `~/.local/state/webstt` sang `voice-bridge`, một lần.
+  - Dữ liệu chuyển từ `~/.local/state/voice-bridge` sang `voice-bridge`, một lần.
 - **Phép thử mới:** câu đã nói không có trong nhật ký hay số đo; engine bị giết giữa lượt thì micro tự đóng.
 - **Bắt được lỗi thật:** trên macOS engine **tắt ngay lúc bật**, vì hệ này không cho đặt quyền socket trước khi tạo. Trước đó mới chỉ biên dịch cho macOS nên không ai biết; bài thử với engine thật trên máy của GitHub báo hỏng ngay lần đầu.
 - **Suýt làm hỏng:** bài thử chạy engine thật đã chuyển luôn dữ liệu thật trên máy sang thư mục mới. Đã trả lại đủ; nay engine chỉ chuyển khi dùng đúng chỗ mặc định.
@@ -234,12 +240,12 @@ Extension không đổi, vẫn là 0.27.0.
 
 ## 0.25.0 — 27/12/2026: chuẩn bị đưa extension lên Chrome Web Store
 
-- **Tên và biểu tượng:** extension hiện là "Voice bridge", mô tả theo ngôn ngữ của Chrome (Việt hoặc Anh), có biểu tượng cây cầu. Trước đó tên `webstt`, không biểu tượng.
+- **Tên và biểu tượng:** extension hiện là "Voice bridge", mô tả theo ngôn ngữ của Chrome (Việt hoặc Anh), có biểu tượng cây cầu. Trước đó tên `voice-bridge`, không biểu tượng.
 - **Lệch phiên bản báo được cả hai chiều** (L-17). Trước đó extension mới hơn ứng dụng thì vẫn chạy và hỏng không rõ lý do; từ khi lên Store, extension tự cập nhật nên việc này sẽ thường gặp.
 - **Xin đồng ý trước khi chạy** (L-S1-01): cài từ Store thì trang giới thiệu tự mở, nói rõ dữ liệu đi đâu; chưa bấm đồng ý thì engine từ chối và extension cũng tự chặn, để ứng dụng bản cũ không lọt qua. Rút lại lúc nào cũng được. **Bản nạp tay không hỏi**, nên cách dùng hiện nay không đổi.
 - **Bài thử mới:** nhóm `dong_y`. Cố ý gỡ phần chặn trong extension thì nó báo hỏng.
 - Không đổi đường âm thanh hay cách bấm nút.
-- **Đã thử:** `cargo e2e` và `cargo e2e --exe webstt.py` đạt hết trước khi thêm phần xin đồng ý; sau đó chạy lại `dong_y`, `kieu_a`, `loi3`, và cả bộ trong CI. **Chưa thử** trên trang thật.
+- **Đã thử:** `cargo e2e` và `cargo e2e --exe voice_bridge.py` đạt hết trước khi thêm phần xin đồng ý; sau đó chạy lại `dong_y`, `kieu_a`, `loi3`, và cả bộ trong CI. **Chưa thử** trên trang thật.
 
 ## 0.24.1 — 26/12/2026: theo cảnh báo của SonarCloud
 
@@ -281,12 +287,12 @@ Extension không đổi, vẫn là 0.27.0.
 
 ## 26/12/2026: F9 chuyển sang lõi Rust
 
-- **Trước:** F9 gọi `webstt.py`, server là `daemon.py`, âm thanh qua micro ảo.
+- **Trước:** F9 gọi `voice_bridge.py`, server là `daemon.py`, âm thanh qua micro ảo.
 - **Đã đổi:** F9 gọi `target/release/vbctl`, `start.sh` tự dựng và chạy `vbctl serve`. Vì vậy F9 dùng cách bơm trong trang, không còn micro ảo. Màn hình server chỉ hiện số ký tự, không hiện câu đã nói.
-- **`vbctl open` chỉ nhận bốn trang đã biết** và trang thử trên máy này, giống `webstt.py`. Trước đó nhận mọi địa chỉ `http://`.
+- **`vbctl open` chỉ nhận bốn trang đã biết** và trang thử trên máy này, giống `voice_bridge.py`. Trước đó nhận mọi địa chỉ `http://`.
 - **Phần dán chữ của `vbctl`**, thử trong một Hyprland riêng với cấu hình dán của Omarchy, 14/14 đạt: chữ có dấu, ngoặc, `$` và chữ Hán vào `foot` và Chromium đúng từng ký tự, không tự Enter; clipboard cũ (chữ, ảnh, trống) được trả lại; đổi cửa sổ khi đang chờ chữ thì không dán bừa; im lặng và trang lỗi báo đúng.
 - **Trang thật qua bản Rust:** 12/12 lượt đủ câu (Claude 3, Grok 5, ChatGPT 2, Gemini 2). Claude khoảng 640 ms, ChatGPT 1270, Gemini 1500–1600, Grok 780–840; riêng lượt đầu của Grok ngay sau khi mở trang mất 4,8 giây, chưa rõ vì sao.
-- **Tài liệu:** Rust là bản chính ở mọi hướng dẫn. `daemon.py` và `webstt.py` giữ lại làm dự phòng và để đối chiếu.
+- **Tài liệu:** Rust là bản chính ở mọi hướng dẫn. `daemon.py` và `voice_bridge.py` giữ lại làm dự phòng và để đối chiếu.
 - **Chưa thử:** giọng thật.
 
 ## 0.23.4 — 26/12/2026: xử lý hết cảnh báo của SonarCloud
@@ -296,7 +302,7 @@ Extension không đổi, vẫn là 0.27.0.
   - **Trang hỏng đường bơm âm thanh thì im lặng.** `warm()` chạy ngoài khối bắt lỗi của `run()`, nên không báo lỗi, không gửi `clean`. Bài thử mới trong `khoa`: trước phải chờ 27,7 giây rồi nhận "trang không phản hồi", giờ báo đúng lỗi ngay. Việc không ai chờ nay đi qua `detach()`, lỗi hiện ở nhật ký server.
   - **Hai biểu thức chính quy chậm theo bình phương độ dài.** `no_dot` mất 25 giây với chuỗi `a.a.a…` 64 nghìn ký tự, giờ 3 ms. `raw()` trong `page.js` cũng vậy với nhiều dòng trống liền nhau, giờ dùng `chomp()`. Cách mới cho cùng kết quả trên 306 nghìn chuỗi đã thử.
   - **Socket không lùi về `/tmp` nữa** khi thiếu `XDG_RUNTIME_DIR`, mà dùng `/run/user/<uid>`. Ở `/tmp`, người dùng khác trên máy dựng sẵn được socket giả. Đổi cả ở bản Rust trên Linux, vì hai bản dùng chung socket.
-  - **`webstt.py open` chỉ nhận bốn trang đã biết** và trang thử `http://….localhost:<cổng>/`. Trước đây nhận mọi địa chỉ `http://`.
+  - **`voice_bridge.py open` chỉ nhận bốn trang đã biết** và trang thử `http://….localhost:<cổng>/`. Trước đây nhận mọi địa chỉ `http://`.
 - **Sửa cho gọn, không đổi hành vi thấy được:** chờ trang dọn xong bằng sự kiện thay vì ngủ 30 ms một lần; khóa chống chạy hai server lấy trước khi vào asyncio (`only_one`); vài chỗ trong `start.sh` và trang thử.
 - **Ghi nhận khi kiểm thử:** bài "trang tự ngắt giữa câu" thỉnh thoảng hỏng vì một từ bị lặp ở lượt đầu, khi 14 trình duyệt cùng khởi động. Mã cũ cũng vậy (2/70 lượt), nên không phải do bản này.
 - **Đo được** trên trang thật, câu mẫu giọng tổng hợp, nhả phím đúng lúc dứt lời, mỗi ô 5 lượt; tổng trung vị (thấp–cao), ms:
@@ -313,7 +319,7 @@ Extension không đổi, vẫn là 0.27.0.
 
 ## 0.23.3 và lõi Rust — 26/12/2026
 
-**Lõi Rust** (`crates/core`, `crates/engine`, lệnh `vbctl`) làm mọi việc của `daemon.py` và `webstt.py`, cùng lệnh, cùng socket, chỉ dùng cách bơm trong trang. F9 vẫn dùng bản Python cho tới khi người dùng chuyển.
+**Lõi Rust** (`crates/core`, `crates/engine`, lệnh `vbctl`) làm mọi việc của `daemon.py` và `voice_bridge.py`, cùng lệnh, cùng socket, chỉ dùng cách bơm trong trang. F9 vẫn dùng bản Python cho tới khi người dùng chuyển.
 
 - **Nghe ra tiếng nói:** khớp bản Python từng khung trên cùng tín hiệu (`crates/core/tests/golden.rs`).
 - **Nhịp phát viết lại, không giữ như bản Python.** Trước đệm hai lần: engine giữ 80 ms, trang đệm thêm 60–240 ms. Giờ có khung là gửi ngay, tiếng đang chờ gửi cũng được tính là đệm. Từ lúc dứt lời tới lúc bấm dừng ở Claude: 421 xuống 251 ms.
@@ -337,7 +343,7 @@ Extension không đổi, vẫn là 0.27.0.
 ## 0.22.0 — 26/12/2026: bơm trong trang không còn cần ai bấm vào trang
 
 - **Trước:** ngoài Hyprland, Chrome khóa âm thanh tự tạo tới khi có người bấm vào trang, và chưa có cách mở.
-- **Đã đổi:** trong lúc nói, `page.js` mở kèm micro thật rồi bỏ hết tiếng đó (`openReal`, `closeReal`). Chỉ áp dụng cho `WEBSTT_INPUT=page`; mặc định vẫn là micro ảo nên F9 không đổi.
+- **Đã đổi:** trong lúc nói, `page.js` mở kèm micro thật rồi bỏ hết tiếng đó (`openReal`, `closeReal`). Chỉ áp dụng cho `VOICE_BRIDGE_INPUT=page`; mặc định vẫn là micro ảo nên F9 không đổi.
 - **Bài thử mới:** nhóm `khoa`, không cờ autoplay, không thao tác nào. Bản cũ hỏng 8/8 lượt trong cùng điều kiện, bản mới đạt.
 - **Đo được** trên trang thật, giọng tổng hợp, cách bơm trong trang; tổng trung vị (thấp–cao), ms:
 
@@ -361,7 +367,7 @@ Extension không đổi, vẫn là 0.27.0.
 ## 0.21.3 — 26/12/2026: thử đưa âm thanh thẳng vào trang (mặc định vẫn là micro ảo)
 
 - **Vì sao:** micro ảo chỉ có trên PipeWire. Muốn chạy trên Windows và macOS mà không cài driver thì phải bơm âm thanh trong trang.
-- **Đã đổi:** thêm `PagePlayer` (`daemon.py`) và `play`, `likeMic` (`page.js`), bật bằng `WEBSTT_INPUT=page`. Dùng chung cho cả hai cách: trang tự đóng micro ba lần liền mà không ra chữ thì báo lỗi, không lặp mãi.
+- **Đã đổi:** thêm `PagePlayer` (`daemon.py`) và `play`, `likeMic` (`page.js`), bật bằng `VOICE_BRIDGE_INPUT=page`. Dùng chung cho cả hai cách: trang tự đóng micro ba lần liền mà không ra chữ thì báo lỗi, không lặp mãi.
 - **Đo được**, trang thật, hai cách xen kẽ, mỗi ô 5 lượt, câu mẫu giọng tổng hợp có khoảng im ở cuối; tổng trung vị (thấp–cao), ms:
 
 | Trang | Trong trang | Micro ảo | Đủ câu | Hụt tiếng |
@@ -370,14 +376,14 @@ Extension không đổi, vẫn là 0.27.0.
 | ChatGPT | 1283 (1061–2359) | 1090 (1034–1315) | 5/5 và 5/5 | 0 và 0 |
 | Gemini | 853 (818–857) | 838 (805–857) | 5/5 và 5/5 | 0 và 0 |
 
-- ChatGPT chênh ở phần trang xử lý (`trang_xu_ly`), không ở phần webstt (`xa` 52 so với 57). Chưa rõ là ngẫu nhiên hay do cách mới.
+- ChatGPT chênh ở phần trang xử lý (`trang_xu_ly`), không ở phần Voice bridge (`xa` 52 so với 57). Chưa rõ là ngẫu nhiên hay do cách mới.
 - **Chưa biết:** nhả phím ngay khi dứt lời trên trang thật (đệm 60–240 ms sẽ cộng vào), giọng thật, câu dài, Grok, và cách mở khóa âm thanh trên Windows/macOS.
 
-## 26/12/2026: tắt rồi mở lại Chrome không còn mất tab (`webstt.py`, extension vẫn 0.20.2)
+## 26/12/2026: tắt rồi mở lại Chrome không còn mất tab (`voice_bridge.py`, extension vẫn 0.20.2)
 
-- **Trước:** webstt đang chạy, người dùng đóng hết cửa sổ Chrome rồi mở lại thì chỉ thấy New Tab, không có tab cũ.
+- **Trước:** Voice bridge đang chạy, người dùng đóng hết cửa sổ Chrome rồi mở lại thì chỉ thấy New Tab, không có tab cũ.
 - **Nguyên nhân:** cửa sổ chat ẩn mở bằng `--new-window` là cửa sổ duyệt web bình thường, nên Chrome coi phiên cũ vẫn còn và không khôi phục.
-- **Đã đổi:** `open` mở bằng `--app=URL#webstt`.
+- **Đã đổi:** `open` mở bằng `--app=URL#voice-bridge`.
 - **Đo được:** tái hiện và kiểm trên profile tạm, kết quả ở [04](04-kinh-nghiem.md), mục Chrome. Chưa thử bằng cách đóng Chrome thật của người dùng.
 - **Trang thật, kiểu cửa sổ mới**, máy khác, câu mẫu giọng tổng hợp 5–6 giây, không trộn tiếng ồn, mỗi trang 5 lượt, tổng thời gian trung vị (thấp–cao):
 
@@ -425,7 +431,7 @@ Giọng thật, micro thật, phím F9, trang Claude. Tính từ lúc nhả phí
 
 ### 3. Bỏ dấu chấm cuối lượt nói
 
-- Trang nào cũng tự thêm dấu chấm ở cuối. Giờ webstt bỏ dấu **cuối cùng** trước khi chèn chữ (`no_dot` trong `daemon.py`).
+- Trang nào cũng tự thêm dấu chấm ở cuối. Giờ Voice bridge bỏ dấu **cuối cùng** trước khi chèn chữ (`no_dot` trong `daemon.py`).
 - Giữ nguyên `?`, `!`, `...`, chữ viết tắt như `v.v.` và mọi dấu chấm ở giữa.
 - Đã thử 20 lượt trên bốn trang thật: không lượt nào còn dấu chấm cuối, dấu hỏi và dấu chấm giữa câu còn nguyên.
 

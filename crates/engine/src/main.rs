@@ -42,7 +42,7 @@ vbctl: nói -> web chat -> chữ.
   vbctl insert <chữ>            thử riêng phần chèn chữ
 
 site: chatgpt | gemini | claude | grok. Không ghi site: theo thứ tự Claude, Grok, ChatGPT, Gemini; lỗi thì tự chuyển trang khác.
-Biến môi trường: WEBSTT_PROFILE (mặc định \"Default\"), WEBSTT_BROWSER, WEBSTT_VISIBLE=1 để không ẩn cửa sổ.";
+Biến môi trường: VOICE_BRIDGE_PROFILE (mặc định \"Default\"), VOICE_BRIDGE_BROWSER, VOICE_BRIDGE_VISIBLE=1 để không ẩn cửa sổ.";
 
 type Outcome = Result<(), Box<dyn Error>>;
 

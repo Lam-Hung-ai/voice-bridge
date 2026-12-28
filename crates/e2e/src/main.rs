@@ -34,9 +34,9 @@ Kiểm thử cả đường ống. Mỗi nhóm có PipeWire, màn hình ảo, tr
 
   --jobs N    chạy cùng lúc bao nhiêu nhóm. Nhiều quá thì máy quá tải và tiếng bị đứt
   --app       engine chạy trong ứng dụng desktop thay cho `vbctl serve`; cần `pnpm build` trước
-  --exe TỆP   thử chương trình khác có cùng lệnh, ví dụ bản Python dự phòng: --exe webstt.py
+  --exe TỆP   thử chương trình khác có cùng lệnh, ví dụ bản Python dự phòng: --exe voice_bridge.py
   --src DIR   thử một bản mã khác, để so với bản hiện tại
-  tên@N       chạy nhóm đó với WEBSTT_TAIL=N
+  tên@N       chạy nhóm đó với VOICE_BRIDGE_TAIL=N
 ";
 
 /// Mỗi nhóm một bộ cổng riêng, và chỉ có chừng ấy bộ: hai bên so với nhau thì vẫn phải vừa dải cổng ở `env.rs`.

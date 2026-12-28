@@ -247,7 +247,7 @@ async fn a_browser_without_the_extension_is_named_and_works_once_it_is_installed
         assert_eq!(b.windows.log().len(), 1, "không mở thêm cửa sổ vô ích");
 
         let conn = engine.connected(unbounded_channel().0);
-        let installed = json!({"type": "tabs", "tabs": [], "version": "1", "protocol": 2});
+        let installed = json!({"type": "tabs", "tabs": [], "version": "1", "protocol": 3});
         engine.on_message(conn, crate::turn::object(installed));
         b.until(|s| Bench::status_of(s, CLAUDE) == Some(SourceStatus::Opening))
             .await;

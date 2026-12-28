@@ -6,7 +6,7 @@ Hướng dẫn cho người dùng: [README](../README.vi.md). Trang này: chạy
 Lần đầu: làm theo [03-van-hanh-go-loi.md](03-van-hanh-go-loi.md), mục 1. Sau đó:
 
 ```bash
-./start.sh        # dựng vbctl rồi mở tmux "webstt": tab server (Ctrl+C là tắt hẳn), tab test
+./start.sh        # dựng vbctl rồi mở tmux "voice-bridge": tab server (Ctrl+C là tắt hẳn), tab test
 ```
 
 ## Lệnh hay dùng
@@ -24,7 +24,7 @@ vbctl                    # toàn bộ lệnh
 ```
 
 ## Bản Python: dự phòng
-`webstt.py` và `daemon.py` là bản đầu tiên, giữ lại để quay về khi cần và để đối chiếu. Cùng lệnh, cùng socket với `vbctl`, nhưng đưa âm thanh qua micro ảo. Cách quay về: [03-van-hanh-go-loi.md](03-van-hanh-go-loi.md), mục 1.
+`voice_bridge.py` và `daemon.py` là bản đầu tiên, giữ lại để quay về khi cần và để đối chiếu. Cùng lệnh, cùng socket với `vbctl`, nhưng đưa âm thanh qua micro ảo. Cách quay về: [03-van-hanh-go-loi.md](03-van-hanh-go-loi.md), mục 1.
 
 ## Nên biết
 - **Đừng tắt Developer mode** của Chrome, tiện ích sẽ bị vô hiệu.

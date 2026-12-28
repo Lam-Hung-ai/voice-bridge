@@ -70,7 +70,7 @@ Ba điều cam kết ở cuối (không bán dữ liệu, không dùng ngoài m�
 
 > The extension needs the Voice bridge desktop app (Linux, Omarchy): https://github.com/Lam-Hung-ai/voice-bridge
 > 1. After installing, the welcome page opens. Click "I agree, turn it on".
-> 2. Start the app and open a chat page from it. The page opens in its own window with #webstt and a random code in the address; the extension is active only there.
+> 2. Start the app and open a chat page from it. The page opens in its own window with #voice-bridge and a random code in the address; the extension is active only there.
 > 3. Hold the dictation key, speak, and release. The text appears at the cursor.
 > Without the app, the extension only shows its welcome page.
 

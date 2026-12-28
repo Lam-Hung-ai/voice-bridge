@@ -274,9 +274,9 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
     std::fs::write(pages, opened.to_string()).unwrap();
 
     let cli = Cli(vec![
-        ("WEBSTT_SOCK", socket),
-        ("WEBSTT_PORT", port.to_string()),
-        ("WEBSTT_STATS", stats.display().to_string()),
+        ("VOICE_BRIDGE_SOCK", socket),
+        ("VOICE_BRIDGE_PORT", port.to_string()),
+        ("VOICE_BRIDGE_STATS", stats.display().to_string()),
         ("VOICE_BRIDGE_SETTINGS", at("settings.json")),
         ("VOICE_BRIDGE_LOGS", at("logs")),
         ("VOICE_BRIDGE_SITES", String::new()),
@@ -322,7 +322,7 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
     until("extension nối tới engine", 60, || {
         status()["extensionConnected"] == true
     });
-    let url = format!("http://{HOST}:{web}/d.html?rec=mr&final=200#webstt={TOKEN}");
+    let url = format!("http://{HOST}:{web}/d.html?rec=mr&final=200#voice-bridge={TOKEN}");
     let window = desk
         .open_chat(&ChatWindow {
             url: &url,

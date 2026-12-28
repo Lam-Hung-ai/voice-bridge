@@ -43,5 +43,5 @@ Quyết định trước ngày 27/12/2026 nằm ở [08](../08-muc-tieu-ung-dung
 | Q-04 | S8 | Có công khai bản Windows, macOS khi chưa ai chạy thử trên máy thật không? | Không. Biên dịch được chưa có nghĩa là chạy được |Có bộ cài, ghi rõ là bản thử; bấm công bố vẫn là chủ dự án (QD-18) |
 | Q-05 | S8, macOS | Có mở tài khoản Apple Developer (trả phí hằng năm) không? | Quyết khi S7 đạt trên máy Mac. Không có thì macOS cảnh báo khi mở ứng dụng | |
 | Q-06 | S2-RUST-09, phần khóa JSON | Đổi khóa JSON của engine sang tiếng Anh thì bản Python dự phòng không gọi chéo với bản Rust được nữa. Có đổi không? | Đổi | Đổi luôn (QD-14) |
-| Q-07 | Không chặn gì | Xóa bản Python dự phòng (`daemon.py`, `webstt.py`, `test/run.py`, `test/server.py`) khi nào? | Sau khi dùng ứng dụng ổn một ngày | |
+| Q-07 | Không chặn gì | Xóa bản Python dự phòng (`daemon.py`, `voice_bridge.py`, `test/run.py`, `test/server.py`) khi nào? | Sau khi dùng ứng dụng ổn một ngày | |
 | Q-08 | S5, màn hình lịch sử | Có thêm nút xóa **từng câu** trong lịch sử không? Kế hoạch chưa có; nay muốn xóa một câu lỡ nói ra điều riêng tư thì phải đợi hết hạn hoặc xóa hết | Có, một nút cho mỗi câu | |

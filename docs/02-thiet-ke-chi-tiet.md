@@ -34,7 +34,7 @@ Mục lục: [1 Tệp](#1-tệp) · [2 Âm thanh](#2-âm-thanh) · [3 Vòng đ�
 | `crates/core/src/words.rs` | Từ khóa nhận nút gửi thêm cho extension | Trong engine |
 | `crates/e2e/` | Kiểm thử cả đường ống trên trang mô phỏng: `cargo e2e` | |
 | `test/www/` | Các trang mô phỏng | Chromium |
-| `daemon.py`, `webstt.py` | **Dự phòng, để đối chiếu.** Server và máy khách bản đầu tiên | `uv run --script`; `/usr/bin/python3 -IS` |
+| `daemon.py`, `voice_bridge.py` | **Dự phòng, để đối chiếu.** Server và máy khách bản đầu tiên | `uv run --script`; `/usr/bin/python3 -IS` |
 | `test/run.py`, `test/server.py` | **Dự phòng, để đối chiếu.** Bộ thử bản đầu tiên | `uv run --script` |
 
 ### Tên tương ứng giữa hai bản
@@ -102,7 +102,7 @@ Có khung là gửi ngay, chỉ giữ lại khi trang đã đủ đệm. `pump()
 | Hụt tiếng | Trang hết khung để phát đúng lúc có tiếng thì tăng `gaps`; lúc im thì tính riêng, vô hại |
 | Câu đầu vẫn hụt dù đệm đã dày nhất | Trang đứng quá 240 ms, một từ bị đứt thành hai. Phát lại một lần trên chính trang đó (`torn_on_a_fresh_page()`), kết quả có `replayed`. Câu dài từ 10 giây thì không phát lại mà báo `maybeIncomplete`: phát lại lâu đúng bằng độ dài câu. Các câu sau không xét, vì trang thật hụt một chút vẫn nghe đủ chữ |
 
-`tail` = `max(WEBSTT_TAIL=2, trail_ms/20 − HANG)`. `trail_ms` hiện chỉ có Gemini, 600 ms.
+`tail` = `max(VOICE_BRIDGE_TAIL=2, trail_ms/20 − HANG)`. `trail_ms` hiện chỉ có Gemini, 600 ms.
 
 Trong trang:
 - `likeMic()`: track tự tạo phải cư xử như micro thật; trang gọi `applyConstraints` mà bị từ chối là bỏ cuộc.
@@ -118,7 +118,7 @@ Trong trang:
 Mặc định phát vào một micro ảo PipeWire thay vì bơm vào trang:
 
 ```
-micro thật ─pw-record─▶ capture() ─▶ Audio.f[] ─▶ Player.next() ─ống 4 KB─▶ pw-cat ─pw-link─▶ webstt:input_MONO ─▶ Chrome
+micro thật ─pw-record─▶ capture() ─▶ Audio.f[] ─▶ Player.next() ─ống 4 KB─▶ pw-cat ─pw-link─▶ voice-bridge:input_MONO ─▶ Chrome
 ```
 
 `create_mic()` tạo node `support.null-audio-sink`, `media.class=Audio/Source/Virtual`, `object.linger=true`, `priority.session=1` (thấp, để không giành làm mặc định khi có micro thật). `ensure_mic()` chạy trước mỗi lần thử vì PipeWire có thể khởi động lại.
@@ -137,7 +137,7 @@ micro thật ─pw-record─▶ capture() ─▶ Audio.f[] ─▶ Player.next() 
 
 Vì vậy phần "xả" sau **âm cuối** khoảng **220 ms** (HANG 120 + TAIL 100) cộng phần tồn đọng. Dứt lời rồi mới nhả phím thì phần lớn khoảng này đã trôi qua, `xa` chỉ còn 50–90 ms.
 
-`WEBSTT_INPUT=page` cho bản Python bơm trong trang bằng `PagePlayer`, dùng chung logic với `Player`. Lõi Rust thay nó bằng `Pacer`, vì `PagePlayer` đệm hai lần nên chậm hơn.
+`VOICE_BRIDGE_INPUT=page` cho bản Python bơm trong trang bằng `PagePlayer`, dùng chung logic với `Player`. Lõi Rust thay nó bằng `Pacer`, vì `PagePlayer` đệm hai lần nên chậm hơn.
 
 ## 3. Vòng đời lượt nói
 
@@ -234,7 +234,7 @@ Giao diện nhận `EngineView`, một trong ba dạng: `starting`, `running {st
 Mỗi profile Chrome có extension là **một kết nối riêng**. `State.owner[host]` cho biết kết nối nào giữ tab đó; lệnh chỉ gửi tới kết nối ấy.
 
 **Ghép cặp (protocol 2).** Mỗi cửa sổ chat có một mã ngẫu nhiên 128 bit, để engine biết đúng là cửa sổ nó đã mở, không phải cùng trang ở profile khác, cũng không phải chương trình khác giả làm extension:
-1. `ChatPages` sinh mã, ghi vào tệp `.pages`, rồi mở trang với `#webstt=<mã>`. Ghi trước khi mở, vì trang có thể nối về trước cả lúc cửa sổ hiện.
+1. `ChatPages` sinh mã, ghi vào tệp `.pages`, rồi mở trang với `#voice-bridge=<mã>`. Ghi trước khi mở, vì trang có thể nối về trước cả lúc cửa sổ hiện.
 2. `bridge.js` đọc mã, xóa nó khỏi địa chỉ, giữ trong `sessionStorage`, và gửi lại trong `tabs`.
 3. Engine chỉ nhận trang có mã khớp (`admits()`). Trang lạ thì bỏ qua và ghi một dòng nhật ký. Từ đó chỉ nghe đúng kết nối đang giữ trang, và chỉ gửi tới đúng mã đó.
 4. Trang có thể xóa sạch `sessionStorage` (Claude làm vậy khi hết đăng nhập). `background.js` nhớ tab nào là của ứng dụng trong `storage.session`, nên trao lại mã khi tab tải xong mà không nối về.
@@ -262,11 +262,11 @@ Cái này **không** chặn được người dùng khác trên cùng máy: họ
 
 Tin nào nói về một trang cũng kèm `tab`, là mã ghép cặp của cửa sổ đó, ở cả hai chiều.
 
-Trong tab, `bridge.js` và `page.js` trao đổi bằng `postMessage({webstt: 'in'|'out', m})`.
+Trong tab, `bridge.js` và `page.js` trao đổi bằng `postMessage({voiceBridge: 'in'|'out', m})`.
 
 ## 5. Trong trang (`ext/page.js`)
 
-Không có dòng nào riêng cho từng trang. Thoát ngay nếu tab không có `#webstt` hoặc `sessionStorage.webstt`, tức là không do ứng dụng mở.
+Không có dòng nào riêng cho từng trang. Thoát ngay nếu tab không có `#voice-bridge` hoặc `sessionStorage.voiceBridge`, tức là không do ứng dụng mở.
 
 ### Nền
 - **Khung hình**: bọc `requestAnimationFrame`; không có khung thật thì tự gọi sau 32 ms (đang có lượt) hoặc 250 ms (rảnh).
@@ -291,7 +291,7 @@ Bộ từ nhận nhãn có hai lớp:
 `asksToSignIn()`: đang ở địa chỉ đăng nhập, hoặc có nút đăng nhập. Chỉ xét khi trang chưa dùng được, và báo sớm sau 4 giây.
 
 ### Micro
-`getUserMedia` của tab trả về track do `pageMic()` tạo, `play()` xếp lịch từng khung vào đó. Với bản Python dự phòng (`input` khác `page`), nó được đổi sang thiết bị tên `webstt` (`deviceId: exact`), tắt khử vọng và lọc ồn. Gọi ngoài lượt thì track bị dừng ngay. Các hook khác chỉ để **quan sát**:
+`getUserMedia` của tab trả về track do `pageMic()` tạo, `play()` xếp lịch từng khung vào đó. Với bản Python dự phòng (`input` khác `page`), nó được đổi sang thiết bị tên `voice-bridge` (`deviceId: exact`), tắt khử vọng và lọc ồn. Gọi ngoài lượt thì track bị dừng ngay. Các hook khác chỉ để **quan sát**:
 
 | Hook | Để biết |
 |---|---|
@@ -356,12 +356,12 @@ Thang có kiểm tra: chọn hết + `execCommand('delete')` → `beforeinput de
 
 Lệnh ở `dictation.rs` và `chat_pages.rs` trong `crates/engine/src/`, phần Hyprland ở `desktop/hyprland/`.
 
-- Mở trang: chỉ nhận bốn trang đã biết, và trang thử `http://<tên>.localhost:<cổng>/`. Mở cửa sổ kiểu ứng dụng `--app=URL#webstt` (không dùng cửa sổ thường, xem [04](04-kinh-nghiem.md), mục Chrome). Lưu địa chỉ cửa sổ để ẩn, hiện, đóng và gửi phím.
-- **Mở ngầm:** ngay trước khi mở, đặt một `hl.window_rule` có tên, chỉ khớp cửa sổ của đúng trang đó, đưa nó thẳng vào `special:webstt` và `no_initial_focus`. Cửa sổ vừa hiện thì tắt quy tắc, để không giấu nhầm cửa sổ người dùng tự mở. Nhờ vậy mở trang giữa lúc đang gõ mà ô đó không mất focus lúc nào.
+- Mở trang: chỉ nhận bốn trang đã biết, và trang thử `http://<tên>.localhost:<cổng>/`. Mở cửa sổ kiểu ứng dụng `--app=URL#voice-bridge` (không dùng cửa sổ thường, xem [04](04-kinh-nghiem.md), mục Chrome). Lưu địa chỉ cửa sổ để ẩn, hiện, đóng và gửi phím.
+- **Mở ngầm:** ngay trước khi mở, đặt một `hl.window_rule` có tên, chỉ khớp cửa sổ của đúng trang đó, đưa nó thẳng vào `special:voice-bridge` và `no_initial_focus`. Cửa sổ vừa hiện thì tắt quy tắc, để không giấu nhầm cửa sổ người dùng tự mở. Nhờ vậy mở trang giữa lúc đang gõ mà ô đó không mất focus lúc nào.
 - **Nhận cửa sổ:** trình duyệt đặt tên cửa sổ ứng dụng là `<trình duyệt>-<tên miền>__<đường dẫn>-<profile>`, ví dụ `chrome-claude.ai__new-Default`, `brave-grok.com__-Default` (Chromium cũng dùng chữ `chrome`). Trước khi gửi phím, ẩn hay đóng đều kiểm lại đó còn là cửa sổ trình duyệt, vì Hyprland dùng lại địa chỉ của cửa sổ đã đóng.
 - Trình duyệt chạy trong nhóm tiến trình riêng: `Ctrl+C` ở engine không kéo theo trình duyệt của người dùng.
 - **Windows, macOS** (`desktop/portable/chat_windows.rs`, phần chạm hệ thống ở `crates/native/src/windows_chat.rs`, `macos_chat.rs`): xem danh sách cửa sổ trước và sau khi mở, cửa sổ mới có đúng địa chỉ là của ta. Trả con trỏ về chỗ cũ, ẩn, rồi một luồng riêng canh thêm 8 giây vì trình duyệt vừa khởi động còn tự hiện lại nó; người dùng bấm xem trang thì thôi canh ngay. Windows đưa ra ngoài màn hình và bỏ khỏi taskbar. macOS dời ra góc màn hình trước rồi mới thu nhỏ, vì thu nhỏ phải đợi Dock. Trình duyệt đang bận thì bỏ qua lệnh, nên lệnh ẩn được nhắc lại tới khi nó nghe, tối đa 90 giây; cửa sổ nào đã có từ trước và người dùng còn thấy cửa sổ không thì hỏi hệ thống, không hỏi trình duyệt. Mã cửa sổ kèm tên ứng dụng (Windows) hoặc số tiến trình (macOS), nên không nhầm với cửa sổ khác dùng lại số cũ. Không gửi phím thật vào cửa sổ ẩn. Vì sao: [04](04-kinh-nghiem.md), mục "Cửa sổ chat trên Windows và macOS".
-- Gemini (`NEEDS_FRAMES`) phải được vẽ dù đang ẩn. Hyprland: tạo output headless `WEBSTT` 1280x800@15 ở tọa độ −20000, chuyển cửa sổ sang đó. Windows: đặt trên cùng, chỉ ló 4 px ở góc trên bên trái của màn hình ngoài cùng bên trái, nằm trong viền trong suốt của cửa sổ nên không thấy gì. macOS: dời ra góc, không thu nhỏ.
+- Gemini (`NEEDS_FRAMES`) phải được vẽ dù đang ẩn. Hyprland: tạo output headless `VOICE-BRIDGE` 1280x800@15 ở tọa độ −20000, chuyển cửa sổ sang đó. Windows: đặt trên cùng, chỉ ló 4 px ở góc trên bên trái của màn hình ngoài cùng bên trái, nằm trong viền trong suốt của cửa sổ nên không thấy gì. macOS: dời ra góc, không thu nhỏ.
 ### Phím nói (`talk_key.rs`, `dictation.rs`, `desktop/hyprland/keys.rs`)
 Mọi thứ vào **một hàng đợi**, mỗi thứ mang giờ nó thật sự xảy ra: phím, nút trên khung nổi, `vbctl`, khóa màn hình, máy ngủ. `TalkKey` là máy trạng thái thuần, không có đồng hồ:
 
@@ -385,7 +385,7 @@ Mọi thứ vào **một hàng đợi**, mỗi thứ mang giờ nó thật sự 
 4. Đã có hai lần đọc: đợi thêm 200 ms rồi trả nội dung cũ. Mới một lần: đợi 2 giây, vì có thể chỉ là dò. Không ai đọc trong 2 giây: chữ ở lại clipboard, và báo.
 5. Người dùng chép thứ khác trong lúc đó thì thôi, không ghi đè. Ứng dụng tắt thì nhờ `wl-copy` giữ tiếp nội dung cũ, một định dạng.
 
-- Thêm một dấu cách sau mỗi lượt (`WEBSTT_SUFFIX`). Dấu chấm cuối lượt đã được server bỏ từ trước (`drop_final_stop()`, giữ `?`, `!`, `...`, `v.v.`).
+- Thêm một dấu cách sau mỗi lượt (`VOICE_BRIDGE_SUFFIX`). Dấu chấm cuối lượt đã được server bỏ từ trước (`drop_final_stop()`, giữ `?`, `!`, `...`, `v.v.`).
 
 ### Lịch sử (`history/`, `engine/memory.rs`)
 
@@ -448,7 +448,7 @@ remember() ─ chữ hoặc mã lỗi ─▶    〃    ─▶        〃        
 
 | Đường dẫn | Nội dung |
 |---|---|
-| `$XDG_RUNTIME_DIR/webstt.sock` | Socket lệnh. Thiếu biến này thì dùng `/run/user/<uid>` |
+| `$XDG_RUNTIME_DIR/voice-bridge.sock` | Socket lệnh. Thiếu biến này thì dùng `/run/user/<uid>` |
 | `….sock.lock` / `.pages` / `.nid` | Khóa một phiên bản / cửa sổ chat đang mở và mã ghép cặp, tệp 0600 (Windows: `chat-pages.json` cạnh tệp số đo) / ID thông báo |
 | `~/.config/voice-bridge/settings.json` | Cài đặt: `language` (`system`, `vi`, `en`), `talkKey` (mặc định `F9`, ví dụ `Ctrl+Alt+Space`), `microphone` (`{id, name}`, `null` là theo hệ thống; `id` trên Linux là tên nguồn trong `pactl list sources`), `overlayPosition` (`bottom` là mặc định, `top`), `keepHistory` (`nothing`, `oneDay`, `fourteenDays` là mặc định, `forever`), `checkForUpdates` (mặc định `true`) |
 | `~/.local/state/voice-bridge/turns.jsonl` | Số đo từng lượt, **không có nội dung nói** |
@@ -460,19 +460,19 @@ remember() ─ chữ hoặc mã lỗi ─▶    〃    ─▶        〃        
 
 Đường dẫn trên là của Linux, theo `XDG_CONFIG_HOME` và `XDG_STATE_HOME`. Windows: `%APPDATA%\voice-bridge` và `%LOCALAPPDATA%\voice-bridge`; macOS: `~/Library/Application Support/voice-bridge`.
 
-- **Dữ liệu cũ** ở `~/.local/state/webstt` được chuyển sang một lần, lúc engine mới chạy lần đầu. Chỗ mới đã có tệp thì không đụng tới. Bản Python vẫn ghi ở chỗ cũ.
+- **Dữ liệu cũ** ở `~/.local/state/voice-bridge` được chuyển sang một lần, lúc engine mới chạy lần đầu. Chỗ mới đã có tệp thì không đụng tới. Bản Python vẫn ghi ở chỗ cũ.
 - **Tệp cài đặt hỏng** được đổi tên thành `settings.broken-<giờ>.json` rồi dùng mặc định. Khóa mà bản này không biết thì giữ nguyên khi ghi lại.
 - **Khởi động cùng máy** không nằm trong tệp cài đặt: hệ điều hành giữ, vì người dùng tắt được nó ở ngoài ứng dụng.
 
 | Biến | Tác dụng |
 |---|---|
-| `WEBSTT_PROFILE`, `WEBSTT_BROWSER`, `WEBSTT_VISIBLE` | Profile Chrome, lệnh trình duyệt, không ẩn cửa sổ |
-| `WEBSTT_SUFFIX` | Ký tự thêm sau mỗi lượt |
-| `WEBSTT_EXT` | Thư mục extension khi nạp tay: mã trên đĩa đổi thì engine bảo Chrome nạp lại. `start.sh` đặt sẵn |
-| `WEBSTT_PORT`, `WEBSTT_SOCK`, `WEBSTT_STATS` | Dùng cho kiểm thử. Lịch sử luôn nằm cạnh tệp số đo, nên đổi `WEBSTT_STATS` là đổi cả hai. Đổi cổng phải sửa cả `background.js` |
-| `WEBSTT_INPUT` | Chỉ bản Python: `pipewire` (mặc định) hoặc `page` (mục 2) |
-| `WEBSTT_TAIL`, `WEBSTT_TRAIL` | Dò thông số im lặng cuối |
-| `VOICE_BRIDGE_SITES` | Thay cho nguồn trong cài đặt: tên trang, cách nhau bằng dấu cách, mở bằng `WEBSTT_BROWSER` và `WEBSTT_PROFILE`. Để rỗng là không tự mở trang nào |
+| `VOICE_BRIDGE_PROFILE`, `VOICE_BRIDGE_BROWSER`, `VOICE_BRIDGE_VISIBLE` | Profile Chrome, lệnh trình duyệt, không ẩn cửa sổ |
+| `VOICE_BRIDGE_SUFFIX` | Ký tự thêm sau mỗi lượt |
+| `VOICE_BRIDGE_EXT` | Thư mục extension khi nạp tay: mã trên đĩa đổi thì engine bảo Chrome nạp lại. `start.sh` đặt sẵn |
+| `VOICE_BRIDGE_PORT`, `VOICE_BRIDGE_SOCK`, `VOICE_BRIDGE_STATS` | Dùng cho kiểm thử. Lịch sử luôn nằm cạnh tệp số đo, nên đổi `VOICE_BRIDGE_STATS` là đổi cả hai. Đổi cổng phải sửa cả `background.js` |
+| `VOICE_BRIDGE_INPUT` | Chỉ bản Python: `pipewire` (mặc định) hoặc `page` (mục 2) |
+| `VOICE_BRIDGE_TAIL`, `VOICE_BRIDGE_TRAIL` | Dò thông số im lặng cuối |
+| `VOICE_BRIDGE_SITES` | Thay cho nguồn trong cài đặt: tên trang, cách nhau bằng dấu cách, mở bằng `VOICE_BRIDGE_BROWSER` và `VOICE_BRIDGE_PROFILE`. Để rỗng là không tự mở trang nào |
 | `VOICE_BRIDGE_WORDS` | JSON thay cho danh sách từ khóa trong ứng dụng, ví dụ `{"dictate":["diktat"]}`. Để thử nhãn mới trên trang thật |
 | `VOICE_BRIDGE_TALK_KEY` | Thay cho `talkKey` trong cài đặt. Để rỗng là không nghe phím nào; bài thử luôn đặt, để không giành phím của máy thật |
 | `VOICE_BRIDGE_UPDATES` | Địa chỉ để hỏi bản mới. Để rỗng là không hỏi; bài thử luôn đặt vậy |
@@ -486,7 +486,7 @@ remember() ─ chữ hoặc mã lỗi ─▶    〃    ─▶        〃        
 |---|---|
 | `--jobs N` | Số nhóm chạy cùng lúc, mặc định 2/3 số nhân. Chạy nhiều hơn thì từ bị đứt đôi dễ gặp hơn ([07](07-nhat-ky-cai-tien.md)) |
 | `--app` | Engine chạy trong ứng dụng desktop thay cho `vbctl serve`, không hiện cửa sổ. Cần `pnpm build` trước |
-| `--exe TỆP` | Thử chương trình khác có cùng lệnh, ví dụ bản Python dự phòng: `--exe webstt.py` |
+| `--exe TỆP` | Thử chương trình khác có cùng lệnh, ví dụ bản Python dự phòng: `--exe voice_bridge.py` |
 | `--src THƯ_MỤC` | Thử một bản mã khác, để so với bản hiện tại. Dùng dải cổng riêng nên chạy cùng lúc được |
 
 Trang mô phỏng (`test/www/d.html`) nhận tham số trên URL để giả từng kiểu trang và lỗi. "Nhận dạng" là **đo cao độ**: mỗi từ là một nốt, nên biết chính xác từ nào mất và mất bao nhiêu ms đầu, cuối.
@@ -527,9 +527,9 @@ Bốn phép của bộ Python không thử gì khi chạy với `vbctl`, vì b�
 
 | Phép | Với bản Rust |
 |---|---|
-| "micro ảo bị xóa: tự tạo lại" | Track của lượt trước phải đóng hẳn, lượt sau tự dựng track mới. Với `--exe webstt.py` vẫn xóa micro ảo như cũ |
+| "micro ảo bị xóa: tự tạo lại" | Track của lượt trước phải đóng hẳn, lượt sau tự dựng track mới. Với `--exe voice_bridge.py` vẫn xóa micro ảo như cũ |
 | "Ctrl+C giữa lượt: không sót tiến trình" | Ngắt một lượt thu bằng micro giả, và đòi trước đó phải có tiến trình thu đang chạy |
-| "micro ảo không giành làm mặc định" | Đòi thêm: không có nguồn âm thanh nào tên `webstt` |
+| "micro ảo không giành làm mặc định" | Đòi thêm: không có nguồn âm thanh nào tên `voice-bridge` |
 | "không rò rỉ", vế node âm thanh thừa | Đòi thêm: không còn `pw-record`, `ffmpeg` nào của engine |
 
 Hai phép về trang hỏng (`broken_pages`) đòi đúng `dead.localhost -> ok.localhost`: bộ Python chỉ so chữ, nên trang tốt nối trước là đạt mà không hề chuyển trang.

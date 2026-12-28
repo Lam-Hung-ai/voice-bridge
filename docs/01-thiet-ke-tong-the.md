@@ -1,6 +1,6 @@
 # Thiết kế tổng thể (high level)
 
-Đọc tài liệu này trước. Nó trả lời: webstt làm gì, gồm những phần nào, vì sao thiết kế như vậy. Chi tiết từng hàm, từng hằng số nằm ở [02-thiet-ke-chi-tiet.md](02-thiet-ke-chi-tiet.md).
+Đọc tài liệu này trước. Nó trả lời: Voice bridge làm gì, gồm những phần nào, vì sao thiết kế như vậy. Chi tiết từng hàm, từng hằng số nằm ở [02-thiet-ke-chi-tiet.md](02-thiet-ke-chi-tiet.md).
 
 ## 1. Bài toán
 
@@ -38,7 +38,7 @@ Giữ một phím ở **bất kỳ ứng dụng nào**, nói, nhả phím, chữ
 │  background.js  định tuyến theo tên miền, lưu công thức                  │
 │  bridge.js      cầu nối, chỉ chạy trên tab do ứng dụng mở                │
 │  page.js        trong trang: bấm nút, bơm âm thanh, đọc và dọn ô nhập    │
-│  [Claude] [Grok] [ChatGPT]  workspace ẩn    [Gemini]  màn hình ảo WEBSTT │
+│  [Claude] [Grok] [ChatGPT]  workspace ẩn    [Gemini]  màn hình ảo VOICE-BRIDGE │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -52,7 +52,7 @@ Giữ một phím ở **bất kỳ ứng dụng nào**, nói, nhả phím, chữ
 
 Giữ ranh giới này: đổi hệ điều hành thì chỉ thay `Desktop` và `Mic` trong `crates/engine`, thêm trang thì không đụng phần âm thanh.
 
-**Bản Python dự phòng** (`daemon.py`, `webstt.py`) có cùng hình dạng, cùng lệnh, cùng socket và cùng extension. Khác biệt chính: mặc định phát vào một micro ảo PipeWire thay vì bơm vào trang. Bảng tên tương ứng: [02](02-thiet-ke-chi-tiet.md), mục 1.
+**Bản Python dự phòng** (`daemon.py`, `voice_bridge.py`) có cùng hình dạng, cùng lệnh, cùng socket và cùng extension. Khác biệt chính: mặc định phát vào một micro ảo PipeWire thay vì bơm vào trang. Bảng tên tương ứng: [02](02-thiet-ke-chi-tiet.md), mục 1.
 
 ## 4. Một lượt nói
 

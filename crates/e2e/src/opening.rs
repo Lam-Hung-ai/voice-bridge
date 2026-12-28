@@ -9,7 +9,7 @@ use crate::{Res, pause};
 use serde_json::{Value, json};
 use std::path::Path;
 
-const HIDDEN: &str = "special:webstt";
+const HIDDEN: &str = "special:voice-bridge";
 
 pub fn on_demand(e: &mut Env, _: &Group) -> Res {
     nested::open(e)?;
@@ -20,7 +20,7 @@ pub fn on_demand(e: &mut Env, _: &Group) -> Res {
     e.write_settings(&json!({"talkKey": "F9"}))?;
     let browser = e.browser_command(Place::NestedDesktop, true).join(" ");
     e.set("VOICE_BRIDGE_SITES", &e.first_page()?);
-    e.set("WEBSTT_BROWSER", &browser);
+    e.set("VOICE_BRIDGE_BROWSER", &browser);
     every_browser(e)?;
 
     e.start_daemon()?;
@@ -87,7 +87,7 @@ fn every_browser(e: &mut Env) -> Res {
         }
         let data = e.path(&format!("window-{program}"));
         e.set(
-            "WEBSTT_BROWSER",
+            "VOICE_BRIDGE_BROWSER",
             &format!("{program} --user-data-dir={data} --no-first-run --no-default-browser-check --password-store=basic --ozone-platform=wayland"),
         );
         e.start_daemon()?;

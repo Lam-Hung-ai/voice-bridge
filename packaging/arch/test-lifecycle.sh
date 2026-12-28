@@ -54,7 +54,7 @@ echo '== gỡ khi đang chạy: tự tắt gọn, lịch sử và cài đặt c�
 pacman -R --noconfirm voice-bridge | tee /tmp/remove.log
 grep -q 'were kept' /tmp/remove.log
 until_true 'ứng dụng vẫn chạy sau khi gỡ' gone
-must 'còn sót socket' ! -e "$run/webstt.sock"
+must 'còn sót socket' ! -e "$run/voice-bridge.sock"
 for program in voice-bridge vbctl; do must "còn sót $program" ! -e "/usr/bin/$program"; done
 must 'lịch sử hoặc cài đặt bị mất' "$(contents)" = "$before"
 echo 'đạt'

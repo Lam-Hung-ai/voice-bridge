@@ -497,7 +497,7 @@ mod tests {
         };
         LocalSet::new()
             .run_until(async {
-                from_page(json!({"type": "tabs", "tabs": [{"host": "x", "token": "t"}], "version": "cũ", "protocol": 2}));
+                from_page(json!({"type": "tabs", "tabs": [{"host": "x", "token": "t"}], "version": "cũ", "protocol": 3}));
                 let a = engine.new_attempt("x", Rc::default(), Pacer::new(2, 0));
                 from_page(json!({"type": "need", "id": a.id, "key": "F24"}));
                 from_page(json!({"type": "need", "id": a.id, "key": "Return"}));

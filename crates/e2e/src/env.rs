@@ -339,7 +339,7 @@ pub struct Env<'a> {
     pub suite: &'a Suite,
     pub shared: Arc<Shared>,
     pub cli: Cli,
-    /// Tên trang -> địa chỉ, chưa có `#webstt`.
+    /// Tên trang -> địa chỉ, chưa có `#voice-bridge`.
     pub pages: Vec<(String, String)>,
     pub heard: Log,
     pub port: u16,
@@ -363,7 +363,7 @@ impl<'a> Env<'a> {
         options: &Options<'_>,
         register: impl FnOnce(&Arc<Shared>),
     ) -> Res<Self> {
-        let dir = tempfile::Builder::new().prefix("webstt-").tempdir()?;
+        let dir = tempfile::Builder::new().prefix("voice-bridge-").tempdir()?;
         let root = dir.path().to_path_buf();
         let slot = options.slot;
         // Mỗi loại một dải riêng, đủ cho 50 nhóm: hai lần chạy (thường và `--src`) không đụng nhau.
@@ -387,10 +387,10 @@ impl<'a> Env<'a> {
         let set = |k: &str, v: String| (k.to_owned(), Some(v));
         let unset = |k: &str| (k.to_owned(), None);
         let mut vars: Vars = vec![
-            set("WEBSTT_SOCK", at("s")),
-            set("WEBSTT_PORT", port.to_string()),
-            set("WEBSTT_STATS", at("stats")),
-            set("WEBSTT_EXT", at("ext")),
+            set("VOICE_BRIDGE_SOCK", at("s")),
+            set("VOICE_BRIDGE_PORT", port.to_string()),
+            set("VOICE_BRIDGE_STATS", at("stats")),
+            set("VOICE_BRIDGE_EXT", at("ext")),
             set("VOICE_BRIDGE_SETTINGS", at("settings.json")),
             set("VOICE_BRIDGE_LOGS", at("logs")),
             set("VOICE_BRIDGE_UPDATES", String::new()), // bài thử không gọi ra ngoài
@@ -402,7 +402,7 @@ impl<'a> Env<'a> {
             set("DBUS_SESSION_BUS_ADDRESS", "disabled:".into()),
         ];
         if let Some(tail) = options.tail {
-            vars.push(set("WEBSTT_TAIL", tail.to_owned()));
+            vars.push(set("VOICE_BRIDGE_TAIL", tail.to_owned()));
         }
         let mut audio_vars = vars.clone();
         let own_screen = [
@@ -515,7 +515,7 @@ impl<'a> Env<'a> {
     pub fn open_browser(&mut self, place: Place, autoplay: bool) -> Res {
         let mut browser = self.browser_command(place, autoplay);
         if place == Place::RealDesktop {
-            self.set("WEBSTT_BROWSER", &browser.join(" "));
+            self.set("VOICE_BRIDGE_BROWSER", &browser.join(" "));
             for (_, url) in self.pages.clone() {
                 let r = self.cli.run(&["open", &url])?;
                 self.say(format!("    {} {}", r.out, r.err));
@@ -541,7 +541,7 @@ impl<'a> Env<'a> {
         self.pair_pages()?;
         // Lần lượt từng trang: engine thử trang theo thứ tự nối, nên thứ tự phải cố định.
         for (i, (name, url)) in self.pages.iter().enumerate() {
-            self.open_tab(&format!("{url}#webstt={}", token_of(name)))?;
+            self.open_tab(&format!("{url}#voice-bridge={}", token_of(name)))?;
             self.wait_for(&self.pages[..=i])?;
         }
         Ok(())
@@ -780,7 +780,7 @@ impl<'a> Env<'a> {
             if begun.elapsed() > TABS_LIMIT / 3 && !reloaded {
                 reloaded = true;
                 for name in missing {
-                    let seen = self.js(name, "sessionStorage.webstt||'chua tiem'");
+                    let seen = self.js(name, "sessionStorage.voiceBridge||'chua tiem'");
                     self.say(format!(
                         "    (chú ý: {name} chưa nối, tải lại; mã tiện ích trong trang: {seen:?})"
                     ));

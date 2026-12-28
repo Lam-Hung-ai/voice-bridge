@@ -21,7 +21,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => { await consentKnow
 
 const hello = async () => {
   await consentKnown; const all = [...tabs].map(([token, t]) => ({ ...t, token }));
-  send({ type: 'tabs', tabs: all.map(({ host, token }) => ({ host, token })), hosts: all.map(t => t.host), version, protocol: 2, consent }); // hosts: cho bản Python
+  send({ type: 'tabs', tabs: all.map(({ host, token }) => ({ host, token })), hosts: all.map(t => t.host), version, protocol: 3, consent }); // hosts: cho bản Python
   if (consent) all.forEach(t => t.info && send(t.info));
 };
 

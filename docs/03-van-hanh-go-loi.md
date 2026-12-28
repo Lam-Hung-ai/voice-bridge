@@ -11,25 +11,25 @@ Trong tài liệu này, `vbctl` là `target/release/vbctl`. Đặt sẵn cho g�
 2. **Quyền micro**: mở từng trang một lần, bấm nút đọc chính tả, chọn Cho phép.
 3. **Phím tắt**: dùng ứng dụng desktop thì **bỏ qua bước này**, ứng dụng tự nhận `F9` (chỉ cần dòng `hl.monitor`). Chỉ dùng `vbctl` thì cũng vậy, `vbctl serve` tự nhận phím. Muốn tự gán phím trong Hyprland thì thêm vào `~/.config/hypr/bindings.lua` rồi chạy `hyprctl reload` và `hyprctl configerrors`. Sửa đường dẫn cho đúng:
    ```lua
-   local webstt = os.getenv("HOME") .. "/code/voice-bridge/target/release/vbctl"
-   o.bind_hold("F9", "Dictate with web chat (hold)", webstt .. " press", "Insert dictated text", webstt .. " release")
-   hl.monitor({ output = "WEBSTT", mode = "1280x800@15", position = "-20000x-20000", scale = 1 })
+   local Voice bridge = os.getenv("HOME") .. "/code/voice-bridge/target/release/vbctl"
+   o.bind_hold("F9", "Dictate with web chat (hold)", Voice bridge .. " press", "Insert dictated text", Voice bridge .. " release")
+   hl.monitor({ output = "VOICE-BRIDGE", mode = "1280x800@15", position = "-20000x-20000", scale = 1 })
    ```
    `o.bind_hold` là hàm của Omarchy. Hyprland thường thì dùng hai bind riêng cho lúc nhấn và lúc nhả.
    Dòng `hl.monitor` bắt buộc nếu dùng Gemini: thiếu nó, mỗi lần nạp lại cấu hình, màn hình ảo bị kéo về sát màn hình thật.
 4. `./start.sh` (lần đầu cần `cargo` để dựng `vbctl`; chưa chạy lần nào thì phím F9 chưa có gì để gọi)
 
 ### Quay về bản Python dự phòng
-1. Trong `bindings.lua`, đổi `target/release/vbctl` thành `webstt.py`, rồi `hyprctl reload`.
-2. Trong tab `server`: `Ctrl+C`, rồi `./webstt.py serve`.
+1. Trong `bindings.lua`, đổi `target/release/vbctl` thành `voice_bridge.py`, rồi `hyprctl reload`.
+2. Trong tab `server`: `Ctrl+C`, rồi `./voice_bridge.py serve`.
 
-Hai bản cùng lệnh, cùng socket và cùng cổng: mỗi lúc chỉ chạy được một server. **Phải đổi cả phím lẫn server cùng lúc**: từ 27/12/2026 khóa JSON hai bản khác tên, nên lệnh của bản này không dùng được với server của bản kia. Với extension từ 0.27.0, bản Python vẫn đọc chính tả được nhưng `webstt.py stats` trống hai cột của trang. Bản Python đưa âm thanh qua micro ảo, và in câu đã nói ra màn hình server.
+Hai bản cùng lệnh, cùng socket và cùng cổng: mỗi lúc chỉ chạy được một server. **Phải đổi cả phím lẫn server cùng lúc**: từ 27/12/2026 khóa JSON hai bản khác tên, nên lệnh của bản này không dùng được với server của bản kia. Với extension từ 0.27.0, bản Python vẫn đọc chính tả được nhưng `voice_bridge.py stats` trống hai cột của trang. Bản Python đưa âm thanh qua micro ảo, và in câu đã nói ra màn hình server.
 
 Về lại bản Rust: đổi dòng đó lại, `hyprctl reload`, `Ctrl+C` trong tab `server`, rồi `./start.sh`.
 
 ## 2. Dùng hằng ngày
 
-`./start.sh` dựng `vbctl` nếu mã đã đổi, rồi mở tmux `webstt`: tab `server` chạy trước mắt (`Ctrl+C` là tắt hẳn), tab `test` mở bốn trang và để gõ lệnh.
+`./start.sh` dựng `vbctl` nếu mã đã đổi, rồi mở tmux `voice-bridge`: tab `server` chạy trước mắt (`Ctrl+C` là tắt hẳn), tab `test` mở bốn trang và để gõ lệnh.
 
 | Ký hiệu trong tab server | Nghĩa |
 |---|---|
@@ -94,8 +94,8 @@ Không ra chữ
 |---|---|---|
 | `tiện ích chưa kết nối` | Chưa nạp, Developer mode bị tắt, Chrome chưa mở | Kiểm tra `chrome://extensions` |
 | `chưa mở tab …` | Chưa `open` | `open <trang>` |
-| `trang chat đang đòi đăng nhập` | Chưa đăng nhập, hoặc đăng nhập đã hết hạn | Nút "Đăng nhập" ở dòng của trang đó trong ứng dụng, hoặc `WEBSTT_VISIBLE=1 vbctl open <trang>` |
-| `bỏ qua một trang không phải do ứng dụng mở` | Tab có `#webstt` nhưng do người mở tay, hoặc do engine bản trước mở | Đóng tab đó rồi `vbctl open <trang>`. Engine chỉ nhận trang mang đúng mã nó vừa sinh ra |
+| `trang chat đang đòi đăng nhập` | Chưa đăng nhập, hoặc đăng nhập đã hết hạn | Nút "Đăng nhập" ở dòng của trang đó trong ứng dụng, hoặc `VOICE_BRIDGE_VISIBLE=1 vbctl open <trang>` |
+| `bỏ qua một trang không phải do ứng dụng mở` | Tab có `#voice-bridge` nhưng do người mở tay, hoặc do engine bản trước mở | Đóng tab đó rồi `vbctl open <trang>`. Engine chỉ nhận trang mang đúng mã nó vừa sinh ra |
 | `không chắc nút mic nào. Các nút: …` | Trang đổi giao diện hoặc ngôn ngữ | Xem danh sách nút, thử nhãn mới bằng `VOICE_BRIDGE_WORDS`, được thì thêm vào `crates/core/src/words.rs`; hoặc `learn <trang>` |
 | `đã bấm nhưng trang không mở micro` | Cửa sổ không được vẽ, hộp thoại che, chưa cấp quyền | Xem `framesPerSecond` trong `inspect`; cân nhắc xếp trang vào loại cần được vẽ (`NEEDS_FRAMES`) |
 | `không thấy ô nhập` | Hết đăng nhập, hộp thoại che | Mở cửa sổ ra xem |
@@ -107,7 +107,7 @@ Không ra chữ
 | `tiện ích Chrome quá cũ so với ứng dụng` | Extension và engine lệch giao thức | Nạp lại extension ở `chrome://extensions`. Lên 0.28.0 từ bản cũ: chạy `vbctl close` bằng bản cũ **trước**, vì engine mới không nhận các cửa sổ cũ và cũng không đóng chúng |
 | `ứng dụng quá cũ so với tiện ích Chrome` | Extension đã tự cập nhật, ứng dụng thì chưa | Cập nhật ứng dụng; khi phát triển thì `Ctrl+C` rồi `./start.sh` |
 | `không nối được vào micro ảo` (chỉ bản Python) | PipeWire lỗi | Như trên |
-| `webstt đang chạy rồi` | Đã có server khác | Dùng cái đang chạy hoặc tắt nó |
+| `voice-bridge đang chạy rồi` | Đã có server khác | Dùng cái đang chạy hoặc tắt nó |
 
 **Mất câu vừa nói:** `vbctl retry [trang]` phát lại câu gần nhất. Câu cũ hơn, hoặc engine đã tắt: `vbctl history` để xem mã, rồi `vbctl history retry <mã>`. Bản thu giữ 1 ngày, chữ giữ 14 ngày.
 
@@ -128,14 +128,14 @@ Mỗi dòng là một lần trạng thái đổi: `mic` (micro mở), `nghi` (tr
 |---|---|
 | `ext/*` | **Tăng `version`** trong `manifest.json`, khởi động lại server. Extension và tab tự nạp lại sau khoảng 7 giây |
 | `crates/*` | `Ctrl+C` rồi `./start.sh` |
-| `daemon.py`, `webstt.py` | Chỉ là dự phòng, sửa hành vi thì sửa ở `crates/` |
+| `daemon.py`, `voice_bridge.py` | Chỉ là dự phòng, sửa hành vi thì sửa ở `crates/` |
 
 Trình tự kiểm tra:
 1. `cargo e2e`. Chỉ sửa một phần thì gọi đúng nhóm liên quan cho nhanh, xem `cargo e2e --help`
 2. `cargo e2e paste` nếu đụng tới dán chữ, `cargo e2e hyprland` nếu đụng tới cửa sổ
 3. **Trang thật**: `vbctl file mau.m4a <trang>` ít nhất 5 lượt mỗi trang. Bước này không bỏ được.
 
-Sửa `ext/*` thì nên chạy thêm `cargo e2e --exe webstt.py`, vì bản Python dự phòng dùng chung extension.
+Sửa `ext/*` thì nên chạy thêm `cargo e2e --exe voice_bridge.py`, vì bản Python dự phòng dùng chung extension.
 
 Bộ thử và server thật dùng cổng khác nhau nên chạy cùng lúc được. Không chạy hai lần `cargo e2e` cùng lúc, vì trùng cổng; riêng `--src` có dải cổng khác.
 
@@ -153,4 +153,4 @@ Bộ thử và server thật dùng cổng khác nhau nên chạy cùng lúc đư
 Phải sửa `page.js` riêng cho một trang là dấu hiệu quy tắc chung còn thiếu. Hãy sửa quy tắc, đừng thêm `if (host === …)`.
 
 ## 6. Gỡ cài đặt
-`vbctl close`, `Ctrl+C` server, xóa đoạn `webstt` trong `bindings.lua`, gỡ extension, xóa `~/.local/state/voice-bridge` và `~/.config/voice-bridge`.
+`vbctl close`, `Ctrl+C` server, xóa đoạn `voice-bridge` trong `bindings.lua`, gỡ extension, xóa `~/.local/state/voice-bridge` và `~/.config/voice-bridge`.

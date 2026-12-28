@@ -15,7 +15,7 @@ use voice_bridge_core::sources::{COOLDOWN, Candidate, host_of, plan};
 /// Phiên bản giao thức với extension. Chỉ tăng khi đổi theo cách làm bản cũ hỏng; phiên bản extension thì đổi tự do.
 ///
 /// 2: extension phải gửi lại mã ghép cặp của từng trang.
-pub(super) const PROTOCOL: u64 = 2;
+pub(super) const PROTOCOL: u64 = 3;
 
 /// Trang có ô nhập và nút đọc chính tả.
 pub(super) fn usable(tab: &Object) -> bool {

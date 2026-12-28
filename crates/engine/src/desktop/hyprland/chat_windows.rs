@@ -8,8 +8,8 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 /// Màn hình ảo cho trang chỉ chạy khi được vẽ. Nhịp vẽ thấp, đặt xa mọi màn hình thật để con trỏ không đi lạc sang.
-const OUTPUT: &str = "WEBSTT";
-const HIDDEN: &str = "special:webstt";
+const OUTPUT: &str = "VOICE-BRIDGE";
+const HIDDEN: &str = "special:voice-bridge";
 
 /// Tên cửa sổ của các trình duyệt nhân Chromium, cả cửa sổ thường lẫn cửa sổ ứng dụng: `google-chrome`, `chrome-claude.ai__new-Default`,
 /// `chromium`, `brave-browser`, `brave-grok.com__-Default`, `microsoft-edge`, `msedge-…`.

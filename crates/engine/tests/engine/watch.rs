@@ -18,7 +18,7 @@ async fn the_interface_sees_the_extension_and_its_pages_come_and_go() {
         assert_eq!(first, EngineState::default(), "có ngay trạng thái đầu");
 
         let ready = json!({"type": "info", "host": "claude.ai", "tab": TOKEN, "ready": true, "start": "Dictate"});
-        let extension = bench.extension(&[tabs(2, true), ready]).await;
+        let extension = bench.extension(&[tabs(3, true), ready]).await;
         let ready = |s: &EngineState| {
             s.sources
                 == [Source {
@@ -44,9 +44,9 @@ async fn why_the_extension_cannot_be_used_is_told_apart() {
             ExtensionStatus::Outdated,
             "EXTENSION_OUTDATED",
         ),
-        (tabs(3, true), ExtensionStatus::AppOutdated, "APP_OUTDATED"),
+        (tabs(4, true), ExtensionStatus::AppOutdated, "APP_OUTDATED"),
         (
-            tabs(2, false),
+            tabs(3, false),
             ExtensionStatus::NeedsConsent,
             "CONSENT_NEEDED",
         ),
@@ -69,7 +69,7 @@ async fn a_failed_turn_is_reported_with_a_code() {
     let bench = Bench::new().await;
     let test = async {
         let mut states = bench.watch().await;
-        let _extension = bench.extension(&[tabs(2, true)]).await;
+        let _extension = bench.extension(&[tabs(3, true)]).await;
         until(&mut states, |s| !s.sources.is_empty()).await;
         let missing = json!({"op": "file", "file": "không-có.wav", "site": "claude"});
         let reply = bench.ask(missing).await;
@@ -92,10 +92,10 @@ async fn a_watcher_that_never_reads_or_leaves_does_not_block_others() {
         drop(bench.watch().await);
         let mut states = bench.watch().await;
         for _ in 0..200 {
-            let extension = bench.extension(&[tabs(2, true)]).await;
+            let extension = bench.extension(&[tabs(3, true)]).await;
             drop(extension);
         }
-        let _extension = bench.extension(&[tabs(2, true)]).await;
+        let _extension = bench.extension(&[tabs(3, true)]).await;
         until(&mut states, |s| !s.sources.is_empty()).await;
         assert_eq!(bench.ask(json!({"op": "status"})).await["type"], "status");
     };

@@ -1,4 +1,4 @@
-# webstt: hướng dẫn cho agent
+# Voice bridge: hướng dẫn cho agent
 
 Đọc chính tả toàn hệ thống trên Linux/Hyprland: giữ `F9`, nói, nhả, chữ hiện ở con trỏ; chạm hai lần thì nói rảnh tay. Nguồn nhận dạng là nút đọc chính tả của web chat đã đăng nhập; lõi Rust thu micro rồi đưa âm thanh thẳng vào trang qua một Chrome extension. Trao đổi với người dùng bằng **tiếng Việt**.
 
@@ -20,18 +20,18 @@ Trên GNOME (Ubuntu): `gnome/` là tiện ích GNOME Shell mà `desktop/gnome/` 
 
 Trong Chrome: `ext/page.js` chạy trong trang · `ext/background.js`, `bridge.js` chuyển tin. Kiểm thử cả đường ống: `crates/e2e`, chạy bằng `cargo e2e`; trang giả ở `test/www`.
 
-**Bản Python là dự phòng, để đối chiếu:** `daemon.py` (server), `webstt.py` (máy khách), `test/run.py` và `test/server.py` (bộ thử). Không thêm tính năng và không sửa hành vi ở đó; muốn biết trước đây làm thế nào thì tra ở đó. Bảng tên tương ứng giữa hai bản: `docs/02`, mục 1. Chưa xóa khi người dùng chưa yêu cầu.
+**Bản Python là dự phòng, để đối chiếu:** `daemon.py` (server), `voice_bridge.py` (máy khách), `test/run.py` và `test/server.py` (bộ thử). Không thêm tính năng và không sửa hành vi ở đó; muốn biết trước đây làm thế nào thì tra ở đó. Bảng tên tương ứng giữa hai bản: `docs/02`, mục 1. Chưa xóa khi người dùng chưa yêu cầu.
 
 Ứng dụng desktop tự chạy engine bên trong (`crates/engine/src/host.rs`): `src/` giao diện React · `src-tauri/` vỏ Tauri · `tests/contract` mẫu dữ liệu chung · `tests/guardrails` bài thử cho các luật lint và kiến trúc.
 
 ## Lệnh
 ```bash
-./start.sh                            # dựng vbctl, mở tmux "webstt": tab server + tab test
+./start.sh                            # dựng vbctl, mở tmux "voice-bridge": tab server + tab test
 target/release/vbctl status | inspect <trang> | trace <audio> <trang> | file <audio> [trang] | stats | history
 cargo e2e [nhóm...]                   # cả đường ống, ~1,5 phút, tự dựng vbctl, tách riêng khỏi máy thật; cargo e2e --help: danh sách nhóm
 cargo e2e paste keys opening          # dán chữ, phím, tự mở trang: trong một Hyprland riêng, CI không chạy được
 pnpm build && cargo e2e --app [nhóm...]  # cùng bộ thử, với engine chạy trong ứng dụng desktop; `--app keys` thử cả khung nổi
-cargo e2e --exe webstt.py [nhóm...]   # cùng bộ thử, cho bản Python dự phòng; chỉ cần khi sửa ext/ hoặc chính nó
+cargo e2e --exe voice_bridge.py [nhóm...]   # cùng bộ thử, cho bản Python dự phòng; chỉ cần khi sửa ext/ hoặc chính nó
 pnpm tauri dev                        # ứng dụng desktop
 pnpm verify                           # mọi kiểm tra của ứng dụng desktop, giống CI
 pnpm build && cargo build -p voice-bridge --features tauri/custom-protocol && pnpm test:native  # ứng dụng đã dựng, cửa sổ thật (Linux)
@@ -49,7 +49,7 @@ pnpm rust:chat-windows                # chỉ Windows, macOS: cửa sổ chat v�
 5. Mọi bước chờ trong một lượt dùng `during()`. Mọi lối thoát phải đóng micro và gửi `clean`.
 6. Nội dung nói chỉ được ghi vào kho lịch sử của ứng dụng desktop (`crates/engine/src/history/`), và không ghi gì khi người dùng chọn không lưu. Không bao giờ ghi vào nhật ký hay số đo. `trace` có thể chứa nội dung riêng tư.
 7. Người dùng muốn server chạy **trước mắt trong tmux**, không chạy nền. Không khởi động lại server khi họ đang nói thử.
-8. Bài thử không được đụng dữ liệu, socket hay trang chat thật: tự đặt `WEBSTT_SOCK`, `WEBSTT_PORT`, `WEBSTT_STATS`, `VOICE_BRIDGE_SITES`, và `VOICE_BRIDGE_TALK_KEY=` để không giành phím của máy. Dọn tiến trình thử theo đúng PID hoặc thư mục tạm. Không `pkill -f` mẫu rộng, dễ trúng server thật.
+8. Bài thử không được đụng dữ liệu, socket hay trang chat thật: tự đặt `VOICE_BRIDGE_SOCK`, `VOICE_BRIDGE_PORT`, `VOICE_BRIDGE_STATS`, `VOICE_BRIDGE_SITES`, và `VOICE_BRIDGE_TALK_KEY=` để không giành phím của máy. Dọn tiến trình thử theo đúng PID hoặc thư mục tạm. Không `pkill -f` mẫu rộng, dễ trúng server thật.
 9. Đổi hành vi thì sửa tài liệu trong cùng lần sửa, và ghi vào `docs/07-nhat-ky-cai-tien.md`: trước ra sao, đổi gì, đo được gì.
 
 ### Riêng ứng dụng desktop

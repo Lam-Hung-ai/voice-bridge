@@ -26,7 +26,7 @@ Phím mới, khung nổi (S3). Lịch sử (S4). Chọn nguồn, màn hình cài
 | S2-RUST-03 | Lõi và extension trả **mã lỗi**, bỏ ba chỗ so chuỗi (L-20) | Không còn `contains("…")` với câu tiếng Việt | ☑ |
 | S2-RUST-04 | Nơi lưu cài đặt: một tệp, có số phiên bản | Tệp hỏng thì dùng mặc định và giữ lại bản hỏng | ☑ |
 | S2-RUST-05 | Nhật ký ra tệp, giới hạn dung lượng, không có nội dung nói (L-19) | Bài thử nói một câu rồi tìm câu đó trong nhật ký: không thấy | ☑ |
-| S2-RUST-06 | Dữ liệu chuyển từ thư mục `webstt` sang thư mục riêng của ứng dụng theo từng hệ điều hành | `vbctl stats` vẫn thấy số đo cũ | ☑ |
+| S2-RUST-06 | Dữ liệu chuyển từ thư mục `voice-bridge` sang thư mục riêng của ứng dụng theo từng hệ điều hành | `vbctl stats` vẫn thấy số đo cũ | ☑ |
 | S2-RUST-07 | Tách `desktop/hyprland.rs`: cửa sổ chat (S5 dùng) và bàn phím, clipboard, thông báo (S3 dùng) | S3 và S5 không phải sửa cùng tệp | ☑ |
 | S2-RUST-08 | Tách `engine.rs`: phần nhớ trang và nguồn (S5), phần thu và giữ bản thu (S4), phần điều khiển lượt nói | Không đổi hành vi, `cargo e2e` đạt | ☑ |
 | S2-RUST-09 | Đổi các tên tiếng Việt còn lại sang tiếng Anh (QD-13, QD-14): khóa JSON, tên nhóm thử, kịch bản, thư mục. Tham số của trang giả `test/www` giữ nguyên vì `test/run.py` dùng chung | `vbctl stats` vẫn đọc được số đo cũ | ☑ |

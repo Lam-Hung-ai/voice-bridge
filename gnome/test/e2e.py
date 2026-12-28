@@ -146,7 +146,7 @@ def main():
                         "--no-first-run", "--no-default-browser-check", "--no-sandbox", "--password-store=basic",
                         "--ozone-platform=wayland", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
                         "--autoplay-policy=no-user-gesture-required"])
-    env = dict(os.environ, WEBSTT_BROWSER=browser, VOICE_BRIDGE_TALK_KEY="F9", VOICE_BRIDGE_SITES="")
+    env = dict(os.environ, VOICE_BRIDGE_BROWSER=browser, VOICE_BRIDGE_TALK_KEY="F9", VOICE_BRIDGE_SITES="")
     status = lambda: json.loads(run("vbctl", "status", env=env)[1] or "{}")
 
     # Trình duyệt chạy sẵn, như của người dùng; extension nối tới engine rồi mới mở trang.

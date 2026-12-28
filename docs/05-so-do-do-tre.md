@@ -72,7 +72,7 @@ Xem của máy mình: `vbctl stats`, dữ liệu gốc ở `~/.local/state/voice
 | Gemini | 200 ms sau | 5 | 3/5, cụt 2 | 1455 (1418–1694) | 442 | 811 | 201 |
 
 - Claude và Grok cần **ba lượt đầu để học** tin báo hết chữ; ba lượt đó khoảng 760–1470 ms. Cả hai trang tự học, không có dòng nào viết riêng.
-- ChatGPT và Gemini chậm do phần của trang, webstt không rút thêm được nhiều.
+- ChatGPT và Gemini chậm do phần của trang, Voice bridge không rút thêm được nhiều.
 - Gemini cụt là lỗi đã biết ([04](04-kinh-nghiem.md), mục 3), không phải do bản này.
 - `thu_them` là 40 ms khi đã dứt lời từ trước, bản cũ là 300 ms khi nền ồn.
 
@@ -83,14 +83,14 @@ Xem của máy mình: `vbctl stats`, dữ liệu gốc ở `~/.local/state/voice
 | Khâu | Trung vị | Thấp / cao | File mẫu (10 lượt) | Do ai |
 |---|---|---|---|---|
 | **Tổng** | **1343** | 708 / 1543 | 1060 | |
-| `xa` | 496 | 74 / 604 | 323 | webstt |
+| `xa` | 496 | 74 / 604 | 323 | Voice bridge |
 | `trang_xu_ly` | 286 | 265 / 320 | 285 | Claude |
-| `cho_on_dinh` | 524 | 344 / 711 | 487 | webstt |
+| `cho_on_dinh` | 524 | 344 / 711 | 487 | Voice bridge |
 | `mo_mic` | 180 | 154 / 562 | 181 | Claude (không tính vào tổng) |
 | `thu_dau_tien` | 79 | 71 / **491** | 86 | PipeWire |
 
 - Độ dài câu gần như không ảnh hưởng: câu 10,5 giây mất 1145, câu 1,5 giây mất 1248.
-- `xa` cao vì **nền ồn** (đỉnh khung im: p5 = 443, p50 = 1067, p95 = 2246). Webstt tưởng còn đang nói nên chờ hết 300 ms của `POST`.
+- `xa` cao vì **nền ồn** (đỉnh khung im: p5 = 443, p50 = 1067, p95 = 2246). Voice bridge tưởng còn đang nói nên chờ hết 300 ms của `POST`.
 - `thu_dau_tien` = 491 chỉ ở lượt đầu, khi thiết bị vừa ngủ dậy. Lượt đó có thể mất chữ đầu.
 - Độ chính xác chưa được người nói xác nhận.
 
@@ -144,4 +144,4 @@ p95 chủ yếu là vài lượt đầu, khi chưa học được `settle` và `
 | Bớt `TAIL` hoặc phần tồn đọng | 40–80 | Đã thử giảm đệm: ngắt đôi từ |
 | Giữ micro thật sẵn sàng | Không giảm tổng, nhưng lượt đầu không mất chữ | Hệ thống luôn báo micro đang dùng |
 
-Phần webstt tự thêm giờ còn khoảng 170 ms khi dứt lời rồi mới nhả phím; phần còn lại là của trang.
+Phần Voice bridge tự thêm giờ còn khoảng 170 ms khi dứt lời rồi mới nhả phím; phần còn lại là của trang.
