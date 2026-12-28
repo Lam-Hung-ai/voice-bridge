@@ -57,8 +57,8 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | L-21 | Nghiêm trọng | Khóa màn hình hoặc máy ngủ khi đang thu thì **micro có thể vẫn mở** | Suy luận, chưa thử. Nói rảnh tay làm việc này dễ gặp hơn | S3 | Đã sửa (S3) |
 | L-22 | Trung bình | Brave và Edge **không được nhận là trình duyệt** | `is_browser()` chỉ nhận tên cửa sổ có "chrom". Nay nhận đủ; Chrome, Chromium, Brave đã thử thật trong `cargo e2e opening`, Edge thì chưa | S5 | Đã sửa |
 | L-23 | Trung bình | Từ khóa nhận nút chỉ có tiếng Việt, Anh, Trung | `DICT`, `STOPS`, `DONE` trong `page.js`. Thêm chín ngôn ngữ, dịch theo từ điển, chưa đối chiếu trang thật nào | S5 | Đã sửa (0.28.0) |
-| L-24 | Trung bình | CI chưa dựng gói cài, chưa thử trên cửa sổ thật | `quality.yml` | S6 | Đã nhận |
-| L-25 | Cao | Bản Linux **không có cách báo có bản mới**, nên sửa từ khóa nút xong cũng không tới được người dùng | Kế hoạch cũ chỉ có tự cập nhật cho Windows | S6 | Đã nhận |
+| L-24 | Trung bình | CI chưa dựng gói cài, chưa thử trên cửa sổ thật | `quality.yml` | S6 | Đã sửa (S6) |
+| L-25 | Cao | Bản Linux **không có cách báo có bản mới**, nên sửa từ khóa nút xong cũng không tới được người dùng | Kế hoạch cũ chỉ có tự cập nhật cho Windows | S6 | Đã sửa (S6) |
 | L-26 | Trung bình | Hyprland ngoài Omarchy: dán vào terminal nhiều khả năng hỏng, vì dùng `Ctrl+V` | `paste()` trong `hyprland.rs`. Chưa thử | — | Để sau |
 | L-27 | Trung bình | `rust:portable` **không kiểm vỏ Tauri**, nên mã ứng dụng có thể hỏng trên Windows, macOS mà không ai biết | Chạy thử 27/12/2026: Windows kiểm được từ Linux và đạt; macOS thì không, vì cần trình biên dịch của Apple | S1 | Đã sửa (S1-OPS-03) |
 | L-28 | Thấp | Ghi chú đầu `src-tauri/src/lib.rs` còn nói phần nghe do `daemon.py` làm | Đọc mã | S2 | Đã sửa (S2) |

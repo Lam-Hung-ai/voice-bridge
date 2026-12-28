@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Trạng thái | Đang làm |
+| Trạng thái | Đã gộp vào `main` (PR #20), chờ S6-QA-05 |
 | Phụ thuộc | S3, S4, S5 đã đóng; extension được Store duyệt (S1) |
 | Chạy song song với | S7 |
 | Vùng mã | `.github/workflows/`, phần gói cài của `src-tauri/tauri.conf.json`, tài liệu cho người dùng |
