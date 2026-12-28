@@ -36,6 +36,47 @@ fn free_port() -> u16 {
     listener.local_addr().unwrap().port()
 }
 
+/// Tiếng mẫu có tám "từ", từ thứ n là một nốt cao `300 + 70n` Hz.
+const WORDS: u32 = 8;
+const RATE: u32 = 48_000;
+
+/// Nghe lại tiếng trang gửi, như một máy chủ nhận dạng: giải nén bằng ffmpeg, mỗi đoạn có tiếng là một từ, biết từ nào nhờ cao độ.
+/// Một từ bị đứt làm đôi vẫn là một từ; mất một từ thì thấy ngay.
+fn words_in(audio: &[u8]) -> Vec<usize> {
+    let mut ffmpeg = Command::new("ffmpeg")
+        .args(["-v", "error", "-i", "pipe:0", "-f", "s16le", "-ac", "1"])
+        .args(["-ar", &RATE.to_string(), "pipe:1"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let (mut input, audio) = (ffmpeg.stdin.take().unwrap(), audio.to_vec());
+    thread::spawn(move || input.write_all(&audio)); // luồng riêng: ống ra đầy thì không kẹt nhau
+    let pcm = ffmpeg.wait_with_output().unwrap().stdout;
+    let samples: Vec<i16> = (pcm.as_chunks::<2>().0.iter())
+        .map(|bytes| i16::from_le_bytes(*bytes))
+        .collect();
+    let (mut words, mut sound) = (Vec::new(), Vec::new());
+    let silence = [0i16; 480];
+    for frame in samples.chunks(480).chain([&silence[..]]) {
+        if frame.iter().any(|sample| sample.unsigned_abs() > 2000) {
+            sound.extend_from_slice(frame);
+        } else if !sound.is_empty() {
+            // Đo ở nửa giữa: hai mép còn lẫn chút lặng, làm nốt nghe trầm đi. Đổi dấu hai lần mỗi chu kỳ.
+            let middle = &sound[sound.len() / 4..sound.len() * 3 / 4];
+            let crossings = middle.windows(2).filter(|p| (p[0] < 0) != (p[1] < 0));
+            let hertz = crossings.count() * (RATE as usize / 2) / middle.len();
+            let word = hertz.saturating_sub(265) / 70;
+            // Đoạn ngắn hơn 100 ms không phải một từ.
+            if sound.len() > RATE as usize / 10 && words.last() != Some(&word) {
+                words.push(word);
+            }
+            sound.clear();
+        }
+    }
+    words
+}
+
 /// Trang giả, và "máy chủ nhận dạng" của nó: nghe được đủ nhiều tiếng thì trả [`SPOKEN`].
 fn serve() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -70,11 +111,12 @@ fn answer(mut stream: TcpStream, page: &str) -> std::io::Result<()> {
     let body = if line.starts_with("POST") {
         let mut heard = vec![0; length];
         reader.read_exact(&mut heard)?;
-        println!("  trang gửi {length} byte âm thanh");
-        // Vài giây tiếng đã nén là hàng chục KB. Ít hơn nhiều nghĩa là tiếng không tới trang. Trang còn hiện ra trước mặt người dùng
-        // thì cũng không trả chữ, nên lượt đó hỏng.
+        let words = words_in(&heard);
+        println!("  trang gửi {length} byte âm thanh, nghe ra các từ {words:?}");
+        // Thiếu từ, hoặc trang còn hiện ra trước mặt người dùng, thì không trả chữ, nên lượt đó hỏng.
+        let complete = words.iter().copied().eq(0..WORDS as usize);
         let hidden = line.contains("/asr?hidden ");
-        if length > 4000 && hidden { SPOKEN } else { "" }.to_owned()
+        if complete && hidden { SPOKEN } else { "" }.to_owned()
     } else {
         page.to_owned()
     };
@@ -121,9 +163,8 @@ fn copy_extension(to: &Path, port: u16) {
 
 /// Tám "từ", mỗi từ 250 ms tiếng, cách nhau 100 ms lặng, WAV 16 bit một kênh. Một âm đều liên tục thì bị coi là tiếng ồn nền.
 fn write_tone(path: &Path) {
-    const RATE: u32 = 48_000;
     let (word, gap) = (RATE / 4, RATE / 10);
-    let samples: Vec<u8> = (0..(word + gap) * 8)
+    let samples: Vec<u8> = (0..(word + gap) * WORDS)
         .flat_map(|n| {
             let t = f64::from(n) / f64::from(RATE);
             let pitch = f64::from(300 + (n / (word + gap)) * 70);
@@ -302,13 +343,6 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
         println!("  lượt {turn}: {:?} sau {:?}", text, begun.elapsed());
         assert!(ok && text == SPOKEN, "lượt {turn}: {text:?} {err}");
     }
-
-    // Chỉ để đọc trên CI: `inspect` đợi bằng hẹn giờ của trang, mà cửa sổ ẩn thì hẹn giờ có thể bị hãm lâu.
-    let (ok, out, err) = cli.run(&["inspect", HOST]);
-    println!(
-        "  inspect: {ok} {} {err}",
-        out.chars().take(200).collect::<String>()
-    );
 
     desk.close_chat(&window).unwrap();
 }
