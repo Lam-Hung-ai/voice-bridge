@@ -40,7 +40,9 @@ fn free_port() -> u16 {
 fn serve() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
-    let page = std::fs::read_to_string(repository("test/www/d.html")).unwrap();
+    // Thêm vào trang giả: lúc gửi tiếng thì nói luôn mình đang hiện hay ẩn.
+    let report = "<script>const send=window.fetch;window.fetch=(url,init)=>send(url==='/asr'?'/asr?'+document.visibilityState:url,init)</script>";
+    let page = std::fs::read_to_string(repository("test/www/d.html")).unwrap() + report;
     thread::spawn(move || {
         for stream in listener.incoming().flatten() {
             let page = page.clone();
@@ -69,8 +71,10 @@ fn answer(mut stream: TcpStream, page: &str) -> std::io::Result<()> {
         let mut heard = vec![0; length];
         reader.read_exact(&mut heard)?;
         println!("  trang gửi {length} byte âm thanh");
-        // Vài giây tiếng đã nén là hàng chục KB. Ít hơn nhiều nghĩa là tiếng không tới trang.
-        if length > 4000 { SPOKEN } else { "" }.to_owned()
+        // Vài giây tiếng đã nén là hàng chục KB. Ít hơn nhiều nghĩa là tiếng không tới trang. Trang còn hiện ra trước mặt người dùng
+        // thì cũng không trả chữ, nên lượt đó hỏng.
+        let hidden = line.contains("/asr?hidden ");
+        if length > 4000 && hidden { SPOKEN } else { "" }.to_owned()
     } else {
         page.to_owned()
     };
@@ -115,14 +119,21 @@ fn copy_extension(to: &Path, port: u16) {
     std::fs::write(&path, code.replace("8766", &port.to_string())).unwrap();
 }
 
-/// Ba giây tiếng 440 Hz, WAV 16 bit một kênh: đủ để engine coi là có tiếng.
+/// Tám "từ", mỗi từ 250 ms tiếng, cách nhau 100 ms lặng, WAV 16 bit một kênh. Một âm đều liên tục thì bị coi là tiếng ồn nền.
 fn write_tone(path: &Path) {
     const RATE: u32 = 48_000;
-    let samples: Vec<u8> = (0..RATE * 3)
+    let (word, gap) = (RATE / 4, RATE / 10);
+    let samples: Vec<u8> = (0..(word + gap) * 8)
         .flat_map(|n| {
             let t = f64::from(n) / f64::from(RATE);
+            let pitch = f64::from(300 + (n / (word + gap)) * 70);
+            let loud = if n % (word + gap) < word {
+                9_000.0
+            } else {
+                0.0
+            };
             #[allow(clippy::cast_possible_truncation, reason = "biên độ nằm trong i16")]
-            let sample = ((t * 440.0 * std::f64::consts::TAU).sin() * 12_000.0) as i16;
+            let sample = ((t * pitch * std::f64::consts::TAU).sin() * loud) as i16;
             sample.to_le_bytes()
         })
         .collect();
@@ -171,7 +182,8 @@ impl Drop for Running {
     }
 }
 
-struct Engine<'a>(Running, &'a Cli, PathBuf);
+/// Engine, cách hỏi nó, nhật ký của nó, và trình duyệt (tắt sau khi đã hỏi xong trạng thái).
+struct Engine<'a>(Running, &'a Cli, PathBuf, Option<Running>);
 
 impl Drop for Engine<'_> {
     fn drop(&mut self) {
@@ -238,7 +250,7 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
         .stderr(out)
         .spawn()
         .unwrap();
-    let _engine = Engine(Running(serve), &cli, log);
+    let mut engine = Engine(Running(serve), &cli, log, None);
     until("engine trả lời", 20, || cli.run(&["status"]).0);
     let status = || -> Value { serde_json::from_str(&cli.run(&["status"]).1).unwrap_or_default() };
 
@@ -265,7 +277,7 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    let _browser = Running(first);
+    engine.3 = Some(Running(first));
     until("extension nối tới engine", 60, || {
         status()["extensionConnected"] == true
     });
@@ -284,20 +296,19 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
         status()["tab"][HOST]["ready"] == true
     });
 
-    let (ok, inspected, err) = cli.run(&["inspect", HOST]);
-    assert!(ok, "inspect: {err}");
-    let inspected: Value = serde_json::from_str(&inspected).unwrap();
-    assert_eq!(
-        inspected["visibility"], "hidden",
-        "người dùng còn thấy trang"
-    );
-
     for turn in 1..=3 {
         let begun = Instant::now();
         let (ok, text, err) = cli.run(&["file", &at("tone.wav"), HOST]);
         println!("  lượt {turn}: {:?} sau {:?}", text, begun.elapsed());
         assert!(ok && text == SPOKEN, "lượt {turn}: {text:?} {err}");
     }
+
+    // Chỉ để đọc trên CI: `inspect` đợi bằng hẹn giờ của trang, mà cửa sổ ẩn thì hẹn giờ có thể bị hãm lâu.
+    let (ok, out, err) = cli.run(&["inspect", HOST]);
+    println!(
+        "  inspect: {ok} {} {err}",
+        out.chars().take(200).collect::<String>()
+    );
 
     desk.close_chat(&window).unwrap();
 }
