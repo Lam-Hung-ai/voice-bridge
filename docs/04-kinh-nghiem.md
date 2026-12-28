@@ -167,12 +167,29 @@ Bản đầu dùng `AudioContext` + `MediaStreamAudioDestinationNode`; từ 0.24
 | macOS: thu nhỏ, hoặc ẩn cả ứng dụng | 0 | 1 | 247–267 ms |
 | macOS: dời ra ngoài màn hình | 58 | 49 | 181–212 ms |
 
-- **Trang ẩn vẫn chạy, theo nhịp của server**, đúng tình trạng mà `page.js` đã được viết cho khi ẩn trên Hyprland. Chỉ trang cần được vẽ thật (Gemini) là chưa có cách ẩn trên Windows. macOS luôn để ló khoảng 40 điểm ảnh khi dời ra ngoài, nên trang vẫn được vẽ.
+- **Trang ẩn vẫn chạy, theo nhịp của server**, đúng tình trạng mà `page.js` đã được viết cho khi ẩn trên Hyprland. Trang cần được vẽ thật (Gemini) thì phải ẩn cách khác, xem bảng dưới. macOS luôn để ló khoảng 40 điểm ảnh khi dời ra ngoài, nên trang vẫn được vẽ.
 - **Nhận đúng cửa sổ:** Windows đặt tên ứng dụng (AUMID) theo địa chỉ lúc mở, `Chrome.claude.ai_/new.Default`, và cắt phần giữa khi quá dài. macOS cho biết địa chỉ trang qua `AXDocument`.
 - **Không dặn trước được như Hyprland.** Cửa sổ mới hiện ra và giành con trỏ, rồi mới trả lại được: Windows 40–70 ms, macOS từ 0 tới hơn một giây trên máy ảo chậm.
 - **Trình duyệt vừa khởi động thì tự hiện lại cửa sổ vừa bị ẩn**, hơn một giây sau, và giành con trỏ lần nữa. Phải canh thêm vài giây.
 - Windows từ chối cho ứng dụng chạy ngầm đổi cửa sổ đang dùng. Chung hàng đợi phím (`AttachThreadInput`) thường là đủ; không thì gửi một phím mã 0 rồi xin lại. `SetForegroundWindow` có lúc báo thành công mà không đổi gì, phải tự xem lại.
 - `NSWorkspace` chỉ cập nhật ứng dụng đang dùng khi luồng chính chạy vòng lặp của macOS. `vbctl serve` không chạy vòng đó, nên phải hỏi qua quyền Trợ năng.
+
+**Ẩn mà vẫn được vẽ, trên Windows (28/12/2026, L-S5-06).** Đo trên `windows-2025`, Chrome và Edge giống hệt nhau, có một ứng dụng phóng to che kín màn hình:
+
+| Đặt cửa sổ ở đâu | Khung hình mỗi giây |
+|---|---|
+| Ngoài màn hình; hoặc dưới ứng dụng phóng to | 0 |
+| Trên cùng, giữa màn hình | 64 |
+| Trên cùng, ló 1, 4, 7, 8, 9, 10, 12 px ở góc trên bên trái | 64 |
+
+- Ló từ 7 px trở xuống thì màu điểm ảnh ở góc không đổi: Windows chừa viền trong suốt 7 px ở cạnh trái, phải và dưới của cửa sổ. Từ 8 px là bắt đầu thấy.
+- **Chromium chỉ tính lại cửa sổ nào bị che khi có cửa sổ khác thay đổi.** Đặt xong rồi đo ngay thì ra con số của chỗ cũ. Hai lần đo đầu ra kết luận ngược nhau vì vậy; phải thu nhỏ rồi phóng to ứng dụng kia sau mỗi lần đặt, và luôn đo kèm ca đối chứng (bị che thì phải ra 0).
+
+**Trình duyệt đứng lúc vừa mở, trên macOS (28/12/2026, L-S8-01, L-S9-02).** Ngăn xếp luồng chính lấy bằng `sample`, máy `macos-26-intel`:
+
+- **Lần đầu Chrome chạy trên một máy mới thì đứng từ 50 giây tới hơn 2 phút** (năm lần đo), không cần ta đụng gì: macOS (`UIIntelligenceSupport`) mở giả mọi menu của ứng dụng, tới menu Chia sẻ thì đợi dịch vụ ShareKit. Trong lúc đó trình duyệt không trả lời qua quyền Trợ năng (lỗi −25204), không nhận lệnh dời hay thu nhỏ, và trang không báo được tình trạng cho engine. Các lần chạy sau trên cùng máy không bị.
+- **Không trả lời khác với không có cửa sổ.** Danh sách cửa sổ hỏi qua Trợ năng lúc đó ra rỗng. Muốn biết cửa sổ nào đang có thì hỏi `CGWindowListCopyWindowInfo`, không phụ thuộc trình duyệt.
+- **"Đã thu nhỏ" chưa phải là đã ẩn.** `AXMinimized` báo đúng ngay, nhưng Chrome còn đợi Dock diễn hoạt ảnh (`minimizeItems` → `waitForTransaction`). Trên máy đó Dock không diễn xong: hệ thống vẽ cửa sổ vẫn thấy cửa sổ 1200×915 nằm nguyên chỗ cũ, và trang vẫn tưởng mình đang hiện. Dời ra ngoài thì xong trong 0,15 giây và không cần Dock.
 
 ### Phím trên Hyprland (27/12/2026, đóng L-15 và RR-03)
 Ứng dụng **tự gán được phím lúc chạy**, không phải sửa tệp cấu hình của người dùng. Thử trên Hyprland 0.57.2, trong một phiên lồng nhau:
@@ -245,6 +262,7 @@ Ghi lại để không ai đi lại đường cũ.
 | Gemini cụt vì trang tự đóng micro khi nghỉ | Micro vẫn mở suốt lượt |
 | Phải dạy công thức cho từng trang | Bốn trang đều tự dò được |
 | Cửa sổ ẩn là đủ cho mọi trang | Gemini cần được vẽ thật |
+| Trên Mac Intel, cửa sổ chat còn hiện vì ẩn nhầm cửa sổ khác | Ẩn đúng cửa sổ, nhưng Dock không thu nhỏ xong nên nó vẫn nằm trên màn hình |
 | Bù `IntersectionObserver`, `ResizeObserver`, kết thúc hoạt ảnh sẽ cứu Gemini | Không đủ, đã gỡ bỏ cho gọn mã |
 | Kết nối nhận dạng đóng lại là dấu hiệu hết chữ | Claude giữ kết nối mở; phải dựa vào tin kết thúc |
 | Micro ồn thì phải nâng ngưỡng | Ồn là ù trầm; lọc bỏ âm trầm mới đúng |

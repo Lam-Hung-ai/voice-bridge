@@ -2,6 +2,15 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 28/12/2026: ẩn cửa sổ chat cho chắc trên macOS và Windows, trang tải lại không làm mất lượt
+
+Extension không đổi, vẫn là 0.28.3.
+
+- **Trước:** trên Mac Intel của CI, cửa sổ chat báo là đã thu nhỏ mà vẫn nằm trên màn hình. Trình duyệt đang bận thì lệnh ẩn bị bỏ qua, không ai nhắc lại. Trên Windows, trang phải được vẽ (Gemini) bị ngừng vẽ khi ẩn. Trang kẹt tự tải lại thì có lúc lượt phát lại rơi vào trang cũ và báo "tab đã đóng hoặc tải lại".
+- **Đổi:** macOS dời cửa sổ ra ngoài trước rồi mới thu nhỏ, hỏi hệ thống vẽ cửa sổ thay vì hỏi trình duyệt, và nhắc lại lệnh tới khi trình duyệt nghe. Windows để trang phải được vẽ ló 4 px ở góc, trong viền trong suốt. Engine thử lại một lần trên trang mới khi trang cũ mất lúc đang tải lại.
+- **Đo được:** Mac Intel từ 0/2 lần chạy lên 6/6 lượt, cửa sổ ở ngoài tầm mắt theo hệ thống vẽ cửa sổ (Dock vẫn không thu nhỏ xong, nên trang còn tưởng mình đang hiện). Apple Silicon 6/6, Windows 6/6. Windows, trang phải được vẽ: 61 tới 64 khung/giây lúc ẩn sau một ứng dụng phóng to, trước là 0; Chrome và Edge như nhau.
+- **Chưa thử:** máy Mac và Windows thật, trang Gemini thật trên Windows.
+
 ## 28/12/2026: ô chọn trình duyệt hiện ảnh đại diện của profile
 
 - **Trước:** mọi profile của một trình duyệt chỉ khác nhau ở cái tên, cạnh cùng một logo.

@@ -52,7 +52,7 @@ Với **mỗi** trang bạn có tài khoản: trong Voice bridge, bấm mũi tê
 | Gemini | | | |
 | Grok | | | |
 
-Trên Windows, Gemini có thể **không chạy** (đã đoán trước); vẫn ghi lại nó làm gì.
+Trên Windows, Gemini cần để ý kỹ hơn: cửa sổ của nó được giấu theo cách riêng, mới thử với trang giả. Ghi lại nó có ra chữ không, và ở góc trên bên trái màn hình có thấy gì lạ không.
 
 ## 4. Gửi lại
 

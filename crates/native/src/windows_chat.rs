@@ -1,10 +1,11 @@
 //! Cửa sổ chat trên Windows. Các con số và thứ tự ở đây đo trên máy Windows của CI ngày 27/12/2026, xem docs/04, mục "Cửa sổ chat trên
 //! Windows và macOS".
 
-use super::chat_windows_common::AppWindow;
+use super::chat_windows_common::{AppWindow, Moment};
+use std::collections::HashSet;
 use std::path::Path;
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromWindow};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR};
 use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
@@ -13,10 +14,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GWL_EXSTYLE, GetClassNameW, GetForegroundWindow, GetWindowLongW,
-    GetWindowThreadProcessId, HWND_BOTTOM, HWND_TOP, IsWindowVisible, PostMessageW,
-    SHOW_WINDOW_CMD, SW_HIDE, SW_SHOW, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOSIZE, SetForegroundWindow,
-    SetWindowLongW, SetWindowPos, ShowWindow, WM_CLOSE, WS_EX_TOOLWINDOW,
+    EnumWindows, GWL_EXSTYLE, GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect,
+    GetWindowThreadProcessId, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IsWindowVisible,
+    PostMessageW, SHOW_WINDOW_CMD, SW_HIDE, SW_SHOW, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOSIZE,
+    SetForegroundWindow, SetWindowLongW, SetWindowPos, ShowWindow, WM_CLOSE, WS_EX_TOOLWINDOW,
 };
 use windows::core::BOOL;
 
@@ -24,6 +25,9 @@ use windows::core::BOOL;
 const CLASS: &str = "Chrome_WidgetWin_1";
 /// Xa mọi màn hình. Tọa độ cửa sổ chỉ tới khoảng ±32.000.
 const OUT_OF_SIGHT: (i32, i32) = (-20_000, -20_000);
+/// Phần ló ra ở góc màn hình khi trang phải được vẽ. Nằm gọn trong viền trong suốt 7 px mà Windows chừa quanh cửa sổ để kéo đổi cỡ, nên
+/// không ai thấy gì.
+const PEEK: i32 = 4;
 /// Góc trên của màn hình chính.
 const IN_SIGHT: (i32, i32) = (80, 80);
 
@@ -98,6 +102,16 @@ pub fn ready() -> bool {
     true
 }
 
+/// Mã của mọi cửa sổ trình duyệt đang có.
+pub fn ids(program: &Path) -> HashSet<String> {
+    list(program).into_iter().map(|window| window.id).collect()
+}
+
+/// Trên Windows không cần biết: mọi câu hỏi ở đây do hệ thống trả lời, trình duyệt đứng cũng không sao.
+pub fn is_busy(_program: &Path) -> bool {
+    false
+}
+
 /// `program` không cần tới: tên ứng dụng đã có cả tên trình duyệt.
 pub fn list(_program: &Path) -> Vec<AppWindow> {
     let _com = Com::open();
@@ -115,14 +129,25 @@ pub fn exists(id: &str) -> bool {
     ours(id).is_some()
 }
 
-/// Người dùng có thấy nó không. Trình duyệt vừa khởi động có thể tự hiện lại cửa sổ ta đã ẩn.
-pub fn is_shown(id: &str) -> bool {
-    ours(id).is_some_and(|window| {
-        // SAFETY: chỉ truyền số hiệu; không nằm trên màn hình nào thì trả về null.
-        let screen = unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONULL) };
-        // SAFETY: chỉ truyền số hiệu.
-        !screen.is_invalid() && unsafe { IsWindowVisible(window) }.as_bool()
-    })
+/// Người dùng có thấy nó không. Phần ló ở góc, xem [`PEEK`], nằm trong viền trong suốt nên không tính.
+pub fn in_sight(id: &str) -> bool {
+    let seen = |window: HWND| {
+        let area = area_of(window)?;
+        let overlap = |from: i32, to: i32, start: i32, end: i32| to.min(end) - from.max(start);
+        let on = |s: &RECT| {
+            overlap(area.left, area.right, s.left, s.right) > PEEK
+                && overlap(area.top, area.bottom, s.top, s.bottom) > PEEK
+        };
+        Some(screens().iter().any(on))
+    };
+    // SAFETY: chỉ truyền số hiệu.
+    let drawn = |window: &HWND| unsafe { IsWindowVisible(*window) }.as_bool();
+    ours(id).filter(drawn).and_then(seen).unwrap_or_default()
+}
+
+/// Còn ẩn như [`hide`] đã làm. Trình duyệt vừa khởi động có thể tự hiện lại cửa sổ.
+pub fn is_hidden(id: &str, _needs_frames: bool) -> bool {
+    !in_sight(id)
 }
 
 fn set_shown(window: HWND, how: SHOW_WINDOW_CMD) {
@@ -150,14 +175,59 @@ fn move_to(window: HWND, order: HWND, (x, y): (i32, i32)) -> bool {
 ///
 /// Ẩn hẳn bằng `SW_HIDE` thì trình duyệt vừa khởi động tự hiện nó lại; ngoài màn hình thì có hiện lại cũng không ai thấy. Vẫn phải ẩn một
 /// nhịp: taskbar chỉ xem lại kiểu cửa sổ lúc nó hiện ra, và cửa sổ đang giữ con trỏ mà bị ẩn thì Windows tự trả con trỏ cho cửa sổ dưới nó.
-pub fn hide(id: &str, _needs_frames: bool) -> bool {
+///
+/// Ra hẳn ngoài màn hình hay bị che kín thì Chromium ngừng vẽ. Trang phải được vẽ thì nằm trên cùng và ló một chút ở góc, xem [`PEEK`].
+pub fn hide(id: &str, needs_frames: bool) -> bool {
     ours(id).is_some_and(|window| {
         set_shown(window, SW_HIDE);
         on_the_taskbar(window, false);
-        let moved = move_to(window, HWND_BOTTOM, OUT_OF_SIGHT);
+        let peeking = needs_frames.then(|| peeking_at_a_corner(window)).flatten();
+        let moved = match peeking {
+            Some(place) => move_to(window, HWND_TOPMOST, place),
+            None => move_to(window, HWND_BOTTOM, OUT_OF_SIGHT),
+        };
         set_shown(window, SW_SHOWNA);
         moved
     })
+}
+
+unsafe extern "system" fn collect_screen(
+    _: HMONITOR,
+    _: HDC,
+    area: *mut RECT,
+    list: LPARAM,
+) -> BOOL {
+    let list = list.0 as *mut Vec<RECT>;
+    // SAFETY: `list` trỏ tới biến `screens` của hàm [`screens`], còn sống suốt `EnumDisplayMonitors` và chỉ luồng này đụng tới.
+    let screens = unsafe { &mut *list };
+    // SAFETY: Windows đưa một vùng còn sống trong lúc gọi; không đưa gì thì là null và ta bỏ qua.
+    screens.extend(unsafe { area.as_ref() });
+    BOOL(1)
+}
+
+fn screens() -> Vec<RECT> {
+    let mut screens: Vec<RECT> = Vec::new();
+    let list = LPARAM(&raw mut screens as isize);
+    // SAFETY: `collect_screen` chỉ dùng `list` trong lúc hàm này chạy. Hỏng giữa chừng thì vẫn dùng được phần đã có.
+    let _ = unsafe { EnumDisplayMonitors(None, None, Some(collect_screen), list) };
+    screens
+}
+
+fn area_of(window: HWND) -> Option<RECT> {
+    let mut area = RECT::default();
+    // SAFETY: vùng nhận là biến cục bộ; cửa sổ đã đóng thì báo lỗi.
+    unsafe { GetWindowRect(window, &raw mut area) }.ok()?;
+    Some(area)
+}
+
+/// Chỗ đặt để chỉ góc dưới bên phải của cửa sổ ló vào màn hình. Lấy góc trên bên trái của màn hình nằm ngoài cùng bên trái: phía trái và
+/// phía trên góc đó không còn màn hình nào để cửa sổ lấn sang.
+fn peeking_at_a_corner(window: HWND) -> Option<(i32, i32)> {
+    let screens = screens();
+    let screen = screens.iter().min_by_key(|s| (s.left, s.top))?;
+    let area = area_of(window)?;
+    let (width, height) = (area.right - area.left, area.bottom - area.top);
+    Some((screen.left + PEEK - width, screen.top + PEEK - height))
 }
 
 /// Đưa ra trước mặt. Windows chỉ cho khi người dùng vừa bấm vào ứng dụng của ta.
@@ -165,6 +235,7 @@ pub fn show(id: &str) -> bool {
     ours(id).is_some_and(|window| {
         set_shown(window, SW_HIDE);
         on_the_taskbar(window, true);
+        move_to(window, HWND_NOTOPMOST, IN_SIGHT); // lúc ẩn có thể đã đặt nó trên cùng
         let moved = move_to(window, HWND_TOP, IN_SIGHT);
         set_shown(window, SW_SHOW);
         moved && take_focus_from_whoever_has_it(window)
@@ -198,7 +269,7 @@ pub fn front() -> Option<Front> {
 }
 
 /// Cửa sổ chat vừa giành con trỏ thì trả lại. `true`: vừa phải trả.
-pub fn give_back(front: &Front, chat: &str, _just_opened: bool) -> bool {
+pub fn give_back(front: &Front, chat: &str, _moment: Moment) -> bool {
     let user = HWND(front.0 as *mut _);
     let taken = foreground() != user && ours(chat).is_some_and(|window| window == foreground());
     taken && take_focus_from_whoever_has_it(user)

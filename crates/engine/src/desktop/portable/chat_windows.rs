@@ -6,13 +6,17 @@ use super::{Portable, lock};
 use crate::chat_pages::host_in;
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::thread::{self, sleep};
 use std::time::{Duration, Instant};
-use voice_bridge_native::AppWindow;
 use voice_bridge_native::chat_windows as native;
+use voice_bridge_native::{AppWindow, Moment};
 
 /// Trình duyệt đang tắt thì lần đầu mất vài giây.
 const OPENING: Duration = Duration::from_secs(20);
+/// Trình duyệt đang đứng thì đợi thêm tới chừng này. Lần đầu chạy trên một máy Mac mới, macOS đọc hết các menu
+/// của trình duyệt, và Chrome đứng cả phút (đo trên máy của CI, xem docs/04).
+const BUSY: Duration = Duration::from_secs(90);
 /// Càng ngắn thì con trỏ rời ô đang gõ càng ít.
 const LOOK_AGAIN: Duration = Duration::from_millis(5);
 /// Trang có thể nhảy sang tên miền khác ngay khi mở (đòi đăng nhập). Quá chừng này mà chỉ có đúng một cửa sổ mới thì là nó.
@@ -21,6 +25,8 @@ const SETTLED_ELSEWHERE: Duration = Duration::from_secs(4);
 const NOT_THE_USER: Duration = Duration::from_millis(800);
 /// Trình duyệt vừa khởi động còn tự hiện lại cửa sổ và giành con trỏ thêm lần nữa, trên một giây sau khi ta đã ẩn nó.
 const STILL_GRABBING: Duration = Duration::from_secs(8);
+/// Vừa ẩn thì hệ thống chưa kịp ghi nhận.
+const SETTLED: Duration = Duration::from_millis(300);
 const GUARD_AGAIN: Duration = Duration::from_millis(25);
 /// Windows cắt bớt phần giữa của tên quá dài, nên chỉ so được phần đầu của tên miền.
 const KEPT_BY_WINDOWS: usize = 10;
@@ -51,6 +57,18 @@ fn done(done: bool, window: &WindowId) -> Result<()> {
     done.then_some(()).ok_or_else(|| gone(window))
 }
 
+/// Trình duyệt đang bận thì bỏ qua lệnh, nên phải nhắc lại tới khi nó nghe.
+fn hide(window: &WindowId, needs_frames: bool) -> Result<()> {
+    let begun = Instant::now();
+    while !native::hide(window, needs_frames) {
+        if !native::exists(window) || begun.elapsed() > BUSY {
+            return Err(gone(window));
+        }
+        sleep(GUARD_AGAIN);
+    }
+    Ok(())
+}
+
 impl ChatWindows for Portable {
     /// Không có cách nào chắc ăn. macOS chỉ gửi được tới cả ứng dụng, tức là có thể vào nhầm chỗ người dùng đang gõ. Windows gửi được tới
     /// đúng cửa sổ, nhưng Chrome lúc nhận lúc không, tùy từng cửa sổ (đo trên máy của CI, xem docs/04).
@@ -64,17 +82,28 @@ impl ChatWindows for Portable {
             let why = "chưa có quyền Trợ năng nên không ẩn được cửa sổ chat";
             return Err(DesktopError::Refused(why.into()));
         }
+        let turn = self.openings.fetch_add(1, Ordering::Relaxed) + 1;
         let (program, host) = (&chat.browser.program, host_in(chat.url));
-        let before: HashSet<WindowId> = native::list(program).into_iter().map(|w| w.id).collect();
+        let before: HashSet<WindowId> = native::ids(program);
         let user = native::front();
         start_browser(chat)?;
         let begun = Instant::now();
-        while begun.elapsed() < OPENING {
+        let mut first_seen = None;
+        let mut end = begun + OPENING;
+        while Instant::now() < end {
             let mut windows = native::list(program);
+            if windows.is_empty() && native::is_busy(program) {
+                // Đang đứng thì chưa mở được gì: chỉ tính giờ từ lúc nó nghe lại.
+                end = (Instant::now() + OPENING).min(begun + BUSY);
+            }
             windows.retain(|window| !before.contains(&window.id));
-            if let Some(window) = the_new_one(&windows, host, begun.elapsed()) {
+            if !windows.is_empty() {
+                first_seen = first_seen.or_else(|| Some(Instant::now()));
+            }
+            let waited = first_seen.map_or(Duration::ZERO, |seen| seen.elapsed());
+            if let Some(window) = the_new_one(&windows, host, waited) {
                 if chat.hidden {
-                    self.tuck_away(&window.id, chat.needs_frames, user)?;
+                    self.tuck_away(&window.id, chat.needs_frames, user, turn)?;
                 }
                 return Ok(window.id.clone());
             }
@@ -84,7 +113,7 @@ impl ChatWindows for Portable {
     }
 
     fn hide_chat(&self, window: &WindowId, needs_frames: bool) -> Result<()> {
-        done(native::hide(window, needs_frames), window)
+        hide(window, needs_frames)
     }
 
     fn show_chat(&self, window: &WindowId) -> Result<()> {
@@ -113,19 +142,30 @@ impl Portable {
         window: &WindowId,
         needs_frames: bool,
         user: Option<native::Front>,
+        turn: u64,
     ) -> Result<()> {
-        let give_back = move |window: &str, just_opened| {
+        let openings = Arc::clone(&self.openings);
+        let give_back = move |window: &str, just_opened: bool| {
+            let moment = if openings.load(Ordering::Relaxed) != turn {
+                Moment::AnotherIsOpening
+            } else if just_opened {
+                Moment::JustOpened
+            } else {
+                Moment::Later
+            };
             let user = user.as_ref();
-            user.is_some_and(|user| native::give_back(user, window, just_opened))
+            user.is_some_and(|user| native::give_back(user, window, moment))
         };
         give_back(window, true);
-        done(native::hide(window, needs_frames), window)?;
+        hide(window, needs_frames)?;
         let (wanted, window) = (Arc::clone(&self.wanted), window.clone());
         let guard = move || {
             let hidden = Instant::now();
             while hidden.elapsed() < STILL_GRABBING && !lock(&wanted).contains(&window) {
                 let after = hidden.elapsed();
-                if !needs_frames && native::is_shown(&window) {
+                let shown_again = after > SETTLED && !native::is_hidden(&window, needs_frames);
+                // Hỏi mất một lúc, trong khi đó người dùng có thể vừa bấm xem trang.
+                if shown_again && !lock(&wanted).contains(&window) {
                     native::hide(&window, needs_frames);
                     log::info!(
                         "trình duyệt tự hiện lại cửa sổ chat sau {} ms",

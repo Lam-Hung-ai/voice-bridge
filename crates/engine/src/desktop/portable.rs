@@ -11,6 +11,7 @@ use clipboard_rs::{Clipboard, ClipboardContent, ClipboardContext, ContentFormat}
 use enigo::{Direction, Enigo, Key, Keyboard, Settings};
 use handy_keys::{BlockingHotkeys, Hotkey, KeyEvent, KeyboardListener, Modifiers};
 use std::collections::HashSet;
+use std::sync::atomic::AtomicU64;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -45,6 +46,8 @@ pub struct Portable {
     pending: Arc<Mutex<Option<Pending>>>,
     /// Các cửa sổ chat mà chính người dùng đã bấm để xem, nên không ẩn lại nữa. Xem `chat_windows`.
     wanted: Arc<Mutex<HashSet<WindowId>>>,
+    /// Đã mở cửa sổ chat bao nhiêu lần: luồng canh của lần trước biết khi nào có lần mới.
+    openings: Arc<AtomicU64>,
 }
 
 /// Chữ đang nằm trên clipboard để ứng dụng đích đọc.
