@@ -18,7 +18,7 @@ Tệp này là bản tổng quan. Việc cụ thể ở [`sprints/`](sprints/), 
 | [**S5** Nguồn và cài đặt](sprints/sprint-5-nguon-va-cai-dat.md) | Chọn trình duyệt và tài khoản, đổi phím, đổi ngôn ngữ | Hợp đồng chung của S2 | Đã gộp vào `main`, chờ thử trang thật đã đăng nhập |
 | [**S6** Phát hành bản Linux](sprints/sprint-6-phat-hanh-linux.md) | Người lạ tự cài và nói được trong 5 phút. **Công khai cho Omarchy** | S3, S4, S5, Store duyệt | Đã gộp vào `main`, chờ người lạ cài thử |
 | [**S7** Windows, macOS](sprints/sprint-7-windows-va-macos.md) | Chạy thật trên hai hệ này | S2 tới S5, có máy | Trên máy CI đã đạt cả đường ống; còn lại chờ máy thật |
-| [**S8** Phát hành rộng](sprints/sprint-8-phat-hanh-rong.md) | **Công khai bản Windows, macOS**, tự cập nhật | S6, S7 | Để sau |
+| [**S8** Phát hành rộng](sprints/sprint-8-phat-hanh-rong.md) | **Công khai bản Windows, macOS**, tự cập nhật | S6, S7 | Đã có bộ cài Windows, macOS (bản thử); tự cập nhật, ký số để sau |
 
 ```mermaid
 flowchart LR

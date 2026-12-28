@@ -24,9 +24,11 @@ Voice bridge uses the dictation button of a web chat you are already signed in t
 |---|---|
 | System | [Omarchy](https://omarchy.org) 4.6, with Hyprland 0.57. **Other Linux desktops are not supported yet** |
 | Browser | Chrome and Chromium 159, Brave 1.101 |
-| Windows, macOS | Not available yet |
+| Windows (x64, ARM64), macOS (Apple silicon, Intel) | **Test builds.** They work on CI machines; nobody has used them on a real computer yet |
 
 ## Install
+
+On Omarchy:
 
 1. Download `voice-bridge-…-x86_64.pkg.tar.zst` from the [latest release](https://github.com/Lam-Hung-ai/voice-bridge/releases/latest), then install it:
    ```bash
@@ -40,6 +42,13 @@ Voice bridge uses the dictation button of a web chat you are already signed in t
 5. Click the **Try it** box in the settings, hold `F9` and speak.
 
 The first few sentences on each page are slower, because the app is learning how long that page takes.
+
+### Windows and macOS (test builds)
+
+1. From the [latest release](https://github.com/Lam-Hung-ai/voice-bridge/releases/latest), download the installer for your computer (`…-windows-x64-setup.exe`, `…-windows-arm64-setup.exe` or `…-macos-universal.dmg`) **and** `voice-bridge-extension-….zip`.
+2. Install and open the app. The builds are not signed: on Windows choose **More info → Run anyway**; on macOS use **System Settings → Privacy & Security → Open Anyway**, and allow **Microphone** and **Accessibility**.
+3. Unzip the extension into a folder you will keep, then load that folder as in step 3 above.
+4. Continue with steps 4 and 5.
 
 ## Use
 
@@ -66,7 +75,7 @@ Closing the window keeps Voice bridge running. To stop it, use **Quit** in the s
 
 The app tells you when there is a new version. Install it like the first time, then quit Voice bridge, open it again, and restart the browser so that it picks up the new extension.
 
-To remove it: `sudo pacman -R voice-bridge`, then remove the extension in the browser. Your history and settings are kept; pacman prints how to delete them.
+To remove it: `sudo pacman -R voice-bridge` on Omarchy, **Settings → Apps** on Windows, or move the app to the Trash on macOS; then remove the extension in the browser. Your history and settings are kept; pacman prints how to delete them.
 
 ## More
 

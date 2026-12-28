@@ -48,6 +48,6 @@ Chi tiết: [09-khung-ung-dung-desktop.md](09-khung-ung-dung-desktop.md).
 packaging/arch/build.sh            # gói Arch từ commit hiện tại, ra target/arch
 packaging/arch/build.sh v0.2.0     # từ một thẻ hay commit khác
 ```
-Bản phát hành **không dựng tay**: đẩy thẻ `v<phiên bản>` lên `main`, `.github/workflows/release.yml` dựng từ đúng commit đó, cài lên máy sạch, thử cả đường ống bằng chính tệp trong gói, rồi để sẵn một bản nháp ở trang Releases. Chủ dự án đọc lại và tự bấm công bố. Số phiên bản ghi ở `Cargo.toml` và `packaging/arch/PKGBUILD`; hai nơi khác nhau thì không dựng.
+Bản phát hành **không dựng tay**: đẩy thẻ `v<phiên bản>` lên `main`, `.github/workflows/release.yml` dựng từ đúng commit đó gói Arch, bộ cài Windows (x64, ARM64), macOS (universal) và tệp zip của tiện ích, cài từng thứ lên máy sạch đúng kiến trúc, thử cả đường ống, rồi để sẵn một bản nháp ở trang Releases, lời hướng dẫn lấy từ `packaging/release-notes.md`. Muốn chỉ dựng để thử thì chạy tay workflow đó (**Run workflow**) rồi tải artifact. Chủ dự án đọc lại và tự bấm công bố. Số phiên bản ghi ở `Cargo.toml` và `packaging/arch/PKGBUILD`; hai nơi khác nhau thì không dựng.
 
 Tài liệu khác: [mục lục](README.md). Agent đọc [AGENTS.md](../AGENTS.md).

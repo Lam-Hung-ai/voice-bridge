@@ -2,6 +2,14 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 28/12/2026: bộ cài cho mọi hệ và kiến trúc phổ biến (QD-18)
+
+Extension không đổi, vẫn là 0.28.2.
+
+- **Trước:** bản phát hành chỉ có gói Arch. Windows, macOS chỉ có bản dựng thử trong artifact của CI, cho một kiến trúc mỗi hệ.
+- **Đã đổi:** `release.yml` dựng gói Arch x86_64, bộ cài Windows x64 và ARM64, `.dmg` universal cho Mac Apple Silicon lẫn Intel, và tệp zip của tiện ích, kèm `SHA256SUMS`, chứng nhận nguồn gốc và lời hướng dẫn cài. Trên máy sạch của từng kiến trúc: cài, mở, nạp đúng tiện ích sẽ phát hành, nói thử một câu qua cả đường ống. `preview.yml` bỏ, vì `release.yml` chạy tay được.
+- **Sửa thêm:** bài khôi phục câu nói dở hỏng chập chờn trên Windows (L-S7-02).
+
 ## 28/12/2026: cả đường ống chạy trên máy Windows và macOS của CI (S7)
 
 Extension không đổi, vẫn là 0.28.2.

@@ -112,7 +112,7 @@ Cố ý **không** dùng bản mới nhất:
 |---|---|
 | `windows`, `macos` | `pnpm rust:native` trên máy Windows và macOS của GitHub: Clippy và bài thử đơn vị cho lõi, engine, vỏ Tauri. Rồi `pnpm rust:chat-windows`: mở, ẩn, hiện, đóng cửa sổ chat với Chrome và Edge thật; rồi cả đường ống (`crates/engine/tests/pipeline.rs`): engine, extension, trang giả trong cửa sổ ẩn, tệp âm thanh thay micro, với Chrome for Testing (`VOICE_BRIDGE_TEST_BROWSER`) và `ffmpeg`. Chưa có micro, phím, dán chữ hay giao diện của ứng dụng. **`macos` chỉ chạy trên `main` sau khi gộp và không chặn việc gộp** (QD-16): hỏng thì ghi vào [loi.md](nhat-ky/loi.md) |
 | `rust`, bước cuối | `pnpm test:native`: ứng dụng đã dựng, cửa sổ thật. Lần đầu mở, đổi cài đặt rồi mở lại, quyền và CSP, báo cáo lỗi, nút thoát |
-| `release.yml` | Khi đẩy thẻ `v*`, hoặc PR có sửa `packaging/`: dựng gói Arch, cài lên máy sạch, thử bằng chính tệp trong gói, cài đè và gỡ khi ứng dụng đang chạy |
+| `release.yml` | Khi đẩy thẻ `v*`, chạy tay, hoặc PR có sửa `packaging/`, `tauri.conf.json`: dựng gói Arch (cài lên máy sạch, thử bằng chính tệp trong gói, cài đè và gỡ khi ứng dụng đang chạy) và bộ cài Windows x64, ARM64, macOS universal (cài trên máy của từng kiến trúc, nạp đúng tiện ích sẽ phát hành, thử cả đường ống). Không dùng bộ đệm cho bộ cài. Có thẻ thì tạo bản nháp |
 | `e2e` | `cargo e2e` với Chromium và PipeWire thật trên `ubuntu-26.04`, chia bốn máy, không có LTO cho nhanh. Thêm nhóm thử mới thì phải thêm vào danh sách `groups` ở đó |
 
 SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardrails/fixtures` vì đó là mã cố tình viết sai (`.sonarcloud.properties`).
