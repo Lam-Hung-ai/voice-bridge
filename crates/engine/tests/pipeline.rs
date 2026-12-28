@@ -54,6 +54,7 @@ fn answer(mut stream: TcpStream, page: &str) -> std::io::Result<()> {
     let mut reader = BufReader::new(stream.try_clone()?);
     let (mut line, mut length) = (String::new(), 0);
     reader.read_line(&mut line)?;
+    println!("  máy chủ giả: {}", line.trim()); // trang có tải không, và có gửi tiếng không
     loop {
         let mut header = String::new();
         reader.read_line(&mut header)?;
@@ -160,16 +161,26 @@ impl Cli {
     }
 }
 
-struct Engine(Child, PathBuf);
+/// Tắt tiến trình khi bài thử xong, dù đạt hay hỏng.
+struct Running(Child);
 
-impl Drop for Engine {
+impl Drop for Running {
     fn drop(&mut self) {
         let _ = self.0.kill();
         let _ = self.0.wait();
-        // In cả khi đạt: số đo và cảnh báo của engine chỉ đọc được ở đây.
+    }
+}
+
+struct Engine<'a>(Running, &'a Cli, PathBuf);
+
+impl Drop for Engine<'_> {
+    fn drop(&mut self) {
+        // In cả khi đạt: trạng thái, số đo và cảnh báo của engine chỉ đọc được ở đây.
+        println!("--- trạng thái lúc dừng\n{}", self.1.run(&["status"]).1);
+        let _ = self.0.0.kill();
         println!(
             "--- engine\n{}",
-            std::fs::read_to_string(&self.1).unwrap_or_default()
+            std::fs::read_to_string(&self.2).unwrap_or_default()
         );
     }
 }
@@ -227,8 +238,9 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
         .stderr(out)
         .spawn()
         .unwrap();
-    let _engine = Engine(serve, log);
+    let _engine = Engine(Running(serve), &cli, log);
     until("engine trả lời", 20, || cli.run(&["status"]).0);
+    let status = || -> Value { serde_json::from_str(&cli.run(&["status"]).1).unwrap_or_default() };
 
     let desk = desktop::detect();
     let launch = Launch {
@@ -245,6 +257,18 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
             "--autoplay-policy=no-user-gesture-required".into(),
         ],
     };
+    // Mở trình duyệt trước và đợi extension nối tới, rồi mới mở trang: mở cùng lúc thì mã của extension không kịp vào trang.
+    let first = Command::new(&launch.program)
+        .args(&launch.args)
+        .arg("about:blank")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let _browser = Running(first);
+    until("extension nối tới engine", 60, || {
+        status()["extensionConnected"] == true
+    });
     let url = format!("http://{HOST}:{web}/d.html?rec=mr&final=200#webstt={TOKEN}");
     let window = desk
         .open_chat(&ChatWindow {
@@ -257,8 +281,7 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
         .unwrap();
 
     until("trang giả nối tới engine", 60, || {
-        let status: Value = serde_json::from_str(&cli.run(&["status"]).1).unwrap_or_default();
-        status["tab"][HOST]["ready"] == true
+        status()["tab"][HOST]["ready"] == true
     });
 
     let (ok, inspected, err) = cli.run(&["inspect", HOST]);
