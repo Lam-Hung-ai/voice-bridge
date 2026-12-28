@@ -21,6 +21,8 @@ use voice_bridge_core::text::{drop_final_stop, looks_cut, single_line};
 const TICK: Duration = Duration::from_millis(25);
 /// Câu dài hơn thì không phát lại, vì phải đợi thêm đúng bằng độ dài câu.
 const LONGEST_REPLAY_SECONDS: f64 = 10.0;
+/// Trang báo sẽ tải lại rồi thì chừng này sau là trang cũ phải mất. Ngắn hơn lúc đợi trang mới, 12 giây: đợi hết mà không thấy thì thôi hẳn.
+const DYING_PAGE: Duration = Duration::from_secs(10);
 /// Đánh dấu bản chữ có một từ bị đứt, xem [`Engine::torn_on_a_fresh_page`].
 const TORN: &str = "torn";
 
@@ -159,8 +161,17 @@ impl Engine {
     async fn attempt(self: &Rc<Self>, t: &Turn, host: &str, n: usize) -> Result<(), Fail> {
         let before = t.replayed.get();
         let result = self.attempt_once(t, host, n).await;
-        if result.is_err() && t.replayed.get() != before {
+        let Err(failure) = &result else {
+            return result;
+        };
+        if t.replayed.get() != before {
             log::info!("{host}: trang vừa mở bị đứng giữa câu, phát lại");
+            return self.attempt_once(t, host, n).await;
+        }
+        // Trang sắp tải lại còn kịp báo mình dùng được lần cuối, nên lượt này vào trúng trang cũ. Trang mới chưa hề được thử.
+        let reloading = within(self.state.borrow().reloading.get(host), DYING_PAGE);
+        if failure.code == ErrorCode::PageDisconnected && reloading {
+            log::info!("{host}: trang cũ vừa mất, thử lại trên trang mới");
             return self.attempt_once(t, host, n).await;
         }
         result

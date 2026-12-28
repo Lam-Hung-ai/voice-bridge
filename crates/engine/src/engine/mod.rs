@@ -520,6 +520,81 @@ mod tests {
         assert_eq!(Rc::strong_count(&engine), 1, "xong thì thôi giữ");
     }
 
+    /// Trang kẹt tự tải lại thì tiện ích có thể gửi nốt tình trạng cũ của nó, nên lượt phát lại vào đúng trang sắp mất (L-S9-01). Trang
+    /// mới chưa hề được thử, nên phải thử nó rồi mới được báo lỗi.
+    #[tokio::test]
+    async fn a_page_that_dies_while_reloading_does_not_use_up_the_last_try() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = Config {
+            endpoint: dir.path().join("s"),
+            stats: dir.path().join("turns.jsonl"),
+            extension_dir: None,
+            ..Config::from_env()
+        };
+        let engine = Rc::new(Engine::new(config, Arc::new(SlowKeys::default())));
+        let token = engine.pair("x");
+        let (tx, mut to_page) = unbounded_channel();
+        let conn = engine.connected(tx);
+        let from_page = |mut m: Value| {
+            m["host"] = json!("x");
+            m["tab"] = json!(token);
+            engine.on_message(conn, object(m));
+        };
+        let usable = || json!({"type": "info", "ready": true, "start": "Dictate"});
+        let mut recording = Recording::new();
+        for frame in 0..60 {
+            // Ngắt quãng: một âm đều liên tục thì bị coi là tiếng ồn nền.
+            let loud = if frame / 10 % 2 == 0 { 6000 } else { 0 };
+            recording.push(&std::array::from_fn(|i| {
+                if i / 24 % 2 == 0 { loud } else { -loud }
+            }));
+        }
+        recording.close();
+        let recording = Rc::new(RefCell::new(recording));
+        let plan = Some(vec!["x".to_owned(); 2]);
+        let turn = engine.new_turn(plan, None, Mode::Dictate, recording, |_| None);
+        turn.end();
+        let page = async {
+            from_page(usable());
+            let mut begun = 0;
+            while let Some(message) = to_page.recv().await {
+                let message: Value = serde_json::from_str(&message).unwrap();
+                if message["type"] != "begin" {
+                    continue;
+                }
+                begun += 1;
+                let id = &message["id"];
+                match begun {
+                    1 => {
+                        from_page(
+                            json!({"type": "error", "id": id, "code": "PAGE_STUCK", "error": "kẹt", "retry": true}),
+                        );
+                        from_page(
+                            json!({"type": "clean", "id": id, "clean": true, "reload": true}),
+                        );
+                        from_page(usable());
+                    }
+                    2 => {
+                        from_page(json!({"type": "gone"}));
+                        from_page(usable()); // trang mới
+                    }
+                    _ => {
+                        from_page(json!({"type": "result", "id": id, "text": "một hai ba"}));
+                        from_page(json!({"type": "clean", "id": id, "clean": true}));
+                    }
+                }
+            }
+        };
+        let drive = LocalSet::new();
+        drive.spawn_local(Rc::clone(&engine).drive(Rc::clone(&turn)));
+        let result = drive.run_until(async {
+            tokio::select! { result = turn.result() => result, () = page => unreachable!() }
+        });
+        let result = timeout(Duration::from_secs(5), result).await.unwrap();
+        assert_eq!(text(&result, "error"), "");
+        assert_eq!(text(&result, "text").trim(), "một hai ba");
+    }
+
     /// Store tự cập nhật extension, nên bên nào cũng có thể là bên cũ. Phải nói đúng bên cần cập nhật.
     #[test]
     fn whichever_side_is_too_old_is_named() {
