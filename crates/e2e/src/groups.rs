@@ -753,6 +753,20 @@ fn sign_in(e: &mut Env, _: &Group) -> Res {
         format!("{sent} {clicked} {}", head(&r.err, 80)),
     );
     e.js("guest", "guest.click()")?;
+    e.js_forget(
+        "guest",
+        "postMessage({webstt:'in',m:{type:'probe'}},location.origin);0",
+    )?;
+    pause(1500);
+    let state = e.ask(&json!({"op": "watch"}))?;
+    let sources = state["sources"].as_array().cloned().unwrap_or_default();
+    let after = sources.into_iter().find(|s| s["host"] == "guest.localhost");
+    let after = after.map_or(Value::Null, |s| s["status"].clone());
+    e.check(
+        "  đăng nhập xong là dùng được ngay, không bị coi là vừa hỏng",
+        after == "ready",
+        after.to_string(),
+    );
     let r = e.cli.run(&["file", &w, "guest.localhost"])?;
     e.check_text(
         "  đăng nhập xong thì dùng được, không phải tải lại trang",

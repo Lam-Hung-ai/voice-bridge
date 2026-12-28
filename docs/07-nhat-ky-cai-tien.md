@@ -8,7 +8,10 @@ Extension 0.28.1.
 
 - **Trước:** Gemini và ChatGPT cho đọc thử khi chưa đăng nhập, nên ứng dụng coi là dùng được. ChatGPT hết lượt thử sau một câu rồi báo lỗi khó hiểu (L-S5-01).
 - **Đã đổi:** trang có nút mang đúng nhãn "đăng nhập", đang ở trang đăng nhập, hoặc đang bật hộp chặn đòi đăng nhập thì là chưa đăng nhập: không bấm nút mic, không đưa tiếng vào. Mọi nguồn đều chưa đăng nhập thì **nhấn phím là báo ngay**, không mở micro. Câu báo đổi thành "Bạn chưa đăng nhập trang chat".
-- **Đo được:** bốn trang thật, profile trống: cả bốn báo cần đăng nhập ngay lúc tải, 20/20 lượt từ chối, không phím nào được bấm vào trang. **Chưa thử trên trang đã đăng nhập**: phải thấy cả bốn vẫn "dùng được" trước khi tin là không chặn nhầm.
+- **Đo được:** bốn trang thật, profile trống: cả bốn báo cần đăng nhập ngay lúc tải, 20/20 lượt từ chối, không phím nào được bấm vào trang.
+
+- **Thử trên trang đã đăng nhập** (hồ sơ của người dùng): Claude 5/5, ChatGPT 5/5, Gemini 1/1 đủ câu, không trang nào bị chặn nhầm. Grok người dùng cố ý đăng xuất thì báo đúng, đăng nhập lại thì dùng được.
+- **Sửa thêm sau lần thử đó:** đăng nhập lại rồi mà còn hiện "vừa hỏng" và bị xếp sau thêm 10 phút. Lỗi chưa đăng nhập nay không đánh dấu trang là hỏng. `vbctl inspect` thêm `signedOut`, cho biết nút hay hộp nào làm trang bị coi là chưa đăng nhập (extension 0.28.2).
 
 Phần dưới đây làm cùng bản, cho trường hợp đang dùng thì trang bật hộp chặn:
 

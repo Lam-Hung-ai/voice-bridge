@@ -522,11 +522,15 @@
   const asksToSignIn = () => SIGN_IN_PATH.test(location.pathname) || [...deep()].some(e => { if (!e.matches('button,[role=button],a[href]')) return false; const l = label(e); return l.length < 60 && SIGN_IN.test(l) && visible(e); });
 
   // Hộp thoại chặn cả trang mà đòi đăng nhập: hết lượt dùng thử, phiên hết hạn. Ô nhập và nút nằm sau nó vẫn còn, nhưng không dùng được.
-  const walled = () => [...deep()].some(e => e.matches('dialog:modal,[aria-modal=true]') && visible(e) && SIGN_IN.test(e.innerText));
+  const isWall = e => e.matches('dialog:modal,[aria-modal=true]') && visible(e) && SIGN_IN.test(e.innerText);
+  const walled = () => [...deep()].some(isWall);
   // Phải đăng nhập mới được dùng, kể cả trang cho đọc thử khi chưa đăng nhập (Gemini, ChatGPT). Dấu hiệu: một nút mang đúng tên "đăng nhập".
   // Khớp cả nhãn, không khớp một phần: "Sign in to another account" trong một menu không được làm trang đang đăng nhập bị chặn.
   const SIGN_IN_ONLY = /^(log ?in|sign ?in|đăng nhập|登录|登入|登錄)$/i;
-  const offersSignIn = () => [...deep()].some(e => e.matches('button,[role=button],a[href]') && [e.getAttribute('aria-label'), e.innerText].some(t => SIGN_IN_ONLY.test((t || '').trim())) && visible(e));
+  const isSignInButton = e => e.matches('button,[role=button],a[href]') && [e.getAttribute('aria-label'), e.innerText].some(t => SIGN_IN_ONLY.test((t || '').trim())) && visible(e);
+  const offersSignIn = () => [...deep()].some(isSignInButton);
+  // Cho `inspect`: vì sao trang bị coi là chưa đăng nhập. Quy tắc này là suy đoán, nên chặn nhầm thì phải xem được ngay phần tử nào gây ra.
+  const whySignedOut = () => ({ path: SIGN_IN_PATH.test(location.pathname), buttons: [...deep()].filter(isSignInButton).slice(0, 3).map(e => [e.tagName, label(e).slice(0, 40), e.getAttribute('href')?.slice(0, 80)].filter(Boolean).join(' ')), walls: [...deep()].filter(isWall).slice(0, 2).map(e => e.innerText.slice(0, 120)) });
   const signedOut = () => SIGN_IN_PATH.test(location.pathname) || offersSignIn() || walled();
 
   // Báo tình trạng trước khi người dùng cần tới.
@@ -574,7 +578,7 @@
     else if (m.type === 'inspect') detach((async () => {
       let frames = 0; const f = () => { frames++; requestAnimationFrame(f); }; requestAnimationFrame(f); await new Promise(r => setTimeout(r, 1000));
       const b = composer(), s = autoStart();
-      out({ type: 'result', id: m.id, text: JSON.stringify({ url: location.origin + location.pathname, visibility: document.visibilityState, framesPerSecond: frames, recentKeys: keys.slice(-5), hasFocus: document.hasFocus(), activation: navigator.userActivation.hasBeenActive, composer: b && describe(b), start: s && label(s),
+      out({ type: 'result', id: m.id, text: JSON.stringify({ url: location.origin + location.pathname, signedOut: whySignedOut(), visibility: document.visibilityState, framesPerSecond: frames, recentKeys: keys.slice(-5), hasFocus: document.hasFocus(), activation: navigator.userActivation.hasBeenActive, composer: b && describe(b), start: s && label(s),
         inputs: [...deep()].filter(editable).map(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); let o = 1, hid = ''; for (let p = e; p; p = up(p)) { o *= +getComputedStyle(p).opacity; if (p.inert || p.getAttribute('aria-hidden') === 'true') hid = 'aria-hidden'; }
           return [e.tagName, e.id, e.getAttribute('data-testid'), (e.getAttribute('class') || '').slice(0, 60), [r.x, r.y, r.width, r.height].map(Math.round).join(), 'onTop=' + onTop(e), 'opacity=' + o, hid, c.pointerEvents, 'readOnly=' + (e.readOnly || e.disabled || ''), textOf(e).length].join(' | '); }), buttons: dump(b) }, null, 1) });
     })(), m.id); else if (m.type === 'begin') {
