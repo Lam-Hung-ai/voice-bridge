@@ -382,3 +382,41 @@ async fn pages_open_for_too_long_are_reloaded_one_at_a_time_when_nobody_is_speak
     })
     .await;
 }
+
+/// Quyền micro chỉ được cấp cho cửa sổ đã khớp mã; trang bị chặn thì nói ra; đổi nguồn thì tiện ích được biết để trả lại quyền.
+#[tokio::test]
+async fn the_microphone_is_allowed_only_for_our_own_window_and_a_block_is_shown() {
+    with_sources(&[CLAUDE], async |b| {
+        let engine = b.engine();
+        engine.open_missing().await;
+        let (to_page, mut asked) = unbounded_channel::<String>();
+        let conn = engine.connected(to_page);
+        let answer = |m: Value| engine.on_message(conn, crate::turn::object(m));
+        let token = engine.pair(CLAUDE);
+        answer(page_tabs(CLAUDE, &token));
+        let mut heard = move || std::iter::from_fn(|| asked.try_recv().ok()).collect::<String>();
+        let _ = heard();
+
+        let mut stranger = page_info(CLAUDE, "mã lạ", true);
+        stranger["mic"] = json!("prompt");
+        answer(stranger);
+        assert!(!heard().contains("allowMicrophone"), "cửa sổ lạ");
+
+        let mut ours = page_info(CLAUDE, &token, true);
+        ours["mic"] = json!("prompt");
+        answer(ours.clone());
+        assert!(heard().contains("allowMicrophone"));
+
+        ours["mic"] = json!("denied");
+        answer(ours);
+        engine.age_openings();
+        b.until(|s| Bench::status_of(s, CLAUDE) == Some(SourceStatus::MicrophoneBlocked))
+            .await;
+        assert!(!heard().contains("allowMicrophone"), "đã chặn thì để yên");
+
+        let pages = b.engine().chosen_pages();
+        engine.choose_sources(pages).await;
+        assert!(heard().contains("microphoneSites"));
+    })
+    .await;
+}

@@ -57,7 +57,9 @@ impl Config {
             origin: format!("chrome-extension://{EXTENSION_ID}"),
             stats: stats_file(),
             extension_dir: var("VOICE_BRIDGE_EXT").map(PathBuf::from),
-            tail_frames: var("VOICE_BRIDGE_TAIL").and_then(|v| v.parse().ok()).unwrap_or(2),
+            tail_frames: var("VOICE_BRIDGE_TAIL")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(2),
             trail_ms: var("VOICE_BRIDGE_TRAIL").and_then(|v| v.parse().ok()),
             settings_file: settings_file(),
             talk_key: None,

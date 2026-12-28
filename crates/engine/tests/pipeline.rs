@@ -304,8 +304,7 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
             "--no-first-run".into(),
             "--no-default-browser-check".into(),
             "--use-mock-keychain".into(),
-            // Máy CI không có micro, và không ai bấm vào trang để mở khóa âm thanh.
-            "--use-fake-ui-for-media-stream".into(),
+            // Máy CI không có micro, và không ai bấm vào trang để mở khóa âm thanh. Không tự cấp quyền micro: tiện ích phải cấp.
             "--use-fake-device-for-media-stream".into(),
             "--autoplay-policy=no-user-gesture-required".into(),
         ],
@@ -336,6 +335,9 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
     // Trên máy Mac mới, trình duyệt phải từng chạy một lần rồi: lần đầu macOS làm nó đứng hàng phút, xem docs/04.
     until("trang giả nối tới engine", 60, || {
         status()["tab"][HOST]["ready"] == true
+    });
+    until("tiện ích cho phép micro", 30, || {
+        status()["tab"][HOST]["mic"] == "granted"
     });
 
     for turn in 1..=3 {

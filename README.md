@@ -39,7 +39,7 @@ On Omarchy:
 3. Add the extension to that same browser and account. It is not in the Chrome Web Store yet, so load it by hand:
    1. Open `chrome://extensions` and turn on **Developer mode**. Leave it on, or the browser disables the extension.
    2. Choose **Load unpacked** and pick `/usr/share/voice-bridge/extension`.
-4. Go back to Voice bridge. When a chat page says **Sign in to use this page**, press **Sign in**. If the browser asks for the microphone, allow it.
+4. Go back to Voice bridge. When a chat page says **Sign in to use this page**, press **Sign in**. The extension allows the microphone for these pages; if you had blocked one, unblock it in the browser.
 5. Click the **Try it** box on the main screen, hold `F9` and speak.
 
 The first few sentences on each page are slower, because the app is learning how long that page takes.

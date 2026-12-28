@@ -51,6 +51,7 @@
 }
 
 .sources .status.needsSignIn,
+.sources .status.microphoneBlocked,
 .sources .status.noDictation,
 .sources .status.noExtension,
 .sources .status.failing {

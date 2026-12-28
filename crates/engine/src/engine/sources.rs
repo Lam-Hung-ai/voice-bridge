@@ -2,7 +2,7 @@
 //!
 //! Trang bị đóng thì không tự mở lại ngay: người dùng có thể vừa cố ý tắt trình duyệt. Đợi tới lần nói sau.
 
-use super::pages::usable;
+use super::pages::{microphone_blocked, usable};
 use super::{Engine, State, flag, within};
 use crate::Object;
 use crate::chat_pages::Page;
@@ -81,6 +81,11 @@ impl State {
 }
 
 impl Engine {
+    #[cfg(test)]
+    pub fn chosen_pages(&self) -> Vec<Page> {
+        self.state.borrow().chosen.clone()
+    }
+
     pub fn set_up(&self, done: bool) {
         self.state.borrow_mut().set_up = done;
     }
@@ -94,6 +99,7 @@ impl Engine {
             gone.map(|page| page.host().to_owned()).collect()
         };
         self.changed.notify_one();
+        self.tell_microphone_sites();
         if !dropped.is_empty() {
             let _one_at_a_time = self.windows_in_use.lock().await;
             if let Err(e) = self.pages.close(dropped).await {
@@ -315,6 +321,10 @@ impl Engine {
         }
         if s.tabs.iter().any(|(_, tab)| flag(tab, "signIn")) {
             return Fail::new(ErrorCode::SignInNeeded, "trang chat đang đòi đăng nhập");
+        }
+        if s.tabs.iter().any(|(_, tab)| microphone_blocked(tab)) {
+            let why = "trình duyệt đang chặn micro của trang chat";
+            return Fail::new(ErrorCode::PageMicrophoneFailed, why);
         }
         let why = "không thấy nút đọc chính tả: có hộp thoại che, hoặc trang đã đổi giao diện";
         Fail::new(ErrorCode::PageNotReady, why)

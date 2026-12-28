@@ -77,7 +77,9 @@ export function Sources({ preferences, change }: Props) {
                 </span>
               )}
               <span className="buttons">
-                {(status === "needsSignIn" || status === "noDictation") && (
+                {(status === "needsSignIn" ||
+                  status === "noDictation" ||
+                  status === "microphoneBlocked") && (
                   <button
                     type="button"
                     className={status === "needsSignIn" ? "primary" : undefined}
@@ -153,6 +155,7 @@ const STATUS_ICONS: Record<SourceStatus, LucideIcon> = {
   noExtension: PuzzleIcon,
   ready: CircleCheckIcon,
   needsSignIn: CircleAlertIcon,
+  microphoneBlocked: CircleAlertIcon,
   noDictation: CircleAlertIcon,
   failing: CircleAlertIcon,
 };

@@ -202,6 +202,9 @@ mod tests {
         for gone in ["tai nghe", "loa.monitor", "đã bán"] {
             assert_eq!(used(Some(gone), "usb"), Some("usb"), "{gone}");
         }
-        assert_eq!(choose(&plugged(&all[..3]), Some("usb"), "voice-bridge"), None);
+        assert_eq!(
+            choose(&plugged(&all[..3]), Some("usb"), "voice-bridge"),
+            None
+        );
     }
 }

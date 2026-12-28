@@ -8,6 +8,20 @@ Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi g
 - **Đổi:** `WEBSTT_*` thành `VOICE_BRIDGE_*`, `#voice-bridge`, `voice-bridge.sock`, `webstt.py` thành `voice_bridge.py`; giao thức tiện ích lên 3 để bản cũ bị báo là cũ. Người đang dùng phải đổi phím tắt và biến môi trường đã đặt theo tên cũ. Đoạn chuyển dữ liệu từ thư mục `webstt` giữ nguyên.
 - **Chưa thử:** Linux, macOS, và bản Python (cần Linux).
 
+## 28/12/2026: siết việc tự cấp quyền micro (extension 0.28.5)
+
+- **Trước (0.28.4):** tiện ích cấp quyền cho bất cứ cửa sổ nào có `#voice-bridge`, kể cả đường link người khác gửi; trang bị chặn vẫn ghi "Sẵn sàng"; bỏ trang khỏi ứng dụng thì quyền vẫn còn.
+- **Đổi:** engine gửi `allowMicrophone` sau khi khớp mã; thêm trạng thái `microphoneBlocked` và xếp trang đó sau khi chọn trang; gửi `microphoneSites` để trả lại quyền của trang đã bỏ.
+- **Đo được:** bài thử đường ống bỏ cờ tự cấp micro của trình duyệt, Chrome for Testing trên Windows, tiện ích tự cấp được, 3/3 lượt. Chưa thử trên trang thật việc trả lại quyền và trang bị chặn.
+- **Giới hạn:** trình duyệt đang tắt lúc bỏ trang thì không nhận được tin, quyền còn lại tới lần đổi nguồn sau mà nó đang giữ một trang.
+
+## 28/12/2026: tiện ích tự cho phép micro cho trang chat (extension 0.28.4)
+
+- **Trước:** trang chưa có quyền micro (`mic: prompt`) thì hộp thoại xin quyền nằm trong cửa sổ ẩn, không ai thấy. Trên một máy Windows, ChatGPT và Grok lượt nào cũng `PAGE_MICROPHONE_FAILED`, ứng dụng vẫn ghi "Ready".
+- **Đổi:** `ext/background.js` đặt quyền micro thành cho phép bằng `chrome.contentSettings` khi tab của ứng dụng nối tới, chỉ khi người dùng đã đồng ý và trang còn ở "ask". Thêm quyền `contentSettings`; ghi vào PRIVACY.md. Người dùng chọn cách này thay cho việc chỉ cảnh báo.
+- **Đánh đổi:** quyền áp dụng cả cho tab thường của trang đó, và do tiện ích giữ nên muốn chặn lại phải gỡ hoặc tắt tiện ích.
+- **Chưa thử:** 5 lượt trên mỗi trang thật.
+
 ## 28/12/2026: cửa sổ chính mở rộng hơn
 
 Extension không đổi, vẫn là 0.28.3.

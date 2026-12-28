@@ -17,9 +17,14 @@ use voice_bridge_core::sources::{COOLDOWN, Candidate, host_of, plan};
 /// 2: extension phải gửi lại mã ghép cặp của từng trang.
 pub(super) const PROTOCOL: u64 = 3;
 
-/// Trang có ô nhập và nút đọc chính tả.
+/// Trang có ô nhập, nút đọc chính tả, và không bị chặn micro.
 pub(super) fn usable(tab: &Object) -> bool {
-    flag(tab, "ready") && !text(tab, "start").is_empty()
+    flag(tab, "ready") && !text(tab, "start").is_empty() && !microphone_blocked(tab)
+}
+
+/// Người dùng, hay cài đặt của trình duyệt, đã chặn micro của trang: nút đọc chính tả bấm được mà không thu được gì.
+pub(super) fn microphone_blocked(tab: &Object) -> bool {
+    text(tab, "mic") == "denied"
 }
 
 impl Engine {
@@ -51,6 +56,21 @@ impl Engine {
         }
         if let Some(a) = s.attempt.as_ref().filter(|a| mine.contains(&a.host)) {
             a.lost("mất kết nối với tiện ích");
+        }
+    }
+
+    /// Cho tiện ích biết những trang đang dùng, để nó trả lại quyền micro của trang đã bỏ. Chỉ kết nối đang giữ một trang đã khớp mã
+    /// mới được biết. Chưa chọn trang nào (`vbctl serve`) thì không nói gì, kẻo nó trả lại hết.
+    pub(super) fn tell_microphone_sites(&self) {
+        let s = self.state.borrow();
+        let hosts = s.chosen_hosts();
+        if hosts.is_empty() {
+            return;
+        }
+        let message = json!({"type": "microphoneSites", "hosts": hosts}).to_string();
+        let holding = s.conns.iter();
+        for (_, tx) in holding.filter(|(id, _)| s.owner.values().any(|c| c == *id)) {
+            let _ = tx.send(message.clone());
         }
     }
 
@@ -116,6 +136,13 @@ impl Engine {
                     .into_iter()
                     .collect();
                 s.set_tab(&host, tab);
+                drop(s);
+                self.tell_microphone_sites();
+                // Hộp thoại xin quyền nằm trong cửa sổ ẩn, không ai thấy. Chỉ cửa sổ đã khớp mã mới được cấp: đuôi `#voice-bridge` trong
+                // địa chỉ thì ai cũng gõ được.
+                if m.get("mic") == Some(&json!("prompt")) {
+                    self.send(&host, json!({"type": "allowMicrophone"}));
+                }
             }
             // Từ đây chỉ nghe đúng kết nối đang giữ trang: kẻ giả làm extension có thể đoán số lượt rồi gửi chữ của nó vào.
             _ if !self.owns(conn, &host) => return,
@@ -313,7 +340,8 @@ impl Engine {
                 .map(|(host, tab)| Candidate {
                     host,
                     usable: tab.get("ready") != Some(&json!(false))
-                        && (tab.is_empty() || !text(tab, "start").is_empty()),
+                        && (tab.is_empty() || !text(tab, "start").is_empty())
+                        && !microphone_blocked(tab),
                     failed_recently: within(s.failed.get(host), COOLDOWN),
                 })
                 .collect(),

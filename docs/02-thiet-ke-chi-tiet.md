@@ -250,6 +250,8 @@ Cái này **không** chặn được người dùng khác trên cùng máy: họ
 | → | `inspect`, `forget`, `focus` | Chẩn đoán |
 | → | `probe`, `refresh` | Xem lại tình trạng trang; tải lại trang đã mở quá lâu |
 | → | `ping` mỗi 15 giây, `reload` | Giữ service worker thức; nạp mã mới |
+| → | `allowMicrophone {host, tab}` | Trang đã khớp mã báo `mic: "prompt"`: tiện ích đặt quyền micro thành cho phép (`chrome.contentSettings`, chỉ khi đang là "ask") rồi hỏi lại trang. Không dựa vào đuôi `#voice-bridge` vì ai cũng gõ được |
+| → | `microphoneSites {hosts}` | Các trang đang dùng, chỉ gửi cho kết nối đang giữ một trang. Trang đã cấp mà không còn trong danh sách thì tiện ích trả lại "ask" |
 | ← | `tabs {tabs: [{host, token}], hosts, version, protocol, consent}` | Danh sách tab. `hosts` chỉ để bản Python dùng. Engine chỉ đòi khớp `protocol`, không đòi trùng `version`. Lệch thì từ chối lượt nói và nói rõ bên nào phải cập nhật. `consent: false`: cài từ Store mà người dùng chưa đồng ý, engine cũng từ chối |
 | ← | `info {host, ready, start, signIn, mic, active, visible}` | Tình trạng trang. `signIn`: chưa đăng nhập (trang đăng nhập, nút mang đúng nhãn đăng nhập, hoặc hộp chặn đòi đăng nhập), khi đó không báo `start`. Trang chưa dùng được mà có lời mời đăng nhập viết kiểu khác cũng bật. Lượt tới trang chưa đăng nhập báo `SIGN_IN_NEEDED`, không bấm nút, không tải lại trang |
 | ← | `mic {id, open}` | Trang bắt đầu nghe, hoặc tự đóng giữa lượt |

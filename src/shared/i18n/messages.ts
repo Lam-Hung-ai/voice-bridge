@@ -443,6 +443,10 @@ const write = (say: Say): Messages => ({
       ),
       ready: say("Ready", "Sẵn sàng"),
       needsSignIn: say("Sign in to use this page.", "Cần đăng nhập trang này."),
+      microphoneBlocked: say(
+        "The browser blocks the microphone for this page. In that browser, open chrome://settings/content/microphone, allow this site, then press Show page.",
+        "Trình duyệt đang chặn micro của trang này. Trong trình duyệt đó, mở chrome://settings/content/microphone, cho phép trang này, rồi bấm Xem trang.",
+      ),
       noDictation: say(
         "No dictation button. Close any message on that page. If the page is not in English, Vietnamese or Chinese, try switching it to English.",
         "Không thấy nút đọc chính tả. Hãy đóng thông báo trên trang đó nếu có. Trang không dùng tiếng Việt, Anh hay Trung thì thử đổi nó sang tiếng Anh.",

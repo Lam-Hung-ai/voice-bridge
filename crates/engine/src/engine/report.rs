@@ -1,7 +1,7 @@
 //! Báo trạng thái cho giao diện: gom từ `State`, gửi khi có gì đổi. Không ai nghe thì gần như không tốn gì.
 
 use super::capture::LONGEST_TURN;
-use super::pages::{PROTOCOL, usable};
+use super::pages::{PROTOCOL, microphone_blocked, usable};
 use super::{Engine, State, flag, text, within};
 use crate::Object;
 use crate::history::HistoryState;
@@ -142,6 +142,7 @@ impl State {
             _ if self.is_opening(host) => SourceStatus::Opening,
             Some(tab) if tab.is_empty() => SourceStatus::Opening,
             Some(tab) if flag(tab, "signIn") => SourceStatus::NeedsSignIn,
+            Some(tab) if microphone_blocked(tab) => SourceStatus::MicrophoneBlocked,
             Some(_) => SourceStatus::NoDictation,
             None if self.lacks_extension(host) => SourceStatus::NoExtension,
             None => SourceStatus::Closed,

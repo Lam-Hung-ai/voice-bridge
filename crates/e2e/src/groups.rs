@@ -1411,7 +1411,8 @@ fn words(e: &mut Env, _: &Group) -> Res {
     );
 
     // Trang mở quá lâu thì engine bảo tải lại. Đang có chữ người dùng gõ dở thì trang phải từ chối.
-    let refresh = "window.marked=1;postMessage({voiceBridge:'in',m:{type:'refresh'}},location.origin);0";
+    let refresh =
+        "window.marked=1;postMessage({voiceBridge:'in',m:{type:'refresh'}},location.origin);0";
     e.js("en", "ed.textContent='đang gõ dở';0")?;
     e.js_forget("en", refresh)?;
     pause(1500);

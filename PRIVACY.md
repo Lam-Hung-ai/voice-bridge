@@ -29,6 +29,7 @@ Recordings and text are kept only on this computer and are never sent to us or s
 - It works only in chat windows opened by the app. Your other tabs are left alone.
 - It reads and clears the message box in those windows. It never sends a chat message.
 - It opens the microphone in the chat window while you speak, because Chrome otherwise blocks the sound. That sound is thrown away; the chat page only receives the app's recording.
+- So that you do not have to answer a prompt in a hidden window, it sets the microphone to **Allow** for a chat site the app opens, if you had not chosen anything for that site. The permission also applies to your own tabs of that site. A site you blocked stays blocked. When you stop using a site in the app, the permission is taken back; removing the extension removes it too.
 - It talks to the app only through your own computer (127.0.0.1).
 - It does not read passwords or cookies.
 - It does nothing until you agree on its welcome page. You can withdraw there at any time.
@@ -78,6 +79,7 @@ Bản thu và chữ chỉ nằm trên máy này, không bao giờ gửi cho chú
 - Chỉ chạy ở cửa sổ chat do ứng dụng mở. Các tab khác của bạn không bị đụng tới.
 - Đọc và dọn ô nhập ở những cửa sổ đó. Không bao giờ gửi tin nhắn.
 - Mở micro trong cửa sổ chat khi bạn đang nói, vì nếu không Chrome sẽ chặn âm thanh. Tiếng đó bị bỏ đi; trang chat chỉ nhận bản thu của ứng dụng.
+- Để bạn khỏi phải trả lời hộp thoại trong một cửa sổ ẩn, tiện ích đặt quyền micro thành **Cho phép** cho trang chat mà ứng dụng mở, nếu bạn chưa chọn gì cho trang đó. Quyền này áp dụng cả cho tab bạn tự mở của trang ấy. Trang bạn đã chặn vẫn bị chặn. Thôi dùng một trang trong ứng dụng thì quyền được trả lại; gỡ tiện ích cũng hết quyền.
 - Chỉ nói chuyện với ứng dụng ngay trên máy bạn (127.0.0.1).
 - Không đọc mật khẩu hay cookie.
 - Không làm gì cho tới khi bạn đồng ý ở trang giới thiệu. Bạn rút lại ở đó lúc nào cũng được.
