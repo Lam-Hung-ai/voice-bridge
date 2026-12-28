@@ -6,11 +6,10 @@ use super::{Portable, lock};
 use crate::chat_pages::host_in;
 use std::collections::HashSet;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 use std::thread::{self, sleep};
 use std::time::{Duration, Instant};
+use voice_bridge_native::AppWindow;
 use voice_bridge_native::chat_windows as native;
-use voice_bridge_native::{AppWindow, Moment};
 
 /// Trình duyệt đang tắt thì lần đầu mất vài giây.
 const OPENING: Duration = Duration::from_secs(20);
@@ -82,7 +81,6 @@ impl ChatWindows for Portable {
             let why = "chưa có quyền Trợ năng nên không ẩn được cửa sổ chat";
             return Err(DesktopError::Refused(why.into()));
         }
-        let turn = self.openings.fetch_add(1, Ordering::Relaxed) + 1;
         let (program, host) = (&chat.browser.program, host_in(chat.url));
         let before: HashSet<WindowId> = native::ids(program);
         let user = native::front();
@@ -103,7 +101,7 @@ impl ChatWindows for Portable {
             let waited = first_seen.map_or(Duration::ZERO, |seen| seen.elapsed());
             if let Some(window) = the_new_one(&windows, host, waited) {
                 if chat.hidden {
-                    self.tuck_away(&window.id, chat.needs_frames, user, turn)?;
+                    self.tuck_away(&window.id, chat.needs_frames, user)?;
                 }
                 return Ok(window.id.clone());
             }
@@ -142,19 +140,10 @@ impl Portable {
         window: &WindowId,
         needs_frames: bool,
         user: Option<native::Front>,
-        turn: u64,
     ) -> Result<()> {
-        let openings = Arc::clone(&self.openings);
-        let give_back = move |window: &str, just_opened: bool| {
-            let moment = if openings.load(Ordering::Relaxed) != turn {
-                Moment::AnotherIsOpening
-            } else if just_opened {
-                Moment::JustOpened
-            } else {
-                Moment::Later
-            };
+        let give_back = move |window: &str, just_opened| {
             let user = user.as_ref();
-            user.is_some_and(|user| native::give_back(user, window, moment))
+            user.is_some_and(|user| native::give_back(user, window, just_opened))
         };
         give_back(window, true);
         hide(window, needs_frames)?;
@@ -168,7 +157,7 @@ impl Portable {
                 if shown_again && !lock(&wanted).contains(&window) {
                     native::hide(&window, needs_frames);
                     log::info!(
-                        "trình duyệt tự hiện lại cửa sổ chat sau {} ms",
+                        "cửa sổ chat chưa ẩn hẳn sau {} ms, ẩn lại",
                         after.as_millis()
                     );
                 }

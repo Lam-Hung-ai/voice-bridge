@@ -1,7 +1,7 @@
 //! Cửa sổ chat trên macOS, qua quyền Trợ năng, là quyền mà phím nói cũng cần. Thứ tự và cách ẩn ở đây đo trên máy macOS của CI ngày
 //! 27/12/2026, xem docs/04, mục "Cửa sổ chat trên Windows và macOS".
 
-use super::chat_windows_common::{AppWindow, Moment};
+use super::chat_windows_common::AppWindow;
 use objc2_app_kit::{NSApplicationActivationOptions, NSRunningApplication};
 use objc2_application_services::{AXError, AXIsProcessTrusted, AXUIElement, AXValue, AXValueType};
 use objc2_core_foundation::{
@@ -345,20 +345,17 @@ fn focused_window(application: &AXUIElement) -> Option<u32> {
 
 /// Trình duyệt vừa nhảy ra trước vì cửa sổ chat thì trả lại. `true`: vừa phải trả.
 ///
-/// [`Moment::JustOpened`]: cửa sổ chat thu nhỏ thì macOS chuyển sang cửa sổ khác của trình duyệt, nên lúc này phải trả cả khi
+/// `just_opened`: cửa sổ vừa mở xong. Cửa sổ chat thu nhỏ thì macOS chuyển sang cửa sổ khác của trình duyệt, nên lúc này phải trả cả khi
 /// con trỏ không nằm ở cửa sổ chat. Sau đó thì là người dùng tự chuyển sang trình duyệt.
-pub fn give_back(user: &Front, chat: &str, moment: Moment) -> bool {
+pub fn give_back(user: &Front, chat: &str, just_opened: bool) -> bool {
     let Some((browser, chat)) = chat.split_once(':') else {
         return false;
     };
     let Some(now) = front().filter(|now| now.pid.to_string() == browser) else {
         return false;
     };
-    let elsewhere = match now.window {
-        Some(window) => window.to_string() != chat,
-        None => moment == Moment::AnotherIsOpening,
-    };
-    if elsewhere && (now.pid == user.pid || moment != Moment::JustOpened) {
+    let elsewhere = now.window.is_some_and(|w| w.to_string() != chat);
+    if elsewhere && (now.pid == user.pid || !just_opened) {
         return false;
     }
     if let Some(number) = user.window {

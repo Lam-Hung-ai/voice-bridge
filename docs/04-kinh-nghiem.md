@@ -188,6 +188,7 @@ Bản đầu dùng `AudioContext` + `MediaStreamAudioDestinationNode`; từ 0.24
 **Trình duyệt đứng lúc vừa mở, trên macOS (28/12/2026, L-S8-01, L-S9-02).** Ngăn xếp luồng chính lấy bằng `sample`, máy `macos-26-intel`:
 
 - **Lần đầu Chrome chạy trên một máy mới thì đứng từ 50 giây tới hơn 2 phút** (năm lần đo), không cần ta đụng gì: macOS (`UIIntelligenceSupport`) mở giả mọi menu của ứng dụng, tới menu Chia sẻ thì đợi dịch vụ ShareKit. Trong lúc đó trình duyệt không trả lời qua quyền Trợ năng (lỗi −25204), không nhận lệnh dời hay thu nhỏ, và trang không báo được tình trạng cho engine. Các lần chạy sau trên cùng máy không bị.
+- Trên Windows ARM của CI, lần chạy đầu cũng có lúc hỏng, nhưng kiểu khác: tiện ích đã nạp mà Chrome không bật service worker của nó (1 trong 28 lần; lần chạy sau 0 trong 74). Vì vậy `release.yml` cho Chrome chạy một lần rồi mới kiểm.
 - **Không trả lời khác với không có cửa sổ.** Danh sách cửa sổ hỏi qua Trợ năng lúc đó ra rỗng. Muốn biết cửa sổ nào đang có thì hỏi `CGWindowListCopyWindowInfo`, không phụ thuộc trình duyệt.
 - **"Đã thu nhỏ" chưa phải là đã ẩn.** `AXMinimized` báo đúng ngay, nhưng Chrome còn đợi Dock diễn hoạt ảnh (`minimizeItems` → `waitForTransaction`). Trên máy đó Dock không diễn xong: hệ thống vẽ cửa sổ vẫn thấy cửa sổ 1200×915 nằm nguyên chỗ cũ, và trang vẫn tưởng mình đang hiện. Dời ra ngoài thì xong trong 0,15 giây và không cần Dock.
 

@@ -1,7 +1,7 @@
 //! Cửa sổ chat trên Windows. Các con số và thứ tự ở đây đo trên máy Windows của CI ngày 27/12/2026, xem docs/04, mục "Cửa sổ chat trên
 //! Windows và macOS".
 
-use super::chat_windows_common::{AppWindow, Moment};
+use super::chat_windows_common::AppWindow;
 use std::collections::HashSet;
 use std::path::Path;
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
@@ -269,7 +269,7 @@ pub fn front() -> Option<Front> {
 }
 
 /// Cửa sổ chat vừa giành con trỏ thì trả lại. `true`: vừa phải trả.
-pub fn give_back(front: &Front, chat: &str, _moment: Moment) -> bool {
+pub fn give_back(front: &Front, chat: &str, _just_opened: bool) -> bool {
     let user = HWND(front.0 as *mut _);
     let taken = foreground() != user && ours(chat).is_some_and(|window| window == foreground());
     taken && take_focus_from_whoever_has_it(user)

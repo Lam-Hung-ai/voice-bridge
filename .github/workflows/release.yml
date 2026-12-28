@@ -341,9 +341,26 @@ jobs:
             # Cho macOS kiểm tệp mới tải trước khi tính giờ. Trên Windows cờ này lại mở cửa sổ.
             "$VOICE_BRIDGE_TEST_BROWSER" --version
           fi
-          "$VOICE_BRIDGE_TEST_BROWSER" --user-data-dir="$profile" --load-extension="$extension" \
-            --no-first-run --no-default-browser-check --use-mock-keychain --enable-logging=stderr about:blank \
-            >"$RUNNER_TEMP/chrome.log" 2>&1 &
+          open_chrome() {
+            "$VOICE_BRIDGE_TEST_BROWSER" --user-data-dir="$1" --load-extension="$extension" \
+              --remote-debugging-port=9333 --no-first-run --no-default-browser-check --use-mock-keychain --enable-logging=stderr about:blank \
+              >"$RUNNER_TEMP/chrome.log" 2>&1 &
+          }
+          close_chrome() {
+            if [[ $RUNNER_OS == Windows ]]; then taskkill //F //IM chrome.exe; else pkill -x 'Google Chrome for Testing'; fi || true
+          }
+          # Lần chạy đầu trên một máy mới, Chrome có lúc đứng cả phút (macOS), có lúc không bật nổi service worker của tiện ích (Windows
+          # ARM, trình duyệt chạy giả lập), xem docs/04. Cho nó chạy một lần rồi mới kiểm, với profile mới.
+          open_chrome "$profile-first"
+          sleep 20
+          close_chrome
+          for _ in $(seq 30); do
+            sleep 1
+            left=$(target/debug/vbctl status || true)
+            [[ $left != *'"extensionConnected":true'* ]] && break
+          done
+          [[ $left != *'"extensionConnected":true'* ]] || { echo 'kết nối của lần chạy đầu không ngắt' >&2; exit 1; }
+          open_chrome "$profile"
           connected=
           for _ in $(seq 180); do
             sleep 1
@@ -351,15 +368,20 @@ jobs:
           done
           if [[ $connected != yes ]]; then
             target/debug/vbctl status || echo 'ứng dụng không còn trả lời'
-            grep -iE 'extension|service.?worker|websocket|8766' "$RUNNER_TEMP/chrome.log" | tail -n 40 | cut -c1-300 || true
+            echo '--- trang và service worker mà Chrome đang chạy'
+            curl -s -m 10 http://127.0.0.1:9333/json/list | grep -E '"(type|url)"' || echo 'Chrome không trả lời'
+            echo '--- kết nối tới ứng dụng'
+            netstat -an | grep 8766 || true
+            echo '--- nhật ký Chrome'
+            tail -n 80 "$RUNNER_TEMP/chrome.log" | cut -c1-300
           fi
           # Tắt cả hai trước bài sau.
           if [[ $RUNNER_OS == Windows ]]; then
-            taskkill //F //IM voice-bridge.exe //IM chrome.exe || true
+            taskkill //F //IM voice-bridge.exe || true
           else
             pkill -x voice-bridge || true
-            pkill -x 'Google Chrome for Testing' || true
           fi
+          close_chrome
           [[ $connected == yes ]] || { echo 'tiện ích không nối được tới ứng dụng' >&2; exit 1; }
       - name: Say a sentence through the whole pipeline
         run: cargo test --locked -p voice-bridge-engine --test pipeline -- --ignored --nocapture
