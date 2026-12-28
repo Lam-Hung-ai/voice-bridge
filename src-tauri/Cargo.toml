@@ -17,13 +17,18 @@ tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
 log = "0.4.35"
+open = "5.4.0" # mở trang tải bản mới và trang báo lỗi trong trình duyệt của người dùng
+semver = "1.0.28"
 sys-locale = "0.3.2" # ngôn ngữ của hệ điều hành, cho khay và giao diện
 serde = { workspace = true }
+serde_json.workspace = true
 tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] } # macos-private-api: nền trong suốt của khung nổi
 tauri-plugin-autostart = "2.7.0"
 tauri-plugin-log = "2.10.2"
 tauri-plugin-single-instance = "2.5.5"
-tokio = { workspace = true, features = ["macros", "signal", "sync"] }
+tokio = { workspace = true, features = ["macros", "signal", "sync", "time"] }
+# Hỏi GitHub có bản mới không. TLS của hệ điều hành: khỏi đóng kèm danh sách chứng chỉ sẽ cũ đi, và chạy được sau proxy của công ty.
+ureq = { version = "3.6.1", default-features = false, features = ["native-tls-no-default"] }
 voice-bridge-core.workspace = true
 voice-bridge-engine.workspace = true
 
@@ -35,7 +40,6 @@ voice-bridge-native.workspace = true
 tauri-nspanel = "2.1.1"
 
 [dev-dependencies]
-serde_json.workspace = true
 tauri = { version = "2.13.1", features = ["test"] }
 tempfile.workspace = true
 

@@ -39,6 +39,7 @@ function show(machine: Machine = {}) {
     microphone: null,
     overlayPosition: "bottom",
     keepHistory: "fourteenDays",
+    checkForUpdates: true,
     sources,
     setUp,
     startAtLogin: false,
@@ -66,6 +67,8 @@ function show(machine: Machine = {}) {
           return browsers;
         case "microphones":
           return [];
+        case "new_version":
+          return null;
         case "history_page":
           return { entries: [], more: false };
         case "show_source":

@@ -229,6 +229,7 @@ Tự làm chủ clipboard thì biết **lúc nào có người đọc** (`ext-da
 | Thử dán bằng ứng dụng rảnh | Không bao giờ thấy lỗi dán ra nội dung cũ. Phải làm trang bận thật rồi mới dán |
 | Trang giả trả lời tức thì | Trạng thái "đang xử lý" không kịp hiện, bài thử lúc đạt lúc không |
 | Chạy server từ phiên của agent | Phiên bị ngắt thì server tắt theo |
+| Hỏi "còn chạy không" bằng `pgrep` trơn trong container CI | PID 1 của container là `tail -f /dev/null`, không dọn tiến trình chết. Xác (trạng thái Z) do bước trước để lại bị đếm là đang chạy. Lọc trạng thái: `pgrep -r D,I,R,S,T,t` |
 
 Cách làm tốt: "nhận dạng" bằng nốt nhạc. Biết chính xác từ nào mất, mất bao nhiêu ms đầu và cuối, không phụ thuộc chất lượng nhận dạng.
 

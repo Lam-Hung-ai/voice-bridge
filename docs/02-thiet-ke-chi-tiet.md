@@ -450,9 +450,10 @@ remember() ─ chữ hoặc mã lỗi ─▶    〃    ─▶        〃        
 |---|---|
 | `$XDG_RUNTIME_DIR/webstt.sock` | Socket lệnh. Thiếu biến này thì dùng `/run/user/<uid>` |
 | `….sock.lock` / `.pages` / `.nid` | Khóa một phiên bản / cửa sổ chat đang mở và mã ghép cặp, tệp 0600 (Windows: `chat-pages.json` cạnh tệp số đo) / ID thông báo |
-| `~/.config/voice-bridge/settings.json` | Cài đặt: `language` (`system`, `vi`, `en`), `talkKey` (mặc định `F9`, ví dụ `Ctrl+Alt+Space`), `microphone` (`{id, name}`, `null` là theo hệ thống; `id` trên Linux là tên nguồn trong `pactl list sources`), `overlayPosition` (`bottom` là mặc định, `top`), `keepHistory` (`nothing`, `oneDay`, `fourteenDays` là mặc định, `forever`) |
+| `~/.config/voice-bridge/settings.json` | Cài đặt: `language` (`system`, `vi`, `en`), `talkKey` (mặc định `F9`, ví dụ `Ctrl+Alt+Space`), `microphone` (`{id, name}`, `null` là theo hệ thống; `id` trên Linux là tên nguồn trong `pactl list sources`), `overlayPosition` (`bottom` là mặc định, `top`), `keepHistory` (`nothing`, `oneDay`, `fourteenDays` là mặc định, `forever`), `checkForUpdates` (mặc định `true`) |
 | `~/.local/state/voice-bridge/turns.jsonl` | Số đo từng lượt, **không có nội dung nói** |
 | `~/.local/state/voice-bridge/hints-shown` | Đã nhắc "giữ phím để nói" mấy lần; đủ ba thì thôi hẳn. Xóa tệp là nhắc lại từ đầu |
+| `~/.local/state/voice-bridge/newest-version` | Tên bản mới nhất đã thấy trên GitHub. Giờ sửa tệp là lần hỏi gần nhất, nên mở lại ứng dụng nhiều lần vẫn chỉ hỏi một lần mỗi ngày |
 | `~/.local/state/voice-bridge/logs/` | Nhật ký của ứng dụng desktop, tối đa 4 tệp, mỗi tệp 1 MB. **Không có nội dung nói.** `vbctl serve` in ra màn hình, không ghi tệp |
 | `~/.local/state/voice-bridge/history/` | **Nơi duy nhất có nội dung nói**, xem mục 7. `history.db` là chữ, `audio/<mã>.pcm` là âm thanh. Thư mục 0700, tệp 0600; Windows dựa vào thư mục riêng của tài khoản. Không mã hóa |
 | `~/.config/hypr/bindings.lua` | Quy tắc màn hình ảo; phím `F9` nếu không để ứng dụng tự gán. **Nằm ngoài dự án**, cài theo tài liệu 03 |
@@ -474,6 +475,7 @@ remember() ─ chữ hoặc mã lỗi ─▶    〃    ─▶        〃        
 | `VOICE_BRIDGE_SITES` | Thay cho nguồn trong cài đặt: tên trang, cách nhau bằng dấu cách, mở bằng `WEBSTT_BROWSER` và `WEBSTT_PROFILE`. Để rỗng là không tự mở trang nào |
 | `VOICE_BRIDGE_WORDS` | JSON thay cho danh sách từ khóa trong ứng dụng, ví dụ `{"dictate":["diktat"]}`. Để thử nhãn mới trên trang thật |
 | `VOICE_BRIDGE_TALK_KEY` | Thay cho `talkKey` trong cài đặt. Để rỗng là không nghe phím nào; bài thử luôn đặt, để không giành phím của máy thật |
+| `VOICE_BRIDGE_UPDATES` | Địa chỉ để hỏi bản mới. Để rỗng là không hỏi; bài thử luôn đặt vậy |
 | `VOICE_BRIDGE_SETTINGS`, `VOICE_BRIDGE_LOGS` | Đổi chỗ tệp cài đặt, thư mục nhật ký. Dùng cho kiểm thử |
 
 ## 10. Kiểm thử

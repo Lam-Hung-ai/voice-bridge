@@ -90,6 +90,27 @@ pub fn quit<R: Runtime>(app: AppHandle<R>) {
     app.exit(0);
 }
 
+/// Trang của dự án mở được từ ứng dụng. Giao diện chỉ gọi tên, không đưa được địa chỉ.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WebPage {
+    NewVersion,
+    ReportProblem,
+}
+
+/// Mở trong trình duyệt mặc định của người dùng.
+#[tauri::command]
+pub async fn open_page(page: WebPage) -> Result<(), CommandError> {
+    let address = match page {
+        WebPage::NewVersion => concat!(env!("CARGO_PKG_REPOSITORY"), "/releases/latest"),
+        WebPage::ReportProblem => concat!(env!("CARGO_PKG_REPOSITORY"), "/issues/new"),
+    };
+    open::that_detached(address).map_err(|e| {
+        log::warn!("không mở được trình duyệt: {e}");
+        ErrorCode::DesktopFailed.into()
+    })
+}
+
 /// Micro đang cắm. Chỉ xem danh sách, không mở cái nào.
 #[tauri::command]
 pub async fn microphones() -> Result<Vec<Microphone>, CommandError> {

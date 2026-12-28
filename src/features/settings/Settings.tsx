@@ -31,7 +31,8 @@ export function Settings({ preferences, problem, change }: Row & { problem: Erro
       <Language preferences={preferences} change={change} />
       <Position preferences={preferences} change={change} />
       <KeepHistory preferences={preferences} change={change} />
-      <StartAtLogin preferences={preferences} change={change} />
+      <Switch kind="startAtLogin" {...{ preferences, change }} />
+      <Switch kind="checkForUpdates" {...{ preferences, change }} />
       <Quit />
     </section>
   );
@@ -190,16 +191,16 @@ function KeepHistory({ preferences, change }: Row) {
   );
 }
 
-function StartAtLogin({ preferences, change }: Row) {
+function Switch({ kind, preferences, change }: Row & { kind: "startAtLogin" | "checkForUpdates" }) {
   const text = useMessages();
   return (
     <label className="row">
-      <span>{text.settings.startAtLogin}</span>
+      <span>{text.settings[kind]}</span>
       <input
         type="checkbox"
-        checked={preferences.startAtLogin}
+        checked={preferences[kind]}
         onChange={(event) => {
-          change({ kind: "startAtLogin", value: event.target.checked });
+          change({ kind, value: event.target.checked });
         }}
       />
     </label>

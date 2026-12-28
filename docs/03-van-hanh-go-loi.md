@@ -54,6 +54,32 @@ Mở ứng dụng là engine chạy bên trong nó, và Claude, Grok tự mở �
 - `vbctl serve` đang chạy thì ứng dụng dùng cái đó. Tắt nó đi (`Ctrl+C` trong tab `server`) thì khoảng một giây sau ứng dụng thay chỗ.
 - Nhật ký ở `~/.local/state/voice-bridge/logs/voice-bridge.log`.
 
+### Kiểm trang thật mỗi ngày
+`scripts/check-real-pages.sh` mở bốn trang chat bằng tài khoản của bạn, xem còn nút đọc chính tả không, rồi đóng lại đúng những trang nó đã mở. Trang hỏng thì có thông báo. Không gửi tin nhắn; bạn đang nói thì nó bỏ qua lần đó. Kết quả ghi vào `~/.local/state/voice-bridge/page-checks.jsonl`, không có nội dung nói.
+
+Thêm một tệp âm thanh thì nó còn phát tệp đó vào từng trang và đòi phải ra chữ: `scripts/check-real-pages.sh ~/cau-thu.m4a`. Cách này chắc hơn, nhưng mỗi lần chạy có thêm vài câu trong lịch sử, và trang chat nhận tệp đó nên dùng câu bạn tự thu.
+
+Cho chạy mỗi ngày bằng systemd:
+```bash
+mkdir -p ~/.config/systemd/user
+cat > ~/.config/systemd/user/voice-bridge-pages.service <<UNIT
+[Service]
+Type=oneshot
+Environment=VBCTL=$PWD/target/release/vbctl
+ExecStart=$PWD/scripts/check-real-pages.sh
+SuccessExitStatus=75
+UNIT
+cat > ~/.config/systemd/user/voice-bridge-pages.timer <<'UNIT'
+[Timer]
+OnCalendar=12:30
+Persistent=true
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl --user enable --now voice-bridge-pages.timer
+```
+Tắt: `systemctl --user disable --now voice-bridge-pages.timer`.
+
 ## 3. Quy trình khi hỏng
 
 ```

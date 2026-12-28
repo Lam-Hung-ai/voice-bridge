@@ -29,6 +29,8 @@ pub struct Settings {
     /// Khung nổi nằm ở đâu. Chỉ ứng dụng desktop dùng.
     pub overlay_position: OverlayPosition,
     pub keep_history: KeepHistory,
+    /// Mỗi ngày hỏi GitHub một lần xem có bản mới không. Chỉ ứng dụng desktop dùng.
+    pub check_for_updates: bool,
     /// Nguồn nhận dạng, cái đầu là nguồn chính. `None`: người dùng chưa chọn lần nào.
     #[serde(deserialize_with = "sources_we_know")]
     pub sources: Option<Vec<ChatSource>>,
@@ -48,6 +50,7 @@ impl Default for Settings {
             microphone: None,
             overlay_position: OverlayPosition::default(),
             keep_history: KeepHistory::default(),
+            check_for_updates: true,
             sources: None,
             agreed_to: 0,
             unknown: Map::new(),

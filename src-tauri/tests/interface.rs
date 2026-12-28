@@ -37,7 +37,8 @@ fn app_with_settings(file: &Path) -> (App<MockRuntime>, watch::Sender<EngineView
     let nowhere = std::env::temp_dir().join("voice-bridge-interface-test.sock");
     let client = Client::new(nowhere);
     let preferences = Preferences::new(file.into(), Settings::default(), Some("vi-VN".into()));
-    connect_interface(app.handle(), views, client, preferences);
+    let logs = std::env::temp_dir().join("voice-bridge-interface-test/logs");
+    connect_interface(app.handle(), views, client, preferences, logs);
     (app, send)
 }
 
@@ -112,11 +113,12 @@ fn a_change_is_written_shown_and_told_to_every_window() {
         ("talkKey", json!("ctrl + alt+space")),
         ("keepHistory", json!("oneDay")),
         ("overlayPosition", json!("top")),
+        ("checkForUpdates", json!(false)),
         ("microphone", Value::Null),
     ] {
         assert_eq!(change(&app, kind, value), Ok(Value::Null), "{kind}");
     }
-    let shown = json!({"language": "en", "talkKey": "Ctrl+Alt+Space", "microphone": null, "overlayPosition": "top", "keepHistory": "oneDay", "sources": [], "setUp": false, "startAtLogin": false});
+    let shown = json!({"language": "en", "talkKey": "Ctrl+Alt+Space", "microphone": null, "overlayPosition": "top", "keepHistory": "oneDay", "checkForUpdates": false, "sources": [], "setUp": false, "startAtLogin": false});
     assert_eq!(call(&app, "main", "preferences"), Ok(shown));
     assert_eq!(
         events.recv_timeout(Duration::from_secs(5)).unwrap(),
@@ -214,6 +216,25 @@ fn only_the_main_window_can_look_for_browsers_and_microphones_and_show_a_page() 
         let e = call_with(&app, "overlay", command, args).unwrap_err();
         assert!(e.to_string().contains("not allowed"), "{e}");
     }
+}
+
+/// Địa chỉ nằm ở Rust: giao diện bị chiếm cũng không mở được trang nào khác.
+#[test]
+fn only_known_pages_can_be_opened_and_only_from_the_main_window() {
+    let (app, _engine) = app();
+    let open = |window: &str, page: &str| {
+        let e = call_with(&app, window, "open_page", json!({ "page": page })).unwrap_err();
+        e.to_string()
+    };
+    let refused = open("main", "https://evil.com");
+    assert!(refused.contains("unknown variant"), "{refused}");
+    for command in ["new_version", "problem_report"] {
+        call(&app, "main", command).unwrap();
+        let e = call(&app, "overlay", command).unwrap_err();
+        assert!(e.to_string().contains("not allowed"), "{e}");
+    }
+    let refused = open("overlay", "newVersion");
+    assert!(refused.contains("not allowed"), "{refused}");
 }
 
 #[test]

@@ -393,7 +393,8 @@ impl<'a> Env<'a> {
             set("WEBSTT_EXT", at("ext")),
             set("VOICE_BRIDGE_SETTINGS", at("settings.json")),
             set("VOICE_BRIDGE_LOGS", at("logs")),
-            set("VOICE_BRIDGE_SITES", String::new()), // không mở trang thật
+            set("VOICE_BRIDGE_UPDATES", String::new()), // bài thử không gọi ra ngoài
+            set("VOICE_BRIDGE_SITES", String::new()),   // không mở trang thật
             set("VOICE_BRIDGE_TALK_KEY", String::new()), // không giành phím của máy thật
             set("PIPEWIRE_RUNTIME_DIR", at("rt")),
             set("PULSE_RUNTIME_PATH", at("rt/pulse")),

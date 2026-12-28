@@ -19,6 +19,7 @@ export const preferencesSchema = z.strictObject({
   microphone: microphoneSchema.nullable(),
   overlayPosition: z.enum(["bottom", "top"]),
   keepHistory: z.enum(["nothing", "oneDay", "fourteenDays", "forever"]),
+  checkForUpdates: z.boolean(),
   /** Nguồn chính đứng đầu. */
   sources: z.array(sourceSchema),
   /** Đã đọc màn hình đầu, đồng ý, và chọn nguồn. */

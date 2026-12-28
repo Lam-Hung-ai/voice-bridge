@@ -2,6 +2,18 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 27/12/2026: gói cài cho Omarchy, báo bản mới, báo lỗi
+
+Extension không đổi, vẫn là 0.28.0.
+
+- **Trước:** muốn dùng phải tải mã nguồn, cài Rust và Node rồi tự dựng. Có bản mới thì không ai biết. Gặp lỗi thì phải tự tìm tệp nhật ký.
+- **Đã đổi:**
+  - Gói Arch 7,5 MB, kèm thư mục extension để nạp tay. Gỡ gói thì ứng dụng tự tắt cho gọn; lịch sử và cài đặt được giữ, và pacman in ra cách xóa.
+  - Mỗi ngày hỏi GitHub một lần xem có bản mới không. Câu hỏi không có gì về người dùng, tắt được, và mất mạng thì im lặng.
+  - Nút "Báo lỗi" soạn sẵn phiên bản, tình trạng nguồn và phần cuối nhật ký, cho đọc hết rồi mới chép. Tên tài khoản, email, thư mục nhà, tên micro và tên profile bị che.
+  - README viết cho người dùng, Việt và Anh. Phần cho người phát triển ở [13](13-cho-nguoi-phat-trien.md).
+- **Bộ thử mới bắt được:** vừa mở cửa sổ thì dữ liệu tới dần và đẩy các nút xuống, nên bấm ngay có thể trúng chỗ cũ. Bài thử nay đợi nút đứng yên.
+
 ## 27/12/2026: nút thoát, thôi nhắc mãi, CI nhanh hơn
 
 Extension không đổi, vẫn là 0.28.0.

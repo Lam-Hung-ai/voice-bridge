@@ -18,6 +18,7 @@ const usual: Preferences = {
   microphone: null,
   overlayPosition: "bottom",
   keepHistory: "fourteenDays",
+  checkForUpdates: true,
   sources: [{ site: "claude", browser: "chrome", profile: "Default" }],
   setUp: true,
   startAtLogin: false,
@@ -84,17 +85,20 @@ function show({
 }
 const select = (name: string) => screen.findByRole("combobox", { name });
 
-test("đổi ngôn ngữ và khởi động cùng máy", async () => {
+test("đổi ngôn ngữ, khởi động cùng máy, và việc báo bản mới", async () => {
   const user = userEvent.setup();
   const changes = show();
   await user.selectOptions(await select(text.settings.language), text.settings.languages.en);
   await user.click(screen.getByRole("checkbox", { name: text.settings.startAtLogin }));
+  await user.click(screen.getByRole("checkbox", { name: text.settings.checkForUpdates }));
   expect(changes).toEqual([
     { kind: "language", value: "en" },
     { kind: "startAtLogin", value: true },
+    { kind: "checkForUpdates", value: false },
   ]);
   expect(await select(text.settings.language)).toHaveValue("en");
-  expect(screen.getByRole("checkbox")).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: text.settings.startAtLogin })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: text.settings.checkForUpdates })).not.toBeChecked();
 });
 
 test("đổi phím nói bằng cách bấm phím mới, Esc thì thôi", async () => {

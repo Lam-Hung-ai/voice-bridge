@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Voice bridge
+Comment=Speak instead of typing, in any window
+Comment[vi]=Nói thay cho gõ, trong mọi cửa sổ
+Exec=voice-bridge
+Icon=voice-bridge
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=dictation;speech;voice;microphone;
+Keywords[vi]=đọc chính tả;giọng nói;micro;
+StartupWMClass=voice-bridge

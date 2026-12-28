@@ -38,12 +38,16 @@ jobs:
       - name: Install Tauri system libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libgtk-layer-shell-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libgtk-layer-shell-dev libssl-dev webkit2gtk-driver xvfb
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }} # PR nào cũng ghi thì quá 10 GB, GitHub xóa mất bộ đệm của main
       - run: pnpm verify:rust
+      # Ứng dụng đã dựng, cửa sổ thật. Trình điều khiển là của WebKit, không nhúng gì vào ứng dụng.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build && cargo build -p voice-bridge --features tauri/custom-protocol --locked
+      - run: pnpm test:native
 
   # Máy thật: biên dịch, lint, bài thử đơn vị, cửa sổ chat. Chưa phải là đã chạy ứng dụng, xem docs/10, mục 3.
   windows:
