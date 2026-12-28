@@ -1,0 +1,22 @@
+{
+  "bundle": {
+    "linux": {
+      "deb": {
+        "depends": [
+          "libayatana-appindicator3-1",
+          "libgtk-layer-shell0",
+          "pipewire-bin",
+          "pulseaudio-utils",
+          "xdg-utils"
+        ],
+        "recommends": ["gnome-shell"],
+        "files": {
+          "/usr/bin/vbctl": "../target/release/vbctl",
+          "/usr/share/voice-bridge/extension": "../ext",
+          "/usr/share/gnome-shell/extensions/voice-bridge@lam-hung-ai.github.io": "../target/gnome/voice-bridge@lam-hung-ai.github.io",
+          "/usr/share/gnome-shell/extensions/voice-bridge-legacy@lam-hung-ai.github.io": "../target/gnome/voice-bridge-legacy@lam-hung-ai.github.io"
+        }
+      }
+    }
+  }
+}
