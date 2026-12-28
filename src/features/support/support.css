@@ -5,8 +5,9 @@
   justify-content: space-between;
   gap: 0.25rem 1rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid light-dark(#d1d5db, #4b5563);
-  border-radius: 6px;
+  margin-bottom: 8px;
+  background: var(--ok-bg);
+  border-radius: var(--radius);
 }
 
 .new-version p {
@@ -15,8 +16,9 @@
 }
 
 .report h2 {
-  margin: 1.5rem 0 0.5rem;
-  font-size: 1rem;
+  margin: 24px 0 8px;
+  font-size: 15px;
+  line-height: 22px;
 }
 
 .report textarea {
@@ -24,7 +26,8 @@
   width: 100%;
   resize: vertical;
   font-family: monospace;
-  font-size: 0.75rem;
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .report .actions {

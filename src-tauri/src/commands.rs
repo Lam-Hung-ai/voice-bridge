@@ -1,11 +1,12 @@
 //! Ranh giới với giao diện: mỗi lệnh ở đây phải có trong `build.rs` và `capabilities/`.
 
 use serde::{Deserialize, Serialize};
+use tauri::ipc::Response;
 use tauri::{AppHandle, Runtime, State};
 use tokio::sync::watch;
 use voice_bridge_core::error_code::ErrorCode;
 use voice_bridge_engine::Fail;
-use voice_bridge_engine::browsers::{self, Browser};
+use voice_bridge_engine::browsers::{self, Browser, BrowserId};
 use voice_bridge_engine::client::Client;
 use voice_bridge_engine::dictation::Command;
 use voice_bridge_engine::history::{EntryId, HistoryPage};
@@ -74,12 +75,28 @@ pub async fn retry_entry(entry: EntryId, client: State<'_, Client>) -> Result<()
     Ok(())
 }
 
-/// Trình duyệt và tài khoản đang có trên máy. Chỉ có tên, không có gì khác của chúng.
+/// Trình duyệt và tài khoản đang có trên máy. Chỉ có tên và màu, không có gì khác của chúng.
 #[tauri::command]
 pub async fn browser_choices() -> Result<Vec<Browser>, CommandError> {
     let found = tauri::async_runtime::spawn_blocking(browsers::installed).await;
     found.map_err(|e| {
         log::error!("việc tìm trình duyệt bị ngắt: {e}");
+        ErrorCode::Internal.into()
+    })
+}
+
+/// Ảnh đại diện (PNG) của một profile, trả thẳng byte chứ không qua JSON. Rỗng là không có.
+/// Giao diện chỉ nêu được trình duyệt và tên thư mục; đường dẫn do phía này tự tìm.
+#[tauri::command]
+pub async fn profile_picture(
+    browser: BrowserId,
+    profile: String,
+) -> Result<Response, CommandError> {
+    let found = tauri::async_runtime::spawn_blocking(move || {
+        browsers::picture(&browsers::installed(), browser, &profile).unwrap_or_default()
+    });
+    found.await.map(Response::new).map_err(|e| {
+        log::error!("việc đọc ảnh đại diện bị ngắt: {e}");
         ErrorCode::Internal.into()
     })
 }

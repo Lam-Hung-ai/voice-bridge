@@ -1,11 +1,12 @@
 //! Trình duyệt nhân Chromium và các profile đang có trên máy, để người dùng chọn nơi họ đã đăng nhập.
 //!
-//! Chỉ đọc **tên** profile trong tệp `Local State`. Không đọc mật khẩu, cookie hay lịch sử.
+//! Chỉ đọc **tên, màu và ảnh đại diện** của profile: tệp `Local State` và tệp ảnh mà nó chỉ tới.
+//! Không đọc mật khẩu, cookie, email hay lịch sử.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::env;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -28,13 +29,26 @@ pub struct Browser {
     pub profiles: Vec<Profile>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Profile {
     /// Tên thư mục, dùng cho `--profile-directory`.
     pub directory: String,
     /// Tên người dùng đặt. Trống là trình duyệt chưa chạy lần nào.
     pub name: String,
+    /// Màu trình duyệt đặt cho profile, để vẽ chữ cái đầu khi không có ảnh.
+    pub colors: Option<Colors>,
+    /// Có ảnh đại diện để hỏi [`picture`] hay không.
+    pub has_picture: bool,
+    #[serde(skip)] // giao diện không cần biết nó nằm ở đâu
+    pub(crate) picture: Option<PathBuf>,
+}
+
+/// Dạng `#rrggbb`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Colors {
+    pub background: String,
+    pub text: String,
 }
 
 /// Chạy trình duyệt thế nào. Tách sẵn thành từng phần, vì đường dẫn trên Windows và macOS có dấu cách.
@@ -67,6 +81,9 @@ impl From<&Browser> for Launch {
 pub const DEFAULT_PROFILE: &str = "Default";
 /// `Local State` thật nhỏ hơn 1 MB.
 const LARGEST_STATE: u64 = 32 << 20;
+/// Ảnh tài khoản thật cỡ 256 px, chừng 100 KB.
+const LARGEST_PICTURE: u64 = 4 << 20;
+const WIDEST_PICTURE: u32 = 1024;
 
 /// Nơi mỗi hệ điều hành để chương trình và dữ liệu. Tách ra để thử được cả ba hệ trên một máy.
 struct Places {
@@ -220,9 +237,15 @@ fn profiles(data: &Path) -> Vec<Profile> {
         .into_iter()
         .flatten()
         .filter(|(directory, _)| is_plain_name(directory))
-        .map(|(directory, about)| Profile {
-            directory: directory.clone(),
-            name: about["name"].as_str().unwrap_or_default().to_owned(),
+        .map(|(directory, about)| {
+            let picture = picture_file(&data.join(directory), about);
+            Profile {
+                directory: directory.clone(),
+                name: about["name"].as_str().unwrap_or_default().to_owned(),
+                colors: colors(about),
+                has_picture: picture.is_some(),
+                picture,
+            }
         })
         .collect();
     let order: Vec<&str> = state["profile"]["profiles_order"]
@@ -236,10 +259,58 @@ fn profiles(data: &Path) -> Vec<Profile> {
     if found.is_empty() {
         found.push(Profile {
             directory: DEFAULT_PROFILE.to_owned(),
-            name: String::new(),
+            ..Profile::default()
         });
     }
     found
+}
+
+/// Trình duyệt lưu màu là số ARGB có dấu; ta chỉ lấy phần RGB.
+fn colors(about: &Value) -> Option<Colors> {
+    let hex = |key: &str| Some(format!("#{:06x}", about[key].as_i64()? & 0x00ff_ffff));
+    Some(Colors {
+        background: hex("default_avatar_fill_color")?,
+        text: hex("default_avatar_stroke_color")?,
+    })
+}
+
+/// Tệp ảnh tài khoản mà trình duyệt đang hiện cho profile này, nếu có.
+fn picture_file(folder: &Path, about: &Value) -> Option<PathBuf> {
+    // Người dùng tự chọn một hình khác thì trình duyệt không hiện ảnh tài khoản, ta cũng vậy.
+    if about["is_using_default_avatar"] == false && about["use_gaia_picture"] != true {
+        return None;
+    }
+    let name = about["gaia_picture_file_name"].as_str()?;
+    // Chỉ một tên tệp đơn: không đi ra khỏi thư mục của profile, kể cả kiểu `C:tên` trên Windows.
+    let single = is_plain_name(name) && Path::new(name).file_name() == Some(name.as_ref());
+    let path = folder.join(name);
+    (single && is_picture(&path)).then_some(path)
+}
+
+/// Tệp thường, là PNG và không quá lớn. Chương trình khác ghi được vào thư mục này, nên không tin tên tệp.
+fn is_picture(path: &Path) -> bool {
+    let small = fs::symlink_metadata(path).is_ok_and(|m| m.is_file() && m.len() <= LARGEST_PICTURE);
+    let mut head = [0; 24];
+    let read = small && File::open(path).is_ok_and(|mut f| f.read_exact(&mut head).is_ok());
+    // Chữ ký PNG, rồi khối IHDR với chiều rộng và chiều cao.
+    let side = |at: usize| u32::from_be_bytes([head[at], head[at + 1], head[at + 2], head[at + 3]]);
+    read && head.starts_with(b"\x89PNG\r\n\x1a\n")
+        && &head[12..16] == b"IHDR"
+        && [side(16), side(20)]
+            .iter()
+            .all(|n| (1..=WIDEST_PICTURE).contains(n))
+}
+
+/// Ảnh đại diện (PNG) của một profile. Chỉ đọc tệp mà chính [`installed`] đã tìm ra,
+/// không bao giờ ghép đường dẫn từ dữ liệu được đưa vào.
+pub fn picture(browsers: &[Browser], id: BrowserId, directory: &str) -> Option<Vec<u8>> {
+    let browser = browsers.iter().find(|b| b.id == id)?;
+    let profile = browser.profiles.iter().find(|p| p.directory == directory)?;
+    let path = profile.picture.as_deref().filter(|p| is_picture(p))?;
+    let mut bytes = Vec::new();
+    let file = File::open(path).ok()?;
+    file.take(LARGEST_PICTURE).read_to_end(&mut bytes).ok()?;
+    Some(bytes)
 }
 
 fn local_state(data: &Path) -> Option<Value> {
@@ -261,7 +332,6 @@ fn is_plain_name(directory: &str) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
-    use std::fs;
     use tempfile::{TempDir, tempdir};
 
     fn put(root: &Path, file: &str, content: &str) {
@@ -283,6 +353,93 @@ mod tests {
         Profile {
             directory: directory.into(),
             name: name.into(),
+            ..Profile::default()
+        }
+    }
+
+    /// Đầu một tệp PNG với cỡ đã cho; phần còn lại không được đọc ở đây.
+    fn png(width: u32, height: u32) -> Vec<u8> {
+        let mut bytes = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+        bytes.extend(width.to_be_bytes());
+        bytes.extend(height.to_be_bytes());
+        bytes
+    }
+
+    #[test]
+    fn a_profile_shows_the_account_picture_and_colours_its_browser_shows() {
+        let (dir, places) = machine();
+        put(dir.path(), "first/chromium", "");
+        let shown = json!({"name": "a", "gaia_picture_file_name": "Google Profile Picture.png",
+            "is_using_default_avatar": true,
+            "default_avatar_fill_color": -1, "default_avatar_stroke_color": -16_743_049});
+        let mut chosen_by_hand = shown.clone();
+        chosen_by_hand["is_using_default_avatar"] = json!(false);
+        let mut asked_for = chosen_by_hand.clone();
+        asked_for["use_gaia_picture"] = json!(true);
+        let state = json!({"profile": {"info_cache": {
+            "Default": shown, "Profile 1": chosen_by_hand, "Profile 2": asked_for,
+        }}});
+        put(dir.path(), "data/chromium/Local State", &state.to_string());
+        for folder in ["Default", "Profile 1", "Profile 2"] {
+            let file = dir.path().join("data/chromium").join(folder);
+            fs::create_dir_all(&file).unwrap();
+            fs::write(file.join("Google Profile Picture.png"), png(256, 256)).unwrap();
+        }
+        let found = find(LINUX, &places);
+        let profiles = &found[0].profiles;
+        let has: Vec<bool> = profiles.iter().map(|p| p.has_picture).collect();
+        assert_eq!(has, [true, false, true]);
+        let colors = profiles[0].colors.as_ref().unwrap();
+        assert_eq!((&*colors.background, &*colors.text), ("#ffffff", "#008577"));
+
+        let id = BrowserId::Chromium;
+        assert_eq!(picture(&found, id, "Default"), Some(png(256, 256)));
+        for (id, directory) in [
+            (id, "Profile 1"),
+            (id, "Profile 9"),
+            (id, "../Default"),
+            (BrowserId::Chrome, "Default"),
+        ] {
+            assert_eq!(picture(&found, id, directory), None, "{directory}");
+        }
+        let sent = serde_json::to_string(&found).unwrap();
+        assert!(!sent.contains("Picture.png"), "không lộ đường dẫn: {sent}");
+    }
+
+    /// Tên tệp và nội dung đều do chương trình khác ghi.
+    #[test]
+    fn odd_picture_files_are_ignored() {
+        let (dir, places) = machine();
+        put(dir.path(), "first/chromium", "");
+        let profile = dir.path().join("data/chromium/Default");
+        fs::create_dir_all(&profile).unwrap();
+        fs::write(dir.path().join("data/chromium/outside.png"), png(1, 1)).unwrap();
+        let too_big = [
+            png(4096, 1),
+            png(1, 0),
+            b"GIF89a".repeat(9),
+            png(1, 1)[..20].to_vec(),
+        ];
+        let has_picture = |file: &str| {
+            let about = json!({"gaia_picture_file_name": file});
+            let state = json!({"profile": {"info_cache": {"Default": about}}});
+            put(dir.path(), "data/chromium/Local State", &state.to_string());
+            find(LINUX, &places)[0].profiles[0].has_picture
+        };
+        for content in too_big {
+            fs::write(profile.join("a.png"), content).unwrap();
+            assert!(!has_picture("a.png"));
+        }
+        fs::write(profile.join("a.png"), png(1, 1)).unwrap();
+        assert!(has_picture("a.png"));
+        for name in ["../outside.png", "", ".", "missing.png"] {
+            assert!(!has_picture(name), "{name}");
+        }
+        #[cfg(unix)]
+        {
+            let link = profile.join("link.png");
+            std::os::unix::fs::symlink(profile.join("a.png"), link).unwrap();
+            assert!(!has_picture("link.png"));
         }
     }
 

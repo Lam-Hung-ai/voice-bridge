@@ -1,3 +1,13 @@
+import {
+  ArrowUpIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  LoaderCircleIcon,
+  PuzzleIcon,
+  XIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../../shared/i18n";
 import { errorCodeOf } from "../../shared/ipc/client";
@@ -7,6 +17,7 @@ import type { Change, Preferences } from "../../shared/ipc/preferences";
 import { showSource, SITES, type Browser, type Source } from "../../shared/ipc/sources";
 import { useEngineView } from "../../shared/ipc/use-engine-view";
 import { hostOf, siteName } from "../../shared/sites";
+import { SiteLogo } from "../../shared/ui/logos";
 import { usePlaces } from "./places";
 import { PlaceSelect } from "./PlaceSelect";
 import "./sources.css";
@@ -22,10 +33,14 @@ export function Sources({ preferences, change }: Props) {
   const view = useEngineView();
   const browsers = usePlaces();
   const [problem, setProblem] = useState<ErrorCode | null>(null);
+  const [removed, setRemoved] = useState<{ site: Source["site"]; before: Source[] } | null>(null);
   const { sources } = preferences;
   const states = view.kind === "running" ? view.state.sources : [];
+  // Chỉ nói "đã thôi dùng" khi cài đặt đã ghi xong; ghi hỏng thì trang vẫn còn trong danh sách.
+  const gone = removed && sources.every(({ site }) => site !== removed.site) ? removed : null;
   const chosen = sources.map(({ site }) => hostOf(site));
   const save = (value: Source[]) => {
+    setRemoved(null); // danh sách đã đổi khác đi, hoàn tác về bản cũ không còn đúng
     change({ kind: "sources", value });
   };
   const bringForward = (host: string) => {
@@ -46,22 +61,26 @@ export function Sources({ preferences, change }: Props) {
           const name = siteName(host);
           const status = states.find((state) => state.host === host)?.status;
           return (
-            <li key={host}>
+            <li key={host} className="card">
+              <SiteLogo host={host} />
               <span className="name">{name}</span>
               {browsers && (
-                <PlaceSelect
-                  label={text.sources.place(name)}
-                  value={source}
-                  browsers={browsers}
-                  onChange={(place) => {
-                    save(sources.with(index, { ...source, ...place }));
-                  }}
-                />
+                <span className="place">
+                  <PlaceSelect
+                    label={text.sources.place(name)}
+                    value={source}
+                    browsers={browsers}
+                    onChange={(place) => {
+                      save(sources.with(index, { ...source, ...place }));
+                    }}
+                  />
+                </span>
               )}
               <span className="buttons">
                 {(status === "needsSignIn" || status === "noDictation") && (
                   <button
                     type="button"
+                    className={status === "needsSignIn" ? "primary" : undefined}
                     onClick={() => {
                       bringForward(host);
                     }}
@@ -71,24 +90,29 @@ export function Sources({ preferences, change }: Props) {
                 )}
                 <button
                   type="button"
+                  className="quiet"
                   disabled={index === 0}
                   aria-label={text.sources.moveUp(name)}
+                  title={text.sources.moveUp(name)}
                   onClick={() => {
                     const others = sources.toSpliced(index, 1);
                     save(others.toSpliced(index - 1, 0, source));
                   }}
                 >
-                  ↑
+                  <ArrowUpIcon />
                 </button>
                 <button
                   type="button"
+                  className="quiet"
                   disabled={sources.length === 1}
                   aria-label={text.sources.remove(name)}
+                  title={text.sources.remove(name)}
                   onClick={() => {
                     save(sources.toSpliced(index, 1));
+                    setRemoved({ site: source.site, before: sources });
                   }}
                 >
-                  ✕
+                  <XIcon />
                 </button>
               </span>
               <Status status={status} />
@@ -98,20 +122,51 @@ export function Sources({ preferences, change }: Props) {
         {states
           .filter(({ host }) => !chosen.includes(host))
           .map(({ host, status }) => (
-            <li key={host}>
+            <li key={host} className="card">
+              <SiteLogo host={host} />
               <span className="name">{siteName(host)}</span>
               <Status status={status} />
             </li>
           ))}
       </ol>
+      {gone && (
+        <p role="status" className="removed">
+          {text.sources.removed(siteName(hostOf(gone.site)))}
+          <button
+            type="button"
+            onClick={() => {
+              save(gone.before);
+            }}
+          >
+            {text.sources.undo}
+          </button>
+        </p>
+      )}
       <Add sources={sources} browsers={browsers} save={save} />
     </section>
   );
 }
 
+const STATUS_ICONS: Record<SourceStatus, LucideIcon> = {
+  closed: CircleDashedIcon,
+  opening: LoaderCircleIcon,
+  noExtension: PuzzleIcon,
+  ready: CircleCheckIcon,
+  needsSignIn: CircleAlertIcon,
+  noDictation: CircleAlertIcon,
+  failing: CircleAlertIcon,
+};
+
 function Status({ status }: { status: SourceStatus | undefined }) {
   const text = useMessages();
-  return status && <span className={`status ${status}`}>{text.sources.status[status]}</span>;
+  if (!status) return null;
+  const Icon = STATUS_ICONS[status];
+  return (
+    <span className={`status ${status}`}>
+      <Icon className={status === "opening" ? "spin" : undefined} />
+      {text.sources.status[status]}
+    </span>
+  );
 }
 
 /** Thêm trang vào cuối, cùng chỗ với nguồn chính; ở chỗ khác thì đổi ngay trên dòng của nó. */
@@ -138,6 +193,7 @@ function Add({
             save([...sources, { ...main, site }]);
           }}
         >
+          <SiteLogo host={hostOf(site)} small />
           {text.sources.add(siteName(hostOf(site)))}
         </button>
       ))}

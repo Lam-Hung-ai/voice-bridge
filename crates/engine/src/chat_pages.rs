@@ -381,6 +381,7 @@ mod tests {
             profiles: vec![Profile {
                 directory: "Profile 1".into(),
                 name: "Cá nhân".into(),
+                ..Profile::default()
             }],
         }];
         let source = |site, browser, profile: &str| ChatSource {

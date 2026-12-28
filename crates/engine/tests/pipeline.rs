@@ -20,6 +20,7 @@ use std::thread::{self, sleep};
 use std::time::{Duration, Instant};
 use voice_bridge_engine::browsers::Launch;
 use voice_bridge_engine::desktop::{self, ChatWindow};
+use voice_bridge_native::chat_windows as native;
 
 const SPOKEN: &str = "one two three";
 const HOST: &str = "ok.localhost";
@@ -81,7 +82,7 @@ fn words_in(audio: &[u8]) -> Vec<usize> {
 fn serve() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
-    // Thêm vào trang giả: lúc gửi tiếng thì nói luôn mình đang hiện hay ẩn.
+    // Thêm vào trang giả: lúc gửi tiếng thì nói luôn nó tưởng mình đang hiện hay ẩn, để đọc trong nhật ký.
     let report = "<script>const send=window.fetch;window.fetch=(url,init)=>send(url==='/asr'?'/asr?'+document.visibilityState:url,init)</script>";
     let page = std::fs::read_to_string(repository("test/www/d.html")).unwrap() + report;
     thread::spawn(move || {
@@ -113,10 +114,9 @@ fn answer(mut stream: TcpStream, page: &str) -> std::io::Result<()> {
         reader.read_exact(&mut heard)?;
         let words = words_in(&heard);
         println!("  trang gửi {length} byte âm thanh, nghe ra các từ {words:?}");
-        // Thiếu từ, hoặc trang còn hiện ra trước mặt người dùng, thì không trả chữ, nên lượt đó hỏng.
+        // Thiếu từ thì không trả chữ, nên lượt đó hỏng.
         let complete = words.iter().copied().eq(0..WORDS as usize);
-        let hidden = line.contains("/asr?hidden ");
-        if complete && hidden { SPOKEN } else { "" }.to_owned()
+        if complete { SPOKEN } else { "" }.to_owned()
     } else {
         page.to_owned()
     };
@@ -333,6 +333,7 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
         })
         .unwrap();
 
+    // Trên máy Mac mới, trình duyệt phải từng chạy một lần rồi: lần đầu macOS làm nó đứng hàng phút, xem docs/04.
     until("trang giả nối tới engine", 60, || {
         status()["tab"][HOST]["ready"] == true
     });
@@ -342,6 +343,11 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
         let (ok, text, err) = cli.run(&["file", &at("tone.wav"), HOST]);
         println!("  lượt {turn}: {:?} sau {:?}", text, begun.elapsed());
         assert!(ok && text == SPOKEN, "lượt {turn}: {text:?} {err}");
+        // Hỏi hệ thống, không hỏi trang: Dock của macOS bận thì trang tưởng mình còn hiện dù cửa sổ đã ở ngoài màn hình, và ngược lại.
+        assert!(
+            !native::in_sight(&window),
+            "người dùng còn thấy cửa sổ chat"
+        );
     }
 
     desk.close_chat(&window).unwrap();

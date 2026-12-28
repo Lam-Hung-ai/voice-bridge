@@ -88,8 +88,7 @@ test.each<[EngineState["sources"][number]["status"], EngineState["extension"]]>(
 
 test("chỉ có trang cần đăng nhập thì không bảo giữ phím", async () => {
   show(() => running({ sources: [{ host: "claude.ai", status: "needsSignIn" }] }));
-  await screen.findByRole("region");
-  await act(async () => Promise.resolve());
+  expect(await screen.findByRole("alert")).toHaveTextContent(text.noUsablePage);
   expect(screen.queryByText(text.ready("F9"))).toBeNull();
 });
 
@@ -101,8 +100,9 @@ test.each([
       extension: "disconnected",
       sources: [{ host: "claude.ai", status: "noExtension" }],
     }),
-    text.errors.EXTENSION_NOT_CONNECTED,
+    text.extensionMissing,
   ],
+  [running({ extension: "disconnected", sources: [] }), text.errors.EXTENSION_NOT_CONNECTED],
   [running({ extension: "outdated" }), text.errors.EXTENSION_OUTDATED],
   [running({ extension: "appOutdated" }), text.errors.APP_OUTDATED],
   [running({ extension: "needsConsent" }), text.errors.CONSENT_NEEDED],
@@ -115,6 +115,7 @@ test.each([
 test.each<[KeyStatus, string]>([
   [{ kind: "taken", by: "Ghi màn hình" }, text.talkKey.taken("F9", "Ghi màn hình")],
   [{ kind: "needsPermission" }, text.talkKey.needsPermission("F9")],
+  [{ kind: "needsExtension" }, text.talkKey.needsExtension("F9")],
   [{ kind: "blocked" }, text.talkKey.blocked("F9")],
   [{ kind: "lost" }, text.talkKey.lost("F9")],
   [{ kind: "unsupported" }, text.talkKey.unsupported("F9")],

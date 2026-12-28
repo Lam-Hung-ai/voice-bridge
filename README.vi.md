@@ -22,11 +22,14 @@ Voice bridge dùng nút đọc chính tả của trang chat bạn đã đăng nh
 
 | | Đã thử với |
 |---|---|
-| Hệ điều hành | [Omarchy](https://omarchy.org) 4.6, Hyprland 0.57. **Chưa hỗ trợ màn hình làm việc Linux khác** |
+| Hệ điều hành | [Omarchy](https://omarchy.org) 4.6, Hyprland 0.57. **Chưa hỗ trợ màn hình làm việc Linux khác**, trừ Ubuntu ở dưới |
+| Ubuntu 22.04 trở lên (GNOME) | **Bản thử.** Đã chạy được trên máy thử sạch; chưa ai dùng trên máy thật |
 | Trình duyệt | Chrome và Chromium 159, Brave 1.101 |
-| Windows, macOS | Chưa có |
+| Windows (x64, ARM64), macOS (Apple Silicon, Intel) | **Bản thử.** Đã chạy được trên máy của CI; chưa ai dùng trên máy thật |
 
 ## Cài
+
+Trên Omarchy:
 
 1. Tải `voice-bridge-…-x86_64.pkg.tar.zst` ở [bản mới nhất](https://github.com/Lam-Hung-ai/voice-bridge/releases/latest), rồi cài:
    ```bash
@@ -37,9 +40,25 @@ Voice bridge dùng nút đọc chính tả của trang chat bạn đã đăng nh
    1. Mở `chrome://extensions`, bật **Developer mode** (Chế độ dành cho nhà phát triển). Cứ để bật; tắt đi thì trình duyệt vô hiệu tiện ích.
    2. Bấm **Load unpacked** (Tải tiện ích đã giải nén), chọn `/usr/share/voice-bridge/extension`.
 4. Quay lại Voice bridge. Trang nào ghi **Cần đăng nhập trang này** thì bấm **Đăng nhập**. Trình duyệt hỏi micro thì cho phép.
-5. Bấm vào ô **Nói thử** trong phần Cài đặt, giữ `F9` rồi nói.
+5. Bấm vào ô **Nói thử** ở trang chính, giữ `F9` rồi nói.
 
 Vài câu đầu trên mỗi trang chậm hơn, vì ứng dụng đang học xem trang đó cần bao lâu.
+
+### Ubuntu (bản thử)
+
+1. Ở [bản mới nhất](https://github.com/Lam-Hung-ai/voice-bridge/releases/latest), tải `voice-bridge-…-ubuntu-amd64.deb`, rồi:
+   ```bash
+   sudo apt install ~/Downloads/voice-bridge-*-ubuntu-amd64.deb
+   ```
+2. **Đăng xuất rồi đăng nhập lại một lần**, để GNOME nhận tiện ích của Voice bridge. Sau đó mở **Voice bridge**.
+3. Làm tiếp các bước 2 tới 5 ở trên. Dùng Google Chrome bản `.deb`; Chromium bản snap không nạp được tiện ích.
+
+### Windows và macOS (bản thử)
+
+1. Ở [bản mới nhất](https://github.com/Lam-Hung-ai/voice-bridge/releases/latest), tải bộ cài đúng máy bạn (`…-windows-x64-setup.exe`, `…-windows-arm64-setup.exe` hoặc `…-macos-universal.dmg`) **và** `voice-bridge-extension-….zip`.
+2. Cài rồi mở ứng dụng. Bản này chưa ký số: trên Windows bấm **More info → Run anyway**; trên macOS vào **System Settings → Privacy & Security → Open Anyway**, rồi cho quyền **Microphone** và **Accessibility**.
+3. Giải nén tiện ích vào một thư mục sẽ giữ lại, rồi nạp thư mục đó như bước 3 ở trên.
+4. Làm tiếp bước 4 và 5.
 
 ## Dùng
 
@@ -60,13 +79,13 @@ Vài câu đầu trên mỗi trang chậm hơn, vì ứng dụng đang học xem
 | "Trình duyệt này chưa cài tiện ích Voice bridge" | Làm bước 3 trong đúng trình duyệt **và tài khoản** ghi trên dòng đó |
 | "Không thấy nút đọc chính tả" | Bấm **Xem trang** và đóng thông báo trên đó nếu có. Trang không dùng tiếng Việt, Anh hay Trung thì đổi sang tiếng Anh |
 | Chữ không hiện ra | Cửa sổ đã đổi trong lúc chờ. Chữ nằm trong clipboard và trong lịch sử |
-| Chuyện khác | Bấm **Soạn báo cáo** ở cuối cửa sổ. Bạn đọc được hết trước khi gửi |
+| Chuyện khác | Bấm **Soạn báo cáo** ở cuối tab **Cài đặt**. Bạn đọc được hết trước khi gửi |
 
 ## Cập nhật và gỡ
 
 Có bản mới thì ứng dụng báo. Cài như lần đầu, rồi thoát hẳn Voice bridge, mở lại, và khởi động lại trình duyệt để nó nhận tiện ích mới.
 
-Gỡ: `sudo pacman -R voice-bridge`, rồi gỡ tiện ích trong trình duyệt. Lịch sử và cài đặt được giữ lại; pacman in ra cách xóa.
+Gỡ: `sudo pacman -R voice-bridge` trên Omarchy, `sudo apt remove voice-bridge` trên Ubuntu, **Settings → Apps** trên Windows, hoặc kéo ứng dụng vào Thùng rác trên macOS; rồi gỡ tiện ích trong trình duyệt. Lịch sử và cài đặt được giữ lại; pacman in ra cách xóa.
 
 ## Thêm
 

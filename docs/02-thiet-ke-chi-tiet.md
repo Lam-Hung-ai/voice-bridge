@@ -255,7 +255,7 @@ Cái này **không** chặn được người dùng khác trên cùng máy: họ
 | ← | `mic {id, open}` | Trang bắt đầu nghe, hoặc tự đóng giữa lượt |
 | ← | `result {id, text, ms, api, uses}` / `error {id, code, error, retry}` | Kết quả |
 | ← | `late {id, text}` | Trang ra thêm chữ sau khi đã trả |
-| ← | `clean {id, clean, reload}` | Trang đã về trạng thái nghỉ; `reload`: sắp tự tải lại |
+| ← | `clean {id, clean, reload}` | Trang đã về trạng thái nghỉ; `reload`: sắp tự tải lại. Trang cũ còn báo dùng được cho tới lúc mất hẳn, nên lượt nào vào trúng nó thì được thử lại một lần trên trang mới |
 | ← | `pos {id, i, n, gaps, lead, want}` | Trang đã phát tới đâu, chỉ khi `input=page` |
 | ← | `need {id, key}` | Xin một phím thật |
 | ← | `draft`, `gone`, `state`, `trace`, `learned` | Sao lưu nháp, mất tab, nhật ký |
@@ -360,8 +360,8 @@ Lệnh ở `dictation.rs` và `chat_pages.rs` trong `crates/engine/src/`, phần
 - **Mở ngầm:** ngay trước khi mở, đặt một `hl.window_rule` có tên, chỉ khớp cửa sổ của đúng trang đó, đưa nó thẳng vào `special:webstt` và `no_initial_focus`. Cửa sổ vừa hiện thì tắt quy tắc, để không giấu nhầm cửa sổ người dùng tự mở. Nhờ vậy mở trang giữa lúc đang gõ mà ô đó không mất focus lúc nào.
 - **Nhận cửa sổ:** trình duyệt đặt tên cửa sổ ứng dụng là `<trình duyệt>-<tên miền>__<đường dẫn>-<profile>`, ví dụ `chrome-claude.ai__new-Default`, `brave-grok.com__-Default` (Chromium cũng dùng chữ `chrome`). Trước khi gửi phím, ẩn hay đóng đều kiểm lại đó còn là cửa sổ trình duyệt, vì Hyprland dùng lại địa chỉ của cửa sổ đã đóng.
 - Trình duyệt chạy trong nhóm tiến trình riêng: `Ctrl+C` ở engine không kéo theo trình duyệt của người dùng.
-- **Windows, macOS** (`desktop/portable/chat_windows.rs`, phần chạm hệ thống ở `crates/native/src/windows_chat.rs`, `macos_chat.rs`): xem danh sách cửa sổ trước và sau khi mở, cửa sổ mới có đúng địa chỉ là của ta. Trả con trỏ về chỗ cũ, ẩn, rồi một luồng riêng canh thêm 8 giây vì trình duyệt vừa khởi động còn tự hiện lại nó; người dùng bấm xem trang thì thôi canh ngay. Windows đưa ra ngoài màn hình và bỏ khỏi taskbar; macOS thu nhỏ. Mã cửa sổ kèm tên ứng dụng (Windows) hoặc số tiến trình (macOS), nên không nhầm với cửa sổ khác dùng lại số cũ. Không gửi phím thật vào cửa sổ ẩn. Vì sao: [04](04-kinh-nghiem.md), mục "Cửa sổ chat trên Windows và macOS".
-- Gemini (`NEEDS_FRAMES`), trên Hyprland: tạo output headless `WEBSTT` 1280x800@15 ở tọa độ −20000, chuyển cửa sổ sang đó.
+- **Windows, macOS** (`desktop/portable/chat_windows.rs`, phần chạm hệ thống ở `crates/native/src/windows_chat.rs`, `macos_chat.rs`): xem danh sách cửa sổ trước và sau khi mở, cửa sổ mới có đúng địa chỉ là của ta. Trả con trỏ về chỗ cũ, ẩn, rồi một luồng riêng canh thêm 8 giây vì trình duyệt vừa khởi động còn tự hiện lại nó; người dùng bấm xem trang thì thôi canh ngay. Windows đưa ra ngoài màn hình và bỏ khỏi taskbar. macOS dời ra góc màn hình trước rồi mới thu nhỏ, vì thu nhỏ phải đợi Dock. Trình duyệt đang bận thì bỏ qua lệnh, nên lệnh ẩn được nhắc lại tới khi nó nghe, tối đa 90 giây; cửa sổ nào đã có từ trước và người dùng còn thấy cửa sổ không thì hỏi hệ thống, không hỏi trình duyệt. Mã cửa sổ kèm tên ứng dụng (Windows) hoặc số tiến trình (macOS), nên không nhầm với cửa sổ khác dùng lại số cũ. Không gửi phím thật vào cửa sổ ẩn. Vì sao: [04](04-kinh-nghiem.md), mục "Cửa sổ chat trên Windows và macOS".
+- Gemini (`NEEDS_FRAMES`) phải được vẽ dù đang ẩn. Hyprland: tạo output headless `WEBSTT` 1280x800@15 ở tọa độ −20000, chuyển cửa sổ sang đó. Windows: đặt trên cùng, chỉ ló 4 px ở góc trên bên trái của màn hình ngoài cùng bên trái, nằm trong viền trong suốt của cửa sổ nên không thấy gì. macOS: dời ra góc, không thu nhỏ.
 ### Phím nói (`talk_key.rs`, `dictation.rs`, `desktop/hyprland/keys.rs`)
 Mọi thứ vào **một hàng đợi**, mỗi thứ mang giờ nó thật sự xảy ra: phím, nút trên khung nổi, `vbctl`, khóa màn hình, máy ngủ. `TalkKey` là máy trạng thái thuần, không có đồng hồ:
 

@@ -7,6 +7,7 @@ async function show() {
   const byHand = (await chrome.management.getSelf()).installType === 'development'; // background.js không đòi đồng ý với bản này
   const on = (await chrome.storage.local.get('consent')).consent === CONSENT;
   $('state').textContent = t(byHand ? 'state_dev' : on ? 'state_on' : 'state_off');
+  $('status').dataset.state = byHand || on ? 'on' : 'off';
   $('agree').hidden = byHand || on; $('withdraw').hidden = byHand || !on;
 }
 $('agree').onclick = () => chrome.storage.local.set({ consent: CONSENT });

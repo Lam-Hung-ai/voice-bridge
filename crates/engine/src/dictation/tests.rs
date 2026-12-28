@@ -776,7 +776,9 @@ async fn a_sentence_cut_short_by_a_crash_can_be_recovered_after_restart() {
         b.press();
         b.overlay(LISTENING).await;
         ms(600).await;
-        b.engine().history.flush().await;
+        // Đợi những gì đã thu xuống tới đĩa: câu hỏi này xếp sau các việc ghi và không có hạn giờ, còn `flush` chỉ đợi một giây, máy
+        // của CI ghi chậm hơn thế thì bản chụp thiếu câu (L-S7-02).
+        b.history().await;
         // Chụp lại đĩa đúng lúc này, như khi tiến trình bị giết.
         copy_all(
             &dir.path().join("history"),

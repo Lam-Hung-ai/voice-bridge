@@ -2,7 +2,7 @@
 
 Cách chạy, cấu trúc và kiểm tra của ứng dụng Tauri. Làm **cái gì** và vì sao: [08](08-muc-tieu-ung-dung-desktop.md). Chuẩn kỹ thuật đầy đủ: [TAURI2_PRODUCTION_ENGINEERING_GUIDE.md](TAURI2_PRODUCTION_ENGINEERING_GUIDE.md); khung này làm theo mục 16.1 "Giai đoạn khởi tạo" của tài liệu đó.
 
-**Hiện có:** engine chạy ngay trong ứng dụng, phím nói riêng, khung nổi, biểu tượng ở khay, khởi động cùng máy, chỉ một bản chạy, và một cửa sổ báo engine, tiện ích, phím nói, từng trang chat có sẵn sàng không, cùng lịch sử các câu đã nói và phần cài đặt (phím nói, ngôn ngữ, giữ lịch sử, khởi động cùng máy), bằng tiếng Việt hoặc tiếng Anh. Chưa có phần chọn nguồn và micro.
+**Hiện có:** engine chạy ngay trong ứng dụng, phím nói riêng, khung nổi, biểu tượng ở khay, khởi động cùng máy, chỉ một bản chạy, và một cửa sổ ba tab, bằng tiếng Việt hoặc tiếng Anh: trang chính (engine, tiện ích, phím nói, từng trang chat có sẵn sàng không, hướng dẫn cài tiện ích, ô nói thử), lịch sử các câu đã nói, và cài đặt (phím nói, micro, ngôn ngữ, giữ lịch sử, khởi động cùng máy).
 
 ## 1. Lệnh
 
@@ -34,6 +34,7 @@ src/app/            ghép các tính năng thành màn hình; start.tsx dựng m
 src/features/<tên>/ mỗi tính năng một thư mục, bên ngoài chỉ dùng qua index.ts
 src/shared/ipc/     nơi duy nhất gọi Rust, khuôn dữ liệu trạng thái, và danh sách mã lỗi
 src/shared/i18n/    mọi câu hiện cho người dùng, tiếng Việt và tiếng Anh
+src/shared/ui/      thành phần dùng chung: danh sách thả xuống, logo trang chat và trình duyệt (nguồn ở logos/SOURCES.md)
 crates/core/        logic thuần: nghe ra tiếng nói, nhịp phát, chọn trang, xử lý chữ, giữ hay chạm phím
 crates/engine/      chạy một lượt nói; lệnh vbctl. Riêng từng hệ điều hành: src/desktop/ và src/mic/
 crates/native/      lời gọi hệ điều hành cần `unsafe`; mọi crate khác cấm `unsafe`
@@ -112,7 +113,7 @@ Cố ý **không** dùng bản mới nhất:
 |---|---|
 | `windows`, `macos` | `pnpm rust:native` trên máy Windows và macOS của GitHub: Clippy và bài thử đơn vị cho lõi, engine, vỏ Tauri. Rồi `pnpm rust:chat-windows`: mở, ẩn, hiện, đóng cửa sổ chat với Chrome và Edge thật; rồi cả đường ống (`crates/engine/tests/pipeline.rs`): engine, extension, trang giả trong cửa sổ ẩn, tệp âm thanh thay micro, với Chrome for Testing (`VOICE_BRIDGE_TEST_BROWSER`) và `ffmpeg`. Chưa có micro, phím, dán chữ hay giao diện của ứng dụng. **`macos` chỉ chạy trên `main` sau khi gộp và không chặn việc gộp** (QD-16): hỏng thì ghi vào [loi.md](nhat-ky/loi.md) |
 | `rust`, bước cuối | `pnpm test:native`: ứng dụng đã dựng, cửa sổ thật. Lần đầu mở, đổi cài đặt rồi mở lại, quyền và CSP, báo cáo lỗi, nút thoát |
-| `release.yml` | Khi đẩy thẻ `v*`, hoặc PR có sửa `packaging/`: dựng gói Arch, cài lên máy sạch, thử bằng chính tệp trong gói, cài đè và gỡ khi ứng dụng đang chạy |
+| `release.yml` | Khi đẩy thẻ `v*`, chạy tay, hoặc PR có sửa `packaging/`, `tauri.conf.json`: dựng gói Arch (cài lên máy sạch, thử bằng chính tệp trong gói, cài đè và gỡ khi ứng dụng đang chạy) và bộ cài Windows x64, ARM64, macOS universal (cài trên máy của từng kiến trúc, nạp đúng tiện ích sẽ phát hành, thử cả đường ống). Không dùng bộ đệm cho bộ cài. Có thẻ thì tạo bản nháp |
 | `e2e` | `cargo e2e` với Chromium và PipeWire thật trên `ubuntu-26.04`, chia bốn máy, không có LTO cho nhanh. Thêm nhóm thử mới thì phải thêm vào danh sách `groups` ở đó |
 
 SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardrails/fixtures` vì đó là mã cố tình viết sai (`.sonarcloud.properties`).
@@ -121,9 +122,10 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 
 ## 6. Giới hạn
 
-- **Chỉ chạy thử trên Linux với Hyprland** (mức từng phần: [10](10-ke-hoach-sprint.md), mục 3). Windows và macOS đã có mã cho phím, dán chữ và khung nổi, mới qua bài thử trên máy của CI. Cửa sổ chat và cả đường ống ở hai hệ đó thì đã chạy với trình duyệt thật và trang giả, nhưng chưa với trang chat thật.
+- **Người thật mới dùng trên Linux với Hyprland** (mức từng phần: [10](10-ke-hoach-sprint.md), mục 3). Ubuntu GNOME đã đạt cả đường ống trong container, qua tiện ích ở `gnome/`. Windows và macOS đã có mã cho phím, dán chữ và khung nổi, mới qua bài thử trên máy của CI. Cửa sổ chat và cả đường ống ở hai hệ đó thì đã chạy với trình duyệt thật và trang giả, nhưng chưa với trang chat thật.
 - CI không chạy bốn nhóm `hyprland`, `paste`, `keys` và `opening`, vì cần Hyprland. Đụng tới cửa sổ, phím, khung nổi hay dán chữ thì phải tự chạy trên máy: `cargo e2e paste keys opening` và `pnpm build && cargo e2e --app keys`.
 - Thử trên cửa sổ thật (`pnpm test:native`) mới có ở Linux, vì WebKitWebDriver chỉ có ở đó.
+- Giao diện dùng thêm `@base-ui/react` cho danh sách thả xuống (`<select>` mở menu của GTK, không sửa kiểu được; tự viết thì dễ sai bàn phím và trình đọc màn hình) và `lucide-react` cho biểu tượng, đúng hai lựa chọn ở mục 5.4 của hướng dẫn Tauri.
 - Chưa cài vì chưa cần: TanStack Router và Query, Tailwind, SQLx, tracing, Knip. Plugin Tauri đang dùng: `log`, `single-instance`, `autostart`; giao diện không được cấp quyền gọi cái nào.
 
 ## 7. Theo hướng dẫn Tauri

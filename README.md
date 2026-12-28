@@ -22,11 +22,14 @@ Voice bridge uses the dictation button of a web chat you are already signed in t
 
 | | Tested with |
 |---|---|
-| System | [Omarchy](https://omarchy.org) 4.6, with Hyprland 0.57. **Other Linux desktops are not supported yet** |
+| System | [Omarchy](https://omarchy.org) 4.6, with Hyprland 0.57. **Other Linux desktops are not supported yet**, except Ubuntu below |
+| Ubuntu 22.04 and newer (GNOME) | **Test build.** It works on clean test machines; nobody has used it on a real computer yet |
 | Browser | Chrome and Chromium 159, Brave 1.101 |
-| Windows, macOS | Not available yet |
+| Windows (x64, ARM64), macOS (Apple silicon, Intel) | **Test builds.** They work on CI machines; nobody has used them on a real computer yet |
 
 ## Install
+
+On Omarchy:
 
 1. Download `voice-bridge-…-x86_64.pkg.tar.zst` from the [latest release](https://github.com/Lam-Hung-ai/voice-bridge/releases/latest), then install it:
    ```bash
@@ -37,9 +40,25 @@ Voice bridge uses the dictation button of a web chat you are already signed in t
    1. Open `chrome://extensions` and turn on **Developer mode**. Leave it on, or the browser disables the extension.
    2. Choose **Load unpacked** and pick `/usr/share/voice-bridge/extension`.
 4. Go back to Voice bridge. When a chat page says **Sign in to use this page**, press **Sign in**. If the browser asks for the microphone, allow it.
-5. Click the **Try it** box in the settings, hold `F9` and speak.
+5. Click the **Try it** box on the main screen, hold `F9` and speak.
 
 The first few sentences on each page are slower, because the app is learning how long that page takes.
+
+### Ubuntu (test build)
+
+1. From the [latest release](https://github.com/Lam-Hung-ai/voice-bridge/releases/latest), download `voice-bridge-…-ubuntu-amd64.deb`, then:
+   ```bash
+   sudo apt install ~/Downloads/voice-bridge-*-ubuntu-amd64.deb
+   ```
+2. **Log out and back in once**, so that GNOME picks up the Voice bridge helper. Then open **Voice bridge**.
+3. Continue with steps 2 to 5 above. Use Google Chrome from its `.deb`; the Chromium snap cannot load the extension.
+
+### Windows and macOS (test builds)
+
+1. From the [latest release](https://github.com/Lam-Hung-ai/voice-bridge/releases/latest), download the installer for your computer (`…-windows-x64-setup.exe`, `…-windows-arm64-setup.exe` or `…-macos-universal.dmg`) **and** `voice-bridge-extension-….zip`.
+2. Install and open the app. The builds are not signed: on Windows choose **More info → Run anyway**; on macOS use **System Settings → Privacy & Security → Open Anyway**, and allow **Microphone** and **Accessibility**.
+3. Unzip the extension into a folder you will keep, then load that folder as in step 3 above.
+4. Continue with steps 4 and 5.
 
 ## Use
 
@@ -60,13 +79,13 @@ Closing the window keeps Voice bridge running. To stop it, use **Quit** in the s
 | "This browser does not have the Voice bridge extension yet" | Do step 3 in the browser **and account** shown on that line |
 | "No dictation button" | Press **Show page** and close any message on it. If the page is not in English, Vietnamese or Chinese, switch it to English |
 | The text did not appear | The window changed while you waited. The text is in your clipboard and in the history |
-| Something else | Use **Report a problem** at the bottom of the window. You can read everything before you send it |
+| Something else | Use **Report a problem** at the bottom of the **Settings** tab. You can read everything before you send it |
 
 ## Update and remove
 
 The app tells you when there is a new version. Install it like the first time, then quit Voice bridge, open it again, and restart the browser so that it picks up the new extension.
 
-To remove it: `sudo pacman -R voice-bridge`, then remove the extension in the browser. Your history and settings are kept; pacman prints how to delete them.
+To remove it: `sudo pacman -R voice-bridge` on Omarchy, `sudo apt remove voice-bridge` on Ubuntu, **Settings → Apps** on Windows, or move the app to the Trash on macOS; then remove the extension in the browser. Your history and settings are kept; pacman prints how to delete them.
 
 ## More
 

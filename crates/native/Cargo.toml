@@ -17,7 +17,7 @@ libc = "0.2.192" # proc_pidpath: tiến trình nào chạy từ tệp nào
 objc2-app-kit = { version = "0.3.2", features = ["NSRunningApplication", "NSWorkspace"] }
 objc2-application-services = { version = "0.3.2", default-features = false, features = ["AXError", "AXUIElement", "AXValue", "HIServices", "libc", "std"] } # Trợ năng: xem và dời cửa sổ của trình duyệt
 objc2-core-foundation = { version = "0.3.2", features = ["CFArray", "CFCGTypes", "CFDictionary", "CFNumber", "CFString"] }
-objc2-core-graphics = { version = "0.3.2", features = ["CGSession", "CGWindow"] }
+objc2-core-graphics = { version = "0.3.2", features = ["CGDirectDisplay", "CGError", "CGGeometry", "CGSession", "CGWindow"] }
 
 [target.'cfg(windows)'.dependencies]
 log = "0.4.35"

@@ -208,8 +208,20 @@ fn only_the_main_window_can_look_for_browsers_and_microphones_and_show_a_page() 
     }
     let shown = call_with(&app, "main", "show_source", json!({"host": "claude.ai"}));
     assert_eq!(shown, Err(json!({"code": "ENGINE_NOT_RUNNING"})));
+    // Không đọc ảnh thật của máy chạy bài thử. Đường dẫn không lấy từ dữ liệu gửi lên.
+    for profile in ["no such profile", "../../etc/passwd", "/etc/passwd"] {
+        let args = json!({"browser": "chrome", "profile": profile});
+        let sent = call_with(&app, "main", "profile_picture", args);
+        assert_eq!(sent, Ok(json!([])), "{profile}");
+    }
+    let odd = json!({"browser": "netscape", "profile": "Default"});
+    call_with(&app, "main", "profile_picture", odd).unwrap_err();
     for (command, args) in [
         ("browser_choices", json!({})),
+        (
+            "profile_picture",
+            json!({"browser": "chrome", "profile": "Default"}),
+        ),
         ("show_source", json!({"host": "claude.ai"})),
         ("microphones", json!({})),
     ] {

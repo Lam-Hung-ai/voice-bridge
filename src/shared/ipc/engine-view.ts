@@ -8,6 +8,7 @@ const keyStatusSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("ready") }),
   z.strictObject({ kind: z.literal("taken"), by: z.string() }),
   z.strictObject({ kind: z.literal("needsPermission") }),
+  z.strictObject({ kind: z.literal("needsExtension") }),
   z.strictObject({ kind: z.literal("blocked") }),
   z.strictObject({ kind: z.literal("lost") }),
   z.strictObject({ kind: z.literal("unsupported") }),

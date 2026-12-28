@@ -2,6 +2,48 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 28/12/2026: ẩn cửa sổ chat cho chắc trên macOS và Windows, trang tải lại không làm mất lượt
+
+Extension không đổi, vẫn là 0.28.3.
+
+- **Trước:** trên Mac Intel của CI, cửa sổ chat báo là đã thu nhỏ mà vẫn nằm trên màn hình. Trình duyệt đang bận thì lệnh ẩn bị bỏ qua, không ai nhắc lại. Trên Windows, trang phải được vẽ (Gemini) bị ngừng vẽ khi ẩn. Trang kẹt tự tải lại thì có lúc lượt phát lại rơi vào trang cũ và báo "tab đã đóng hoặc tải lại".
+- **Đổi:** macOS dời cửa sổ ra ngoài trước rồi mới thu nhỏ, hỏi hệ thống vẽ cửa sổ thay vì hỏi trình duyệt, và nhắc lại lệnh tới khi trình duyệt nghe. Windows để trang phải được vẽ ló 4 px ở góc, trong viền trong suốt. Engine thử lại một lần trên trang mới khi trang cũ mất lúc đang tải lại.
+- **Đo được:** Mac Intel từ 0/2 lần chạy lên 6/6 lượt, cửa sổ ở ngoài tầm mắt theo hệ thống vẽ cửa sổ (Dock vẫn không thu nhỏ xong, nên trang còn tưởng mình đang hiện). Con số này tính từ lần chạy thứ hai của Chrome trên máy; lần đầu macOS làm Chrome đứng cả phút, bài thử không qua được. Apple Silicon 6/6, Windows 6/6. Windows, trang phải được vẽ: 61 tới 64 khung/giây lúc ẩn sau một ứng dụng phóng to, trước là 0; Chrome và Edge như nhau.
+- **Chưa thử:** máy Mac và Windows thật, trang Gemini thật trên Windows.
+
+## 28/12/2026: ô chọn trình duyệt hiện ảnh đại diện của profile
+
+- **Trước:** mọi profile của một trình duyệt chỉ khác nhau ở cái tên, cạnh cùng một logo.
+- **Đổi:** mỗi profile hiện ảnh tài khoản mà trình duyệt đang hiện, logo trình duyệt nhỏ ở góc; không có ảnh thì chữ cái đầu trên màu của profile. Ứng dụng đọc thêm tệp ảnh đó và hai màu trong `Local State` (PRIVACY.md đã ghi). Chỉ nhận tệp PNG thường, tối đa 4 MB và 1024 px, nằm ngay trong thư mục profile. Lệnh mới `profile_picture` trả byte thô; giao diện chỉ nêu trình duyệt và tên thư mục, không đưa được đường dẫn. Vẽ lên `<canvas>` nên CSP không đổi.
+- **Đo được:** bài thử cửa sổ thật trên WebKitGTK đọc đúng màu điểm ảnh từ một profile giả. Chưa xem trên Windows, macOS.
+
+## 28/12/2026: giao diện ba tab, hướng dẫn cài tiện ích ngay trong cửa sổ (extension 0.28.3)
+
+- **Trước:** mọi thứ nằm trong một cột dài (trạng thái, trang chat, cài đặt, lịch sử, báo lỗi). Trình duyệt chưa có tiện ích thì chỉ có dòng đỏ, không nói cách cài. Nạp tay tiện ích (cách mọi người đang dùng) thì trang của nó ghi "Bản nạp tay để phát triển". Mọi trang đều cần đăng nhập thì phần trạng thái không có câu nào về việc đó.
+- **Đổi:** ba tab Trang chính, Lịch sử, Cài đặt; ô Nói thử lên trang chính. Thẻ hướng dẫn ba bước khi có trang báo chưa có tiện ích, chép được địa chỉ và thư mục; Windows, macOS thì dẫn tới trang tải tệp zip. Màn hình đầu ghi rõ hai bước. Thẻ trạng thái luôn có biểu tượng và chữ. Trang của tiện ích viết lại cho người nạp tay, chỉ bước tiếp theo. Khung nổi giữ nguyên.
+- **Rà lại theo Refactoring UI và Norman, rồi sửa:** ở cửa sổ 480×560 ô Nói thử bị cắt (đáy 610 px), nay đứng trên danh sách trang chat (đáy 322 px); bỏ nhầm trang thì có Hoàn tác; chưa có tiện ích thì thẻ trạng thái trỏ xuống hướng dẫn thay vì bảo "xem đã bật chưa"; chuyển tab về đầu trang; viền ô và nút từ 1,6:1 lên trên 3:1; chỉ Đăng nhập là nút nổi. Câu báo tiện ích cũ hay đang chờ đồng ý nay nói cách làm, vẫn vừa hai dòng trong khung nổi; trang tiện ích chỉ nhắc quay lại ứng dụng khi đã bật.
+- **Nút Đồng ý dính đáy cửa sổ** (người dùng chọn): trước nằm dưới mép ở 480×560, phải cuộn mới thấy. Kèm câu ghi trang chat và trình duyệt sắp lưu, để không đồng ý mà chưa biết mình chọn gì. Câu hướng dẫn bật Developer mode không còn chỉ vị trí cho Edge.
+- **Logo và biểu tượng:** logo thật (tệp SVG trong `src/shared/ui/logos/`, nguồn ở `SOURCES.md`) cho bốn trang chat, bốn trình duyệt và Voice bridge. Biểu tượng chức năng (`lucide-react`) chỉ ở tab, trạng thái và chép. Nút phụ đổi viền đậm thành nền nhạt, thẻ bỏ viền.
+- **Sau khi người dùng xem bản chạy thật** (WebKit, màn hình tỉ lệ 1): ô tích mặc định và menu GTK trông nhòe, xấu; cỡ chữ và biểu tượng số lẻ (13,125 px; 22,5 px) làm chữ lem. Nay danh sách thả xuống vẽ trong trang (`@base-ui/react`, có sẵn bàn phím và trình đọc màn hình, không chèn `<style>` nên hợp CSP), ô tích và công tắc vẽ lại, mọi cỡ chữ và chiều cao dòng là số px chẵn. Đi hết các màn trên WebKitGTK với đúng CSP: không vi phạm, không tràn ngang.
+- **Đo được:** `pnpm verify:front` và `pnpm test:native` đạt trên Linux. Ảnh chụp với dữ liệu giả, sáng và tối. Chưa xem trên Windows, macOS; chưa thử hướng dẫn với người mới thật.
+
+## 28/12/2026: chạy trên Ubuntu GNOME từ 22.04 (QD-19)
+
+Extension không đổi, vẫn là 0.28.2.
+
+- **Trước:** trên Ubuntu ứng dụng mở được nhưng giữ phím không có gì xảy ra: phần Linux chỉ viết cho Hyprland.
+- **Đã đổi:** tiện ích GNOME Shell (`gnome/`) lo phím nói, dán chữ, clipboard, cửa sổ chat ẩn và khung báo; lớp `desktop/gnome` gọi nó qua D-Bus. GNOME trước 48 không báo lúc nhả phím nên tiện ích giữ bàn phím trong lúc giữ phím nói. Ubuntu 22.04 còn PulseAudio, 24.04 có `pw-record` cũ: thu bằng `parec`. Gói `.deb` dựng trên 22.04.
+- **Đo được:** với gói đã cài trên Ubuntu 22.04, 24.04, 26.04 (GNOME 42, 46, 50), micro ảo và trang giả: giữ để nói, rảnh tay, `Esc` đều đúng; đủ tám từ; chữ tới ô đang gõ sau 1,2 giây.
+- **Chưa thử:** máy Ubuntu thật, micro thật, trang chat thật, khung báo nhìn bằng mắt.
+
+## 28/12/2026: bộ cài cho mọi hệ và kiến trúc phổ biến (QD-18)
+
+Extension không đổi, vẫn là 0.28.2.
+
+- **Trước:** bản phát hành chỉ có gói Arch. Windows, macOS chỉ có bản dựng thử trong artifact của CI, cho một kiến trúc mỗi hệ.
+- **Đã đổi:** `release.yml` dựng gói Arch x86_64, bộ cài Windows x64 và ARM64, `.dmg` universal cho Mac Apple Silicon lẫn Intel, và tệp zip của tiện ích, kèm `SHA256SUMS`, chứng nhận nguồn gốc và lời hướng dẫn cài. Trên máy sạch của từng kiến trúc: cài, mở, nạp đúng tiện ích sẽ phát hành, nói thử một câu qua cả đường ống. `preview.yml` bỏ, vì `release.yml` chạy tay được.
+- **Sửa thêm:** bài khôi phục câu nói dở hỏng chập chờn trên Windows (L-S7-02).
+
 ## 28/12/2026: cả đường ống chạy trên máy Windows và macOS của CI (S7)
 
 Extension không đổi, vẫn là 0.28.2.

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Bản ít nét cho cỡ 16 tới 32, các nét nằm đúng lưới điểm ảnh của cỡ 16. -->
+  <rect x="32" y="32" width="448" height="448" rx="104" fill="#1f2937"/>
+  <path d="M88 312 Q136 262 160 140 Q256 330 352 140 Q376 262 424 312" fill="none" stroke="#f1f5f9" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="226" y="248" width="60" height="184" rx="30" fill="#5eead4"/>
+  <path d="M80 336 H432" fill="none" stroke="#f1f5f9" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="130" y="112" width="60" height="304" rx="30" fill="#f1f5f9"/>
+  <rect x="322" y="112" width="60" height="304" rx="30" fill="#f1f5f9"/>
+</svg>

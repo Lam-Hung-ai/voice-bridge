@@ -4,7 +4,7 @@ Khoảng 30 phút, không cần biết lập trình. **Bản này chưa ai dùng
 
 **Trước khi thử:** giọng bạn được gửi tới trang chat bạn chọn, bằng tài khoản của bạn. Đừng nói điều riêng tư trong lúc thử. Bạn cần một máy có micro, có Google Chrome, và đã có tài khoản ở ít nhất một trong Claude, ChatGPT, Gemini, Grok.
 
-Người gửi cho bạn một tệp `.zip`. Giải nén vào một thư mục **sẽ giữ lại** (ví dụ `Tài liệu\voice-bridge-thu`): bên trong có bộ cài, thư mục `extension` và tờ hướng dẫn này.
+Người gửi cho bạn đường tải (trang Releases, hoặc artifact của một lượt chạy `release.yml`). Lấy **hai** thứ: bộ cài đúng máy bạn (`…-windows-x64-setup.exe`; máy Windows chip ARM thì `…-windows-arm64-setup.exe`; Mac thì `…-macos-universal.dmg`) và `voice-bridge-extension-….zip`. Giải nén tệp zip vào một thư mục **sẽ giữ lại** (ví dụ `Tài liệu\voice-bridge-thu`).
 
 ## 1. Cài
 
@@ -19,7 +19,7 @@ xattr -dr com.apple.quarantine "/Applications/Voice bridge.app"
 ## 2. Thiết lập
 
 1. Mở **Voice bridge**, đọc màn hình "Trước khi bắt đầu", chọn trình duyệt và tài khoản bạn dùng để chat, bấm **Đồng ý và bắt đầu**.
-2. Trong đúng trình duyệt và tài khoản đó, mở `chrome://extensions`, bật **Developer mode** (và để nguyên), bấm **Load unpacked**, chọn thư mục `extension` đã giải nén. Đừng xóa thư mục đó.
+2. Trong đúng trình duyệt và tài khoản đó, mở `chrome://extensions`, bật **Developer mode** (và để nguyên), bấm **Load unpacked**, chọn thư mục đã giải nén (thư mục có tệp `manifest.json`). Đừng xóa thư mục đó.
 3. Trong Voice bridge, trang nào ghi **Cần đăng nhập trang này** thì bấm **Đăng nhập** và đăng nhập. Trình duyệt hỏi quyền micro thì cho phép.
 4. **Chỉ macOS:** máy hỏi quyền **Microphone** và **Accessibility** (Trợ năng) thì cho phép, trong **System Settings → Privacy & Security**.
 
@@ -52,7 +52,7 @@ Với **mỗi** trang bạn có tài khoản: trong Voice bridge, bấm mũi tê
 | Gemini | | | |
 | Grok | | | |
 
-Trên Windows, Gemini có thể **không chạy** (đã đoán trước); vẫn ghi lại nó làm gì.
+Trên Windows, Gemini cần để ý kỹ hơn: cửa sổ của nó được giấu theo cách riêng, mới thử với trang giả. Ghi lại nó có ra chữ không, và ở góc trên bên trái màn hình có thấy gì lạ không.
 
 ## 4. Gửi lại
 

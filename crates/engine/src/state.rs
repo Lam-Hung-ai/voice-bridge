@@ -41,6 +41,8 @@ pub enum KeyStatus {
     },
     /// macOS: người dùng chưa cho phép ứng dụng nghe phím.
     NeedsPermission,
+    /// GNOME: tiện ích của ta chưa chạy, thường là vì chưa đăng nhập lại từ lúc cài.
+    NeedsExtension,
     /// macOS: một ứng dụng đang mở ô mật khẩu nên hệ thống chặn mọi phím.
     Blocked,
     /// Mất kết nối với hệ thống phím.
