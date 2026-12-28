@@ -25,7 +25,7 @@ Người lạ tự cài và nói được trong 5 phút, rồi **công khai cho 
 | S6-APP-02 | Nút "Báo lỗi": gom phiên bản, tình trạng nguồn, nhật ký; cho xem trước rồi mới gửi | Không có nội dung nói, tên hay email tài khoản | ☑ |
 | S6-QA-02 | Kiểm bốn trang thật mỗi ngày trên máy của người dùng, báo sớm khi trang đổi giao diện (RR-06) | Không gửi tin nhắn, không chen vào lúc họ đang nói | ☑ `scripts/check-real-pages.sh`, thử với `vbctl` giả. Chưa chạy với trang thật đã đăng nhập; người dùng tự bật, xem [03](../03-van-hanh-go-loi.md), mục 2 |
 | S6-QA-03 | Cài mới, nâng cấp từ bản trước, gỡ trên máy Omarchy sạch. Gỡ thì dọn phím đã gán, cửa sổ ẩn, màn hình ảo; hỏi trước khi xóa lịch sử | Lịch sử còn nguyên sau khi nâng cấp | ☑ `packaging/arch/test-lifecycle.sh`, chạy trong `release.yml`: cài, cài đè và gỡ lúc ứng dụng đang chạy. Lịch sử không bao giờ tự bị xóa; pacman in ra lệnh xóa. Còn thiếu: nâng cấp từ một bản đã công khai, và thử trên máy Omarchy thật |
-| S6-DOC-01 | Hướng dẫn cho người dùng, Việt và Anh, ghi rõ phiên bản Omarchy và trình duyệt đã thử | README hiện viết cho người phát triển | ☑ Thêm ảnh chụp trước khi công khai |
+| S6-DOC-01 | Hướng dẫn cho người dùng, Việt và Anh, ghi rõ phiên bản Omarchy và trình duyệt đã thử | README hiện viết cho người phát triển | ☑ Đã có ảnh chụp, dùng dữ liệu mẫu |
 | S6-QA-04 | Rà danh sách trước phát hành trong [hướng dẫn Tauri](../TAURI2_PRODUCTION_ENGINEERING_GUIDE.md), mục 17.2 | Mục nào không áp dụng thì ghi lý do | ☑ Bảng dưới. Rà lại lần nữa ngay trước khi công khai |
 | S6-QA-05 | Một người dùng Omarchy chưa biết dự án tự cài | Nói được câu đầu trong 5 phút, không dùng dòng lệnh | ☐ |
 
@@ -59,6 +59,8 @@ Rà ngày 27/12/2026, theo [hướng dẫn Tauri](../TAURI2_PRODUCTION_ENGINEERI
 |---|---|---|
 | 27/12/2026 | Gói Arch, workflow phát hành, báo bản mới, báo lỗi, thử cửa sổ thật, README cho người dùng. Gói kèm thư mục extension, vì chưa có trên Store (Q-02) | S6-OPS-01, S6-OPS-02, S6-QA-01, S6-APP-01, S6-APP-02, S6-DOC-01 |
 | 28/12/2026 | Bước cài/gỡ của `release.yml` đỏ: báo "ứng dụng vẫn chạy sau khi gỡ" dù ứng dụng đã tắt. Bài thử đếm nhầm xác tiến trình do các bước trước để lại. Dựng lại được trong container cùng ảnh; sửa xong thì gói cố ý không tắt ứng dụng vẫn bị báo | S6-QA-03, L-S6-01 |
+| 28/12/2026 | Ảnh chụp cho README: giao diện thật chạy trong Chromium với dữ liệu mẫu, để không lộ tài khoản hay câu đã nói | S6-DOC-01 |
+| 28/12/2026 | Dựng gói tại máy bằng `packaging/arch/build.sh` và cài trên máy Omarchy đang dùng: ứng dụng chạy, ba trang chat sẵn sàng. Chưa thử cài đè và gỡ trên máy thật | S6-QA-03 |
 
 ## Tổng kết
 Chưa đóng.
