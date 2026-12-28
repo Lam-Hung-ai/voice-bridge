@@ -58,6 +58,7 @@ Rà ngày 27/12/2026, theo [hướng dẫn Tauri](../TAURI2_PRODUCTION_ENGINEERI
 | Ngày | Việc | Mã |
 |---|---|---|
 | 27/12/2026 | Gói Arch, workflow phát hành, báo bản mới, báo lỗi, thử cửa sổ thật, README cho người dùng. Gói kèm thư mục extension, vì chưa có trên Store (Q-02) | S6-OPS-01, S6-OPS-02, S6-QA-01, S6-APP-01, S6-APP-02, S6-DOC-01 |
+| 28/12/2026 | Bước cài/gỡ của `release.yml` đỏ: báo "ứng dụng vẫn chạy sau khi gỡ" dù ứng dụng đã tắt. Bài thử đếm nhầm xác tiến trình do các bước trước để lại. Dựng lại được trong container cùng ảnh; sửa xong thì gói cố ý không tắt ứng dụng vẫn bị báo | S6-QA-03, L-S6-01 |
 
 ## Tổng kết
 Chưa đóng.

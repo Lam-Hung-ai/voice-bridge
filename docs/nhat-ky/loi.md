@@ -111,6 +111,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 
 | Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
 |---|---|---|---|---|---|
+| L-S6-01 | Cao | Bài thử cài/gỡ **báo ứng dụng còn chạy dù đã tắt**, nên `release.yml` đỏ và không tạo được bản phát hành | PR #20, commit `e4fbb6f`, job `test`. `pgrep` đếm cả xác `voice-bridge` (trạng thái Z) do `pnpm test:native` để lại, vì PID 1 của container CI không dọn. Lặp lại: chạy `pnpm test:native` rồi `test-lifecycle.sh` trong ảnh Arch của `release.yml`, PID 1 là `tail -f /dev/null` | S6 | Đã sửa (S6) |
 
 ## S7 phát hiện
 

@@ -28,7 +28,8 @@ must() { # <mô tả> <điều phải đúng, như trong test>
   shift
   test "$@" || { echo "HỎNG: $what" >&2; exit 1; }
 }
-app() { pgrep -u "$user" -x voice-bridge; }
+# Chỉ đếm tiến trình còn sống. Các bước thử chạy trước để lại xác `voice-bridge` (trạng thái Z), mà PID 1 của container CI không dọn.
+app() { pgrep -u "$user" -x -r D,I,R,S,T,t voice-bridge; }
 gone() { ! app; }
 contents() { find "${kept[@]}" -type f -not -name '*-wal' -not -name '*-shm' -not -name '*-journal' -size +0 -printf '%p\n' | sort; }
 
