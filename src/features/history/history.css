@@ -23,9 +23,17 @@
   text-align: center;
 }
 
+.history .empty .big {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+
 .history .when {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0 12px;
   font-size: 0.8125rem;
 }

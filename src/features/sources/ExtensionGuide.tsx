@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { CheckIcon, CopyIcon } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMessages } from "../../shared/i18n";
 import { errorCodeOf } from "../../shared/ipc/client";
 import type { ErrorCode } from "../../shared/ipc/error-codes";
 import type { Browser, Source } from "../../shared/ipc/sources";
 import { useEngineView } from "../../shared/ipc/use-engine-view";
 import { hostOf } from "../../shared/sites";
+import { BrowserLogo } from "../../shared/ui/logos";
 import { openPage } from "../../shared/ipc/support";
 import { keyOf, placeName, usePlaces, type Place } from "./places";
 import "./sources.css";
@@ -51,9 +53,20 @@ function ExtensionGuide({ places, browsers }: Props) {
       <ol>
         <li>
           {guide.openAddress(where)}
-          <Copyable value={ADDRESS[first.browser]} />
+          <Copyable icon={<BrowserLogo browser={first.browser} />} value={ADDRESS[first.browser]} />
         </li>
-        <li>{guide.developerMode}</li>
+        <li>
+          {guide.developerMode}
+          {/* Hình vẽ lại đúng thứ cần tìm trên trang đó; câu bên trên đã nói đủ cho trình đọc màn hình. */}
+          <span className="mock" aria-hidden="true">
+            {guide.developerModeName}
+            <span className="mock-switch" />
+          </span>
+          {/* Edge đặt công tắc này ở chỗ khác. */}
+          {distinct.every(({ browser }) => browser !== "edge") && (
+            <span className="hint">{guide.developerModeCorner}</span>
+          )}
+        </li>
         <li>{navigator.userAgent.includes("Linux") ? <Folder /> : <Download />}</li>
       </ol>
       <p className="hint">{guide.done}</p>
@@ -66,6 +79,9 @@ function Folder() {
   return (
     <>
       {text.extensionGuide.loadFolder}
+      <span className="mock mock-button" aria-hidden="true">
+        {text.extensionGuide.loadUnpackedName}
+      </span>
       <Copyable value={LINUX_FOLDER} />
       <span className="hint">{text.extensionGuide.loadFolderHint}</span>
     </>
@@ -95,7 +111,7 @@ function Download() {
   );
 }
 
-function Copyable({ value }: { value: string }) {
+function Copyable({ icon, value }: { icon?: ReactNode; value: string }) {
   const text = useMessages();
   const [copied, setCopied] = useState(false);
 
@@ -111,10 +127,13 @@ function Copyable({ value }: { value: string }) {
 
   return (
     <span className="copyable">
+      {icon}
       <code>{value}</code>
       <button
         type="button"
-        aria-label={text.extensionGuide.copy(value)}
+        className="quiet"
+        aria-label={copied ? text.extensionGuide.copied : text.extensionGuide.copy(value)}
+        title={text.extensionGuide.copy(value)}
         onClick={() => {
           // Không chép được thì chữ vẫn bôi đen được.
           navigator.clipboard.writeText(value).then(
@@ -125,7 +144,7 @@ function Copyable({ value }: { value: string }) {
           );
         }}
       >
-        {copied ? text.extensionGuide.copied : text.history.copy}
+        {copied ? <CheckIcon /> : <CopyIcon />}
       </button>
     </span>
   );

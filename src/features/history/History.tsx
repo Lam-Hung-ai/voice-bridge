@@ -1,3 +1,10 @@
+import {
+  CheckIcon,
+  CircleAlertIcon,
+  CopyIcon,
+  MessageSquareTextIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useMessages } from "../../shared/i18n";
 import { errorCodeOf } from "../../shared/ipc/client";
@@ -5,6 +12,7 @@ import type { HistoryState } from "../../shared/ipc/engine-view";
 import type { ErrorCode } from "../../shared/ipc/error-codes";
 import { useEngineView } from "../../shared/ipc/use-engine-view";
 import { siteName } from "../../shared/sites";
+import { SiteLogo } from "../../shared/ui/logos";
 import { merge, readPage, retryEntry, type Entry, type HistoryPage } from "./entries";
 import "./history.css";
 
@@ -31,6 +39,7 @@ function Entries({ revision }: { revision: HistoryState["revision"] }) {
   if (page.entries.length === 0) {
     return (
       <div className="card empty">
+        <MessageSquareTextIcon className="big" />
         <p>{text.history.empty}</p>
         <p className="keeping">{text.history.emptyHint}</p>
       </div>
@@ -109,6 +118,7 @@ function Row({ entry, onRetried }: { entry: Entry; onRetried: () => void }) {
   return (
     <li className="card">
       <p className="when">
+        <Origin entry={entry} />
         <When at={entry.at} />
         <About entry={entry} />
       </p>
@@ -135,6 +145,19 @@ function Row({ entry, onRetried }: { entry: Entry; onRetried: () => void }) {
       {problem && <p role="alert">{problem}</p>}
     </li>
   );
+}
+
+/** Câu này ra từ trang nào; câu hỏng hay nói dở thì chưa có trang, chỉ có loại sự cố. */
+function Origin({ entry }: { entry: Entry }) {
+  switch (entry.kind) {
+    case "spoken":
+    case "draft":
+      return <SiteLogo host={entry.host} small />;
+    case "failed":
+      return <TriangleAlertIcon className="bad" />;
+    case "interrupted":
+      return <CircleAlertIcon className="bad" />;
+  }
 }
 
 /** Hôm nay thì chỉ ghi giờ. */
@@ -190,6 +213,7 @@ function Copy({ words, onProblem }: { words: string; onProblem: () => void }) {
   };
   return (
     <button type="button" onClick={copy}>
+      {copied ? <CheckIcon /> : <CopyIcon />}
       {copied ? text.history.copied : text.history.copy}
     </button>
   );

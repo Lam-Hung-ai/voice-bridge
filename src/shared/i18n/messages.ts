@@ -80,6 +80,9 @@ export interface Messages {
     intro: string;
     openAddress: (where: string) => string;
     developerMode: string;
+    developerModeCorner: string;
+    developerModeName: string;
+    loadUnpackedName: string;
     loadFolder: string;
     loadFolderHint: string;
     downloadZip: string;
@@ -98,6 +101,8 @@ export interface Messages {
     noBrowser: string;
     steps: readonly [string, string];
     stepsLabel: string;
+    summary: (sites: string, place: string) => string;
+    chooseOne: string;
   };
   sources: {
     title: string;
@@ -341,9 +346,15 @@ const write = (say: Say): Messages => ({
       (where) => `Mở ${where} rồi dán dòng này vào thanh địa chỉ:`,
     ),
     developerMode: say(
-      "Turn on “Developer mode” in the top right corner, and leave it on.",
-      "Bật “Chế độ dành cho nhà phát triển” (Developer mode) ở góc trên bên phải, và để nguyên.",
+      "Turn on “Developer mode” and leave it on.",
+      "Bật “Chế độ dành cho nhà phát triển” (Developer mode) và để nguyên.",
     ),
+    developerModeCorner: say(
+      "The switch is in the top right corner.",
+      "Công tắc nằm ở góc trên bên phải.",
+    ),
+    developerModeName: say("Developer mode", "Chế độ dành cho nhà phát triển"),
+    loadUnpackedName: say("Load unpacked", "Tải tiện ích đã giải nén"),
     loadFolder: say(
       "Press “Load unpacked” and choose this folder:",
       "Bấm “Tải tiện ích đã giải nén” (Load unpacked) rồi chọn thư mục này:",
@@ -398,6 +409,11 @@ const write = (say: Say): Messages => ({
       say("Add the browser extension", "Cài tiện ích trình duyệt"),
     ],
     stepsLabel: say("Setup steps", "Các bước cài đặt"),
+    summary: say(
+      (sites, place) => `Will use ${sites} in ${place}.`,
+      (sites, place) => `Sẽ dùng ${sites} trong ${place}.`,
+    ),
+    chooseOne: say("Choose at least one chat page.", "Hãy chọn ít nhất một trang chat."),
     noBrowser: say(
       "No supported browser was found. Install Chrome, Chromium or Brave, then open this app again.",
       "Không tìm thấy trình duyệt nào dùng được. Hãy cài Chrome, Chromium hoặc Brave rồi mở lại ứng dụng.",

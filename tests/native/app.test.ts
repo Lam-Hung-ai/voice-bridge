@@ -69,6 +69,15 @@ test("quyền và CSP có hiệu lực trong bản đã dựng", async () => {
   `);
   expect(reached).toEqual(["rejected", "rejected"]);
 
+  // Logo là tệp riêng của ứng dụng; bị nhúng thành `data:` thì CSP chặn và ảnh trống.
+  await expect
+    .poll(() =>
+      app.run(
+        "return document.images.length > 1 && [...document.images].every((image) => image.naturalWidth > 0)",
+      ),
+    )
+    .toBe(true);
+
   await app.show("overlay");
   expect(await app.invoke("engine_view")).toHaveProperty("ok.kind");
   for (const command of ["preferences", "change_preferences", "history_page", "quit"]) {

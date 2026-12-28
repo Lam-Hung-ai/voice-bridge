@@ -3,6 +3,7 @@ import { useRef, type KeyboardEvent, type ReactNode } from "react";
 export interface Tab<Id extends string> {
   id: Id;
   name: string;
+  icon: ReactNode;
   content: ReactNode;
 }
 
@@ -42,7 +43,7 @@ export function Tabs<Id extends string>({ label, tabs, chosen, onChoose }: Props
   return (
     <>
       <div role="tablist" aria-label={label} className="tabs">
-        {tabs.map(({ id, name }) => (
+        {tabs.map(({ id, name, icon }) => (
           <button
             key={id}
             ref={(button) => {
@@ -60,6 +61,7 @@ export function Tabs<Id extends string>({ label, tabs, chosen, onChoose }: Props
             }}
             onKeyDown={move}
           >
+            {icon}
             {name}
           </button>
         ))}

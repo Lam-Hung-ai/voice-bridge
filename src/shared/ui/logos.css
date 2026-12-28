@@ -1,0 +1,42 @@
+/* Nền sáng cả ở giao diện tối, vì logo màu đen sẽ chìm vào nền tối; dịu hơn trắng tinh cho đỡ chói. */
+.logo {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: #1b2027;
+  background: light-dark(#ffffff, #dfe2e7);
+  border: 1px solid light-dark(var(--line), transparent);
+  border-radius: 10px;
+}
+
+.logo img,
+.logo svg {
+  width: 24px;
+  height: 24px;
+}
+
+.logo.small {
+  border: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.logo.small img,
+.logo.small svg {
+  width: 15px;
+  height: 15px;
+}
+
+.browser-logo {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.app-logo {
+  width: 32px;
+  height: 32px;
+}

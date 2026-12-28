@@ -1,3 +1,13 @@
+import {
+  ArrowUpIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  LoaderCircleIcon,
+  PuzzleIcon,
+  XIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../../shared/i18n";
 import { errorCodeOf } from "../../shared/ipc/client";
@@ -7,6 +17,7 @@ import type { Change, Preferences } from "../../shared/ipc/preferences";
 import { showSource, SITES, type Browser, type Source } from "../../shared/ipc/sources";
 import { useEngineView } from "../../shared/ipc/use-engine-view";
 import { hostOf, siteName } from "../../shared/sites";
+import { BrowserLogo, SiteLogo } from "../../shared/ui/logos";
 import { usePlaces } from "./places";
 import { PlaceSelect } from "./PlaceSelect";
 import "./sources.css";
@@ -51,16 +62,20 @@ export function Sources({ preferences, change }: Props) {
           const status = states.find((state) => state.host === host)?.status;
           return (
             <li key={host} className="card">
+              <SiteLogo host={host} />
               <span className="name">{name}</span>
               {browsers && (
-                <PlaceSelect
-                  label={text.sources.place(name)}
-                  value={source}
-                  browsers={browsers}
-                  onChange={(place) => {
-                    save(sources.with(index, { ...source, ...place }));
-                  }}
-                />
+                <span className="place">
+                  <BrowserLogo browser={source.browser} />
+                  <PlaceSelect
+                    label={text.sources.place(name)}
+                    value={source}
+                    browsers={browsers}
+                    onChange={(place) => {
+                      save(sources.with(index, { ...source, ...place }));
+                    }}
+                  />
+                </span>
               )}
               <span className="buttons">
                 {(status === "needsSignIn" || status === "noDictation") && (
@@ -76,6 +91,7 @@ export function Sources({ preferences, change }: Props) {
                 )}
                 <button
                   type="button"
+                  className="quiet"
                   disabled={index === 0}
                   aria-label={text.sources.moveUp(name)}
                   title={text.sources.moveUp(name)}
@@ -84,10 +100,11 @@ export function Sources({ preferences, change }: Props) {
                     save(others.toSpliced(index - 1, 0, source));
                   }}
                 >
-                  ↑
+                  <ArrowUpIcon />
                 </button>
                 <button
                   type="button"
+                  className="quiet"
                   disabled={sources.length === 1}
                   aria-label={text.sources.remove(name)}
                   title={text.sources.remove(name)}
@@ -96,7 +113,7 @@ export function Sources({ preferences, change }: Props) {
                     setRemoved({ site: source.site, before: sources });
                   }}
                 >
-                  ✕
+                  <XIcon />
                 </button>
               </span>
               <Status status={status} />
@@ -107,6 +124,7 @@ export function Sources({ preferences, change }: Props) {
           .filter(({ host }) => !chosen.includes(host))
           .map(({ host, status }) => (
             <li key={host} className="card">
+              <SiteLogo host={host} />
               <span className="name">{siteName(host)}</span>
               <Status status={status} />
             </li>
@@ -130,9 +148,26 @@ export function Sources({ preferences, change }: Props) {
   );
 }
 
+const STATUS_ICONS: Record<SourceStatus, LucideIcon> = {
+  closed: CircleDashedIcon,
+  opening: LoaderCircleIcon,
+  noExtension: PuzzleIcon,
+  ready: CircleCheckIcon,
+  needsSignIn: CircleAlertIcon,
+  noDictation: CircleAlertIcon,
+  failing: CircleAlertIcon,
+};
+
 function Status({ status }: { status: SourceStatus | undefined }) {
   const text = useMessages();
-  return status && <span className={`status ${status}`}>{text.sources.status[status]}</span>;
+  if (!status) return null;
+  const Icon = STATUS_ICONS[status];
+  return (
+    <span className={`status ${status}`}>
+      <Icon className={status === "opening" ? "spin" : undefined} />
+      {text.sources.status[status]}
+    </span>
+  );
 }
 
 /** Thêm trang vào cuối, cùng chỗ với nguồn chính; ở chỗ khác thì đổi ngay trên dòng của nó. */
@@ -159,6 +194,7 @@ function Add({
             save([...sources, { ...main, site }]);
           }}
         >
+          <SiteLogo host={hostOf(site)} small />
           {text.sources.add(siteName(hostOf(site)))}
         </button>
       ))}

@@ -1,3 +1,4 @@
+import { HistoryIcon, HouseIcon, SettingsIcon } from "lucide-react";
 import { useState } from "react";
 import { EngineStatus } from "../features/engine-status";
 import { History } from "../features/history";
@@ -9,6 +10,7 @@ import type { Change, Preferences } from "../shared/ipc/preferences";
 import type { ErrorCode } from "../shared/ipc/error-codes";
 import { useEngineView } from "../shared/ipc/use-engine-view";
 import { usePreferences } from "../shared/ipc/use-preferences";
+import { AppLogo } from "../shared/ui/logos";
 import { Tabs } from "./Tabs";
 
 export function App() {
@@ -16,7 +18,10 @@ export function App() {
   const { preferences, problem, change } = usePreferences();
   return (
     <main>
-      <h1>Voice bridge</h1>
+      <h1>
+        <AppLogo />
+        Voice bridge
+      </h1>
       <NewVersion />
       {!preferences && problem && <p role="alert">{text.errors[problem]}</p>}
       {preferences && !preferences.setUp && (
@@ -51,6 +56,7 @@ function Ready({ preferences, problem, change }: ReadyProps) {
         {
           id: "home",
           name: text.tabs.home,
+          icon: <HouseIcon />,
           content: (
             <>
               <EngineStatus />
@@ -62,11 +68,19 @@ function Ready({ preferences, problem, change }: ReadyProps) {
           ),
         },
         ...(keepsHistory
-          ? [{ id: "history" as const, name: text.tabs.history, content: <History /> }]
+          ? [
+              {
+                id: "history" as const,
+                name: text.tabs.history,
+                icon: <HistoryIcon />,
+                content: <History />,
+              },
+            ]
           : []),
         {
           id: "settings",
           name: text.tabs.settings,
+          icon: <SettingsIcon />,
           content: (
             <>
               <Settings

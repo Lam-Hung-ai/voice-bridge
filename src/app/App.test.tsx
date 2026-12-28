@@ -119,7 +119,12 @@ test("lần đầu: nói rõ giọng nói đi đâu, rồi mới hỏi đang dù
   ]);
   await user.selectOptions(where, "Chrome · Công ty");
   await user.click(screen.getByRole("checkbox", { name: "Gemini" }));
-  await user.click(screen.getByRole("button", { name: text.welcome.agree }));
+  // Nút dính đáy cửa sổ, nên câu cạnh nó phải cho biết đúng thứ sắp được lưu.
+  const agree = screen.getByRole("button", { name: text.welcome.agree });
+  expect(agree).toHaveAccessibleDescription(
+    text.welcome.summary("Claude, Grok, Gemini", "Chrome · Công ty"),
+  );
+  await user.click(agree);
   const place = { browser: "chrome", profile: "Profile 1" };
   expect(changes).toEqual([
     {
@@ -140,6 +145,7 @@ test("lần đầu: phải chọn ít nhất một trang", async () => {
   await user.click(await screen.findByRole("checkbox", { name: "Claude" }));
   await user.click(screen.getByRole("checkbox", { name: "Grok" }));
   expect(screen.getByRole("button", { name: text.welcome.agree })).toBeDisabled();
+  expect(screen.getByText(text.welcome.chooseOne)).toBeVisible();
 });
 
 test("lần đầu: không ghi được thì ở lại màn hình đầu và nói vì sao", async () => {

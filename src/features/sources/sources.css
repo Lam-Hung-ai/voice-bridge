@@ -3,41 +3,50 @@
 }
 
 .sources > ol > li {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 8px 12px;
 }
 
 .sources .name {
-  flex: 1;
+  grid-column: 2;
+  font-size: 1rem;
   font-weight: 600;
 }
 
 .sources .buttons {
   display: flex;
+  grid-row: 1; /* cùng dòng với tên, dù trong HTML nó đứng sau ô chọn trình duyệt */
+  grid-column: 3;
   gap: 4px;
+}
+
+.sources .place,
+.sources .status {
+  grid-column: 2 / -1;
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .sources .status {
   display: flex;
-  flex-basis: 100%;
+  align-items: flex-start;
   gap: 8px;
   color: var(--muted);
   font-size: 0.875rem;
 }
 
-.sources .status::before {
-  content: "○" / "";
-  flex: none;
+.sources .status .lucide {
+  margin-top: 0.15em;
 }
 
 .sources .status.ready {
   color: var(--ok);
-}
-
-.sources .status.ready::before {
-  content: "✓" / "";
 }
 
 .sources .status.needsSignIn,
@@ -45,14 +54,6 @@
 .sources .status.noExtension,
 .sources .status.failing {
   color: var(--bad);
-}
-
-.sources .status.needsSignIn::before,
-.sources .status.noDictation::before,
-.sources .status.noExtension::before,
-.sources .status.failing::before {
-  content: "!" / "";
-  font-weight: 700;
 }
 
 .sources .add {
@@ -100,15 +101,50 @@
 }
 
 .guide li > button {
-  display: block;
+  display: flex;
   margin-top: 8px;
+}
+
+/* Công tắc và nút trên trang tiện ích của trình duyệt, vẽ lại để nhìn là tìm ra. */
+.mock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  margin-top: 8px;
+  padding: 4px 12px;
+  font-size: 0.8125rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+}
+
+.mock-button {
+  font-weight: 600;
+}
+
+.mock-switch {
+  position: relative;
+  width: 30px;
+  height: 16px;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.mock-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 12px;
+  height: 12px;
+  background: var(--surface);
+  border-radius: 50%;
 }
 
 .copyable {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   margin: 8px 0 4px;
   padding: 6px 6px 6px 12px;
   background: var(--bg);
@@ -148,16 +184,15 @@
 }
 
 .welcome .facts li {
-  position: relative;
-  padding: 6px 0 6px 1.5rem;
+  display: flex;
+  gap: 12px;
+  padding: 6px 0;
 }
 
-.welcome .facts li::before {
-  content: "•" / "";
-  position: absolute;
-  left: 0.25rem;
-  color: var(--accent);
-  font-weight: 700;
+.welcome .fact-icon {
+  flex: none;
+  padding-top: 0.15em;
+  color: var(--muted);
 }
 
 .welcome form {
@@ -185,12 +220,17 @@
   padding: 0;
 }
 
+.welcome .place select {
+  flex: 1;
+  min-width: 0;
+}
+
 .welcome fieldset label {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 6px 14px;
-  border: 1px solid var(--control-line);
+  border: 1px solid var(--line);
   border-radius: 999px;
 }
 
@@ -199,9 +239,31 @@
   border-color: var(--accent);
 }
 
-.welcome form .primary {
+/* Dính đáy cửa sổ: người mới thấy ngay phải bấm gì. */
+.welcome .accept {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 8px;
+  margin: 8px -16px 0;
+  padding: 8px 16px 12px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+
+.welcome .accept .hint {
+  margin: 0;
+  text-align: center;
+}
+
+.welcome .accept .primary {
   padding: 10px 16px;
   font-size: 1rem;
+}
+
+/* Đi bằng bàn phím thì ô đang chọn không bị thanh này che. */
+html:has(.welcome .accept) {
+  scroll-padding-bottom: 7rem;
 }
 
 .sources .removed {
@@ -210,4 +272,8 @@
   justify-content: space-between;
   gap: 8px;
   font-size: 0.875rem;
+}
+
+.copyable code {
+  flex: 1;
 }
