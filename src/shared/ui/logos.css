@@ -19,15 +19,15 @@
 
 .logo.small {
   border: 0;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 6px;
 }
 
 .logo.small img,
 .logo.small svg {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
 }
 
 .browser-logo {
