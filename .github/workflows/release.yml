@@ -216,7 +216,17 @@ jobs:
           else
             unzip -q "$RUNNER_TEMP/chrome.zip" -d "$RUNNER_TEMP"
             echo "VOICE_BRIDGE_TEST_BROWSER=$RUNNER_TEMP/chrome-$CHROME/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing" >>"$GITHUB_ENV"
-            command -v ffmpeg || brew install ffmpeg
+            if [[ $CHROME == mac-x64 ]]; then
+              # Homebrew thôi dựng sẵn cho Mac Intel, cài là biên dịch từ nguồn hàng chục phút. Lấy bản đóng sẵn, ghim đúng tệp.
+              python3 -m venv "$RUNNER_TEMP/python"
+              echo 'imageio-ffmpeg==0.8.2 --hash=sha256:f9cbd6416cf0238f0e94167d91b3326b22d4588eeae1fd788c2e7cac9fc0c7c5' >"$RUNNER_TEMP/ffmpeg.txt"
+              "$RUNNER_TEMP/python/bin/pip" install --quiet --require-hashes -r "$RUNNER_TEMP/ffmpeg.txt"
+              mkdir "$RUNNER_TEMP/bin"
+              ln -s "$("$RUNNER_TEMP/python/bin/python" -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$RUNNER_TEMP/bin/ffmpeg"
+              echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+            else
+              command -v ffmpeg || brew install ffmpeg
+            fi
           fi
       - name: Build the command-line client for the check
         run: cargo build --locked -p voice-bridge-engine
