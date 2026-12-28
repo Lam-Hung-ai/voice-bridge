@@ -6,6 +6,12 @@ Hold `F9`, speak, let go: the text appears at your cursor, in any application.
 
 Voice bridge uses the dictation button of a web chat you are already signed in to: Claude, Grok, ChatGPT or Gemini. No API key and no API fees. With Claude and Grok the text usually arrives 0.6 to 0.9 seconds after you let go.
 
+<img src="docs/images/overlay.png" alt="The small pill shown while you speak: a sound wave and a timer" width="150">
+
+<img src="docs/images/window.en.png" alt="The Voice bridge window: ready, three chat pages, the talk key and the microphone" width="420">
+
+*Screenshots show sample data.*
+
 ## Before you install
 
 - **Your voice goes to the chat page you choose**, under your own account and that provider's privacy policy. Do not dictate confidential material. Nothing is sent to us: [privacy policy](PRIVACY.md).

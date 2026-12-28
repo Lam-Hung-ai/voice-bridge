@@ -6,6 +6,12 @@ Giữ `F9`, nói, nhả ra: chữ hiện ở con trỏ, trong mọi ứng dụng
 
 Voice bridge dùng nút đọc chính tả của trang chat bạn đã đăng nhập sẵn: Claude, Grok, ChatGPT hoặc Gemini. Không cần khóa API, không tốn phí API. Với Claude và Grok, chữ thường ra sau khi nhả phím 0,6 đến 0,9 giây.
 
+<img src="docs/images/overlay.png" alt="Khung nhỏ hiện lúc đang nói: sóng âm và đồng hồ" width="150">
+
+<img src="docs/images/window.vi.png" alt="Cửa sổ Voice bridge: sẵn sàng, ba trang chat, phím nói và micro" width="420">
+
+*Ảnh chụp dùng dữ liệu mẫu.*
+
 ## Đọc trước khi cài
 
 - **Giọng nói của bạn được gửi tới trang chat bạn chọn**, bằng tài khoản của chính bạn, theo chính sách riêng tư của nhà cung cấp đó. Đừng đọc nội dung mật. Không có gì gửi cho chúng tôi: [chính sách riêng tư](PRIVACY.md#chính-sách-riêng-tư).
