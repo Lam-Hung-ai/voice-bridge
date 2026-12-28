@@ -1,9 +1,11 @@
 #!/bin/bash
-# Thử tiện ích trên GNOME Shell thật, không màn hình. Chạy trong container hay máy CI Ubuntu:
-#   gnome/test/run.sh <thư mục tiện ích đã dựng> [probe.py...]
+# Chạy một bài thử trên GNOME Shell thật, không màn hình, trong container hay máy CI Ubuntu:
+#   gnome/test/run.sh <thư mục tiện ích đã dựng> [bài.py]   tiện ích nạp như của người dùng và bật sẵn (probe.py)
+#   gnome/test/run.sh --installed gnome/test/e2e.py         tiện ích của gói .deb đã cài, chưa bật: ứng dụng phải tự bật
 # Phiên riêng hoàn toàn: thư mục nhà tạm, D-Bus riêng, màn hình ảo 1280x800.
 set -euo pipefail
-extensions=$(realpath "$1")
+extensions=
+if [[ $1 != --installed ]]; then extensions=$(realpath "$1"); fi
 probe=$(realpath "${2:-$(dirname "$0")/probe.py}")
 shift $(($# > 1 ? 2 : 1))
 
@@ -13,7 +15,7 @@ export WAYLAND_DISPLAY=wayland-test LIBGL_ALWAYS_SOFTWARE=1 GSETTINGS_BACKEND=ke
 export WORK=$work EXTENSIONS=$extensions PROBE=$probe
 mkdir -p "$HOME/.local/share/gnome-shell" "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
-cp -r "$extensions" "$HOME/.local/share/gnome-shell/extensions"
+[[ -z $extensions ]] || cp -r "$extensions" "$HOME/.local/share/gnome-shell/extensions"
 
 # logind giả trên một bus "hệ thống" riêng: gnome-shell không khởi động được nếu không có nó, và container thì không có.
 cat >"$work/session.sh" <<'SESSION'
@@ -28,7 +30,7 @@ sleep 1
 major=$(gnome-shell --version | grep -oE '[0-9]+' | head -1)
 uuid=voice-bridge@lam-hung-ai.github.io
 if ((major < 45)); then uuid=voice-bridge-legacy@lam-hung-ai.github.io; fi
-gsettings set org.gnome.shell enabled-extensions "['$uuid']"
+[[ -z $EXTENSIONS ]] || gsettings set org.gnome.shell enabled-extensions "['$uuid']"
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '999' || true
 pipewire >"$WORK/pipewire.log" 2>&1 &
@@ -37,7 +39,7 @@ VOICE_BRIDGE_TRUSTED=$(readlink -f "$(command -v python3)") gnome-shell --headle
   --virtual-monitor 1280x800 --wayland-display "$WAYLAND_DISPLAY" >"$WORK/shell.log" 2>&1 &
 shell=$!
 status=0
-timeout 120 python3 "$PROBE" || status=$?
+timeout 280 python3 "$PROBE" || status=$?
 kill $shell $pipewire $logind $system 2>/dev/null || true
 wait $shell 2>/dev/null || true
 if ((status != 0)); then

@@ -1,5 +1,6 @@
 //! Linux: `pw-record`. Có tiếng sau khoảng 60 ms; thư viện dùng cho các hệ khác mất khoảng 340 ms trên cùng máy, đủ để mất từ đầu.
-//! Máy còn chạy PulseAudio (Ubuntu 22.04) thì `pw-record` không thu được gì, nên dùng `parec`.
+//! Máy còn chạy PulseAudio (Ubuntu 22.04) thì `pw-record` không thu được gì, và `pw-record` cũ (Ubuntu 24.04, PipeWire 1.0) chưa có
+//! `--raw`: hai trường hợp đó dùng `parec`.
 
 use super::{Microphone, choose};
 use crate::turn::Fail;
@@ -8,6 +9,7 @@ use std::process::Stdio;
 use std::time::Duration;
 use tokio::io::AsyncReadExt;
 use tokio::process::{Child, ChildStdout, Command};
+use tokio::sync::OnceCell;
 use tokio::time::timeout;
 use voice_bridge_core::audio::{FRAME_SAMPLES, Frame};
 use voice_bridge_core::error_code::ErrorCode;
@@ -19,7 +21,7 @@ pub struct Mic {
 
 impl Mic {
     pub async fn open(chosen: Option<&str>) -> Result<Self, Fail> {
-        let (source, pulseaudio) = tokio::join!(choose_source(chosen), on_pulseaudio());
+        let (source, parec) = tokio::join!(choose_source(chosen), needs_parec());
         let source = source?;
         let failed = || {
             Fail::new(
@@ -27,7 +29,7 @@ impl Mic {
                 "không mở được micro (PipeWire hay PulseAudio có đang chạy không?)",
             )
         };
-        let mut process = recorder(pulseaudio, &source)
+        let mut process = recorder(parec, &source)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -59,8 +61,8 @@ impl Mic {
 }
 
 /// Chương trình thu, ghi mẫu thô 48 kHz một kênh ra stdout.
-fn recorder(pulseaudio: bool, source: &str) -> Command {
-    if pulseaudio {
+fn recorder(parec_needed: bool, source: &str) -> Command {
+    if parec_needed {
         let mut parec = Command::new("parec");
         parec
             .args(["--raw", "--format=s16le", "--rate=48000", "--channels=1"])
@@ -89,8 +91,22 @@ fn recorder(pulseaudio: bool, source: &str) -> Command {
     record
 }
 
-async fn on_pulseaudio() -> bool {
-    is_pulseaudio(&String::from_utf8_lossy(&pactl(&["info"]).await))
+async fn needs_parec() -> bool {
+    /// Công cụ trên máy không đổi trong lúc chạy, hỏi một lần là đủ.
+    static RAW: OnceCell<bool> = OnceCell::const_new();
+    let raw = RAW.get_or_init(|| async {
+        let help = Command::new("pw-record")
+            .arg("--help")
+            .stdin(Stdio::null())
+            .output();
+        help.await.is_ok_and(|out| takes_raw(&out.stdout))
+    });
+    let (info, raw) = tokio::join!(pactl(&["info"]), raw);
+    !raw || is_pulseaudio(&String::from_utf8_lossy(&info))
+}
+
+fn takes_raw(help: &[u8]) -> bool {
+    help.windows(5).any(|at| at == b"--raw")
 }
 
 /// PipeWire đóng vai PulseAudio thì tự xưng `PulseAudio (on PipeWire …)`; PulseAudio thật xưng `pulseaudio`.
@@ -146,6 +162,12 @@ fn plugged(sources: &[Value]) -> Vec<Microphone> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn an_old_pw_record_is_recognised_by_its_help() {
+        assert!(takes_raw(b"  -a, --raw  RAW mode\n"));
+        assert!(!takes_raw(b"      --latency  Set node latency\n"));
+    }
 
     #[test]
     fn a_real_pulseaudio_is_told_apart_from_pipewire() {
