@@ -21,6 +21,7 @@ use tokio::sync::watch;
 use updates::NewVersion;
 use voice_bridge_engine::client::Client;
 use voice_bridge_engine::config::{self, Config};
+use voice_bridge_engine::desktop;
 use voice_bridge_engine::host::EngineHost;
 use voice_bridge_engine::settings::{self, Settings};
 use voice_bridge_engine::state::EngineView;
@@ -108,15 +109,22 @@ fn start(app: &App) -> tauri::Result<()> {
     let settings = settings();
     let system_language = sys_locale::get_locale();
     let language = settings.language.resolve(system_language.as_deref());
+    // GNOME không có lớp nổi: khung báo do tiện ích GNOME vẽ, qua thông báo của engine.
+    let shell_shows_state = desktop::has_own_indicator();
     let config = Config {
         asks_first: true,
+        notify: shell_shows_state,
         ..Config::from_env().with_settings(&settings)
     };
     let client = Client::new(config.endpoint.clone());
-    overlay::build(app.handle(), settings.overlay_position)?; // trước engine: phím nói dùng được thì khung nổi cũng phải sẵn sàng
+    if !shell_shows_state {
+        overlay::build(app.handle(), settings.overlay_position)?; // trước engine: phím nói dùng được thì khung nổi cũng phải sẵn sàng
+    }
     let (engine, views) = EngineHost::start(config)?;
     app.manage(RunningEngine(Mutex::new(Some(engine))));
-    overlay::follow(app.handle(), views.clone());
+    if !shell_shows_state {
+        overlay::follow(app.handle(), views.clone());
+    }
     let preferences = Preferences::new(config::settings_file(), settings, system_language);
     connect_interface(app.handle(), views, client, preferences, config::log_dir());
     updates::follow(app.handle());

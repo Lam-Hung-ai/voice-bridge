@@ -134,6 +134,12 @@ const write = (say: Say): Messages => ({
       (shortcut) =>
         `Hệ thống chưa cho ứng dụng dùng phím ${shortcut}. Hãy cho phép trong Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Trợ năng.`,
     ),
+    needsExtension: say(
+      (shortcut) =>
+        `The Voice bridge helper for GNOME is not running yet. Log out and log in again, then ${shortcut} starts working by itself.`,
+      (shortcut) =>
+        `Tiện ích GNOME của Voice bridge chưa chạy. Đăng xuất rồi đăng nhập lại, phím ${shortcut} sẽ tự dùng được.`,
+    ),
     blocked: say(
       (shortcut) =>
         `${shortcut} is paused because a password field is open. It works again when that field closes.`,

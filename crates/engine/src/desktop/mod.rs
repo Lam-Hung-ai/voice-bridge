@@ -2,6 +2,8 @@
 //! có đủ `ChatWindows` và `UserDesktop`, phần còn lại của ứng dụng không đổi.
 
 #[cfg(target_os = "linux")]
+mod gnome;
+#[cfg(target_os = "linux")]
 mod hyprland;
 #[cfg(target_os = "linux")]
 mod logind;
@@ -158,10 +160,29 @@ pub trait UserDesktop: Send + Sync {
 pub trait Desktop: ChatWindows + UserDesktop {}
 impl<T: ChatWindows + UserDesktop> Desktop for T {}
 
+/// Màn hình làm việc tự vẽ được khung báo (GNOME, qua tiện ích của ta), nên ứng dụng không mở khung nổi của mình: GNOME không có
+/// lớp nổi, cửa sổ đó sẽ giành focus của ô đang gõ.
+pub fn has_own_indicator() -> bool {
+    cfg!(target_os = "linux")
+        && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_none()
+        && on_gnome()
+}
+
+fn on_gnome() -> bool {
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    desktop
+        .split(':')
+        .any(|part| part.eq_ignore_ascii_case("GNOME"))
+}
+
 pub fn detect() -> Arc<dyn Desktop> {
     #[cfg(target_os = "linux")]
     if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
         return Arc::new(hyprland::Hyprland::default());
+    }
+    #[cfg(target_os = "linux")]
+    if on_gnome() {
+        return Arc::new(gnome::Gnome::default());
     }
     #[cfg(any(windows, target_os = "macos"))]
     return Arc::new(portable::Portable::default());

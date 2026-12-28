@@ -85,6 +85,7 @@ function Ready({ talkKey }: { talkKey: EngineState["talkKey"] }) {
     case "taken":
       return <p role="alert">{text.talkKey.taken(shortcut, status.by)}</p>;
     case "needsPermission":
+    case "needsExtension":
     case "blocked":
     case "lost":
     case "unsupported":

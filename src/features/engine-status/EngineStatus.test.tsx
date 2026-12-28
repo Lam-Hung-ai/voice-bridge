@@ -115,6 +115,7 @@ test.each([
 test.each<[KeyStatus, string]>([
   [{ kind: "taken", by: "Ghi màn hình" }, text.talkKey.taken("F9", "Ghi màn hình")],
   [{ kind: "needsPermission" }, text.talkKey.needsPermission("F9")],
+  [{ kind: "needsExtension" }, text.talkKey.needsExtension("F9")],
   [{ kind: "blocked" }, text.talkKey.blocked("F9")],
   [{ kind: "lost" }, text.talkKey.lost("F9")],
   [{ kind: "unsupported" }, text.talkKey.unsupported("F9")],

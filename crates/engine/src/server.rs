@@ -101,13 +101,20 @@ async fn run(server: Server, desktop: Arc<dyn Desktop>, stop: impl Future<Output
     if let Err(e) = config.move_old_data() {
         log::warn!("chưa chuyển được dữ liệu cũ, để nguyên chỗ cũ: {e}");
     }
-    let notify = config.notify;
+    let reader = config.notify.then(|| notifier::Reader {
+        settings_file: config.settings_file.clone(),
+        in_app: config.asks_first,
+    });
     let windows = Arc::clone(&desktop);
     let user: Arc<dyn UserDesktop> = desktop;
     let engine = Rc::new(Engine::new(config, windows));
     let dictation = Dictation::start(&engine, Arc::clone(&user));
-    if notify {
-        spawn_local(notifier::announce(engine.watch(), Arc::clone(&user)));
+    if let Some(reader) = reader {
+        spawn_local(notifier::announce(
+            engine.watch(),
+            Arc::clone(&user),
+            reader,
+        ));
     }
 
     let e = Rc::clone(&engine);
