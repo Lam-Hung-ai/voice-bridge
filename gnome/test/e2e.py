@@ -1,5 +1,6 @@
 """Cả đường ống trên Ubuntu GNOME, với đúng gói đã cài: phím thật bơm vào mutter, micro ảo, trang giả `test/www/d.html` trong cửa sổ
-chat ẩn, chữ dán vào một ô nhập đang dùng. Chạy bằng `gnome/test/run.sh --installed gnome/test/e2e.py` sau khi cài gói `.deb`.
+chat ẩn, chữ dán vào một ô nhập đang dùng. Chạy bằng `gnome/test/run.sh --installed gnome/test/e2e.py` sau khi cài gói `.deb`;
+thêm `app` thì engine chạy trong chính ứng dụng `voice-bridge`, không phải `vbctl serve`.
 
 Cần: `CHROME` (Chrome for Testing), `ffmpeg`, `paplay`, và máy chủ âm thanh của bản Ubuntu đó (PulseAudio hay PipeWire).
 """
@@ -26,6 +27,7 @@ WORDS, RATE = 8, 48_000
 WORK = os.environ["WORK"]
 REPOSITORY = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 KEY_F9, KEY_ESC = 67, 1
+APP = "app" in sys.argv[1:]
 processes = []
 
 
@@ -34,6 +36,10 @@ def start(args, log, env=None):
     process = subprocess.Popen(args, stdout=out, stderr=out, stdin=subprocess.DEVNULL, env=env)
     processes.append(process)
     return process
+
+
+def process_alive():
+    return run("pgrep", "-x", "voice-bridge")[0] == 0
 
 
 def run(*args, env=None):
@@ -146,7 +152,15 @@ def main():
 
     # Trình duyệt chạy sẵn, như của người dùng; extension nối tới engine rồi mới mở trang.
     start(browser.split() + ["about:blank"], "chrome.log")
-    start(["vbctl", "serve"], "engine.log", env=env)
+    if APP:
+        # Như người đã qua màn hình đầu: đã đồng ý, không chọn trang thật nào.
+        settings = os.path.join(WORK, "settings.json")
+        with open(settings, "w") as file:
+            json.dump({"agreedTo": 1, "sources": [], "talkKey": "F9", "checkForUpdates": False}, file)
+        env.update(VOICE_BRIDGE_SETTINGS=settings, VOICE_BRIDGE_LOGS=os.path.join(WORK, "logs"), VOICE_BRIDGE_UPDATES="")
+        start(["voice-bridge", "--hidden"], "engine.log", env=env)
+    else:
+        start(["vbctl", "serve"], "engine.log", env=env)
     # Tiện ích GNOME cài theo gói nhưng chưa bật: engine phải tự bật.
     until("engine tự bật tiện ích GNOME", lambda: call("Locked") is False, 60)
     check("engine tự bật tiện ích GNOME", True)
@@ -177,7 +191,13 @@ def main():
     speak()
     released = time.monotonic()
     keyboard.key(KEY_F9, False)
-    until("chữ vào ô nhập", lambda: SPOKEN in read(typed), 30)
+    try:
+        until("chữ vào ô nhập", lambda: SPOKEN in read(typed), 30)
+    except SystemExit:
+        focused = call("FocusedWindow")
+        print("    cửa sổ đang giữ phím:", [w[:3] for w in windows() if w[0] == focused] or repr(focused), "| ô nhập:", target[0][:2])
+        print("    ô nhập đang có:", repr(read(typed)), "| thống kê:", run("vbctl", "stats", env=env)[1][-200:])
+        raise
     check("giữ F9, nói, nhả: chữ hiện ở ô đang gõ", read(typed).strip() == SPOKEN,
           f"{read(typed)!r} sau {time.monotonic() - released:.1f}s")
 
@@ -202,6 +222,10 @@ def main():
     spin(6.0)
     check("Esc: không dán gì", read(typed) == before, repr(read(typed)))
     check("ô nhập vẫn đang được dùng", call("FocusedWindow") == target[0][0])
+    if APP:
+        # GNOME không có lớp nổi: khung báo do tiện ích vẽ, ứng dụng không được mở cửa sổ nào của mình chen vào.
+        mine = [w[1:3] for w in windows() if "voice" in w[1].lower()]
+        check("ứng dụng không mở cửa sổ khung nổi", not mine and process_alive(), str(mine))
 
     code, out, err = run("vbctl", "close", url, env=env)
     check("đóng cửa sổ chat", code == 0 and not [w for w in windows() if w[0] in [c[0] for c in chat]], err)

@@ -2,6 +2,15 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 28/12/2026: chạy trên Ubuntu GNOME từ 22.04 (QD-19)
+
+Extension không đổi, vẫn là 0.28.2.
+
+- **Trước:** trên Ubuntu ứng dụng mở được nhưng giữ phím không có gì xảy ra: phần Linux chỉ viết cho Hyprland.
+- **Đã đổi:** tiện ích GNOME Shell (`gnome/`) lo phím nói, dán chữ, clipboard, cửa sổ chat ẩn và khung báo; lớp `desktop/gnome` gọi nó qua D-Bus. GNOME trước 48 không báo lúc nhả phím nên tiện ích giữ bàn phím trong lúc giữ phím nói. Ubuntu 22.04 còn PulseAudio, 24.04 có `pw-record` cũ: thu bằng `parec`. Gói `.deb` dựng trên 22.04.
+- **Đo được:** với gói đã cài trên Ubuntu 22.04, 24.04, 26.04 (GNOME 42, 46, 50), micro ảo và trang giả: giữ để nói, rảnh tay, `Esc` đều đúng; đủ tám từ; chữ tới ô đang gõ sau 1,2 giây.
+- **Chưa thử:** máy Ubuntu thật, micro thật, trang chat thật, khung báo nhìn bằng mắt.
+
 ## 28/12/2026: bộ cài cho mọi hệ và kiến trúc phổ biến (QD-18)
 
 Extension không đổi, vẫn là 0.28.2.

@@ -59,9 +59,16 @@ def windows():
 
 
 def focus(window):
-    """Người thật thì bấm vào cửa sổ; GNOME không tự trao focus cho cửa sổ do tiến trình khác mở."""
-    call("Show", "(s)", window)
-    spin(0.8)
+    """Người thật thì bấm vào cửa sổ; GNOME không tự trao focus cho cửa sổ do tiến trình khác mở. Cửa sổ có trong danh sách trước
+    khi hiện xong, nên bấm tới khi nó thật sự nhận phím."""
+
+    def focused():
+        call("Show", "(s)", window)
+        spin(0.5)
+        return call("FocusedWindow") == window
+
+    until("cửa sổ thử nhận phím", focused, 20)
+    spin(0.5)
 
 
 class Keyboard:

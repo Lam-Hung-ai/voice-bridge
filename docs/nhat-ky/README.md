@@ -49,3 +49,4 @@ Chỉ ghi mốc của cả dự án: `BẮT ĐẦU`, `KẾT THÚC`, `PHÁT HÀNH
 | 27/12/2026 | S6 | BẮT ĐẦU | Gói cài Arch, phát hành bản Linux; ghi bù ngày 28/12 | |
 | 28/12/2026 | S7 | BẮT ĐẦU | Phần làm được khi chưa có máy: bản dựng thử, tờ hướng dẫn, cả đường ống trên CI | |
 | 28/12/2026 | S8 | BẮT ĐẦU | Làm trước bộ cài Windows, macOS theo yêu cầu người dùng | QD-18 |
+| 28/12/2026 | S9 | BẮT ĐẦU | Ubuntu GNOME từ 22.04 theo yêu cầu người dùng | QD-19 |

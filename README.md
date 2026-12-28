@@ -22,7 +22,8 @@ Voice bridge uses the dictation button of a web chat you are already signed in t
 
 | | Tested with |
 |---|---|
-| System | [Omarchy](https://omarchy.org) 4.6, with Hyprland 0.57. **Other Linux desktops are not supported yet** |
+| System | [Omarchy](https://omarchy.org) 4.6, with Hyprland 0.57. **Other Linux desktops are not supported yet**, except Ubuntu below |
+| Ubuntu 22.04 and newer (GNOME) | **Test build.** It works on clean test machines; nobody has used it on a real computer yet |
 | Browser | Chrome and Chromium 159, Brave 1.101 |
 | Windows (x64, ARM64), macOS (Apple silicon, Intel) | **Test builds.** They work on CI machines; nobody has used them on a real computer yet |
 
@@ -42,6 +43,15 @@ On Omarchy:
 5. Click the **Try it** box in the settings, hold `F9` and speak.
 
 The first few sentences on each page are slower, because the app is learning how long that page takes.
+
+### Ubuntu (test build)
+
+1. From the [latest release](https://github.com/Lam-Hung-ai/voice-bridge/releases/latest), download `voice-bridge-…-ubuntu-amd64.deb`, then:
+   ```bash
+   sudo apt install ~/Downloads/voice-bridge-*-ubuntu-amd64.deb
+   ```
+2. **Log out and back in once**, so that GNOME picks up the Voice bridge helper. Then open **Voice bridge**.
+3. Continue with steps 2 to 5 above. Use Google Chrome from its `.deb`; the Chromium snap cannot load the extension.
 
 ### Windows and macOS (test builds)
 
@@ -75,7 +85,7 @@ Closing the window keeps Voice bridge running. To stop it, use **Quit** in the s
 
 The app tells you when there is a new version. Install it like the first time, then quit Voice bridge, open it again, and restart the browser so that it picks up the new extension.
 
-To remove it: `sudo pacman -R voice-bridge` on Omarchy, **Settings → Apps** on Windows, or move the app to the Trash on macOS; then remove the extension in the browser. Your history and settings are kept; pacman prints how to delete them.
+To remove it: `sudo pacman -R voice-bridge` on Omarchy, `sudo apt remove voice-bridge` on Ubuntu, **Settings → Apps** on Windows, or move the app to the Trash on macOS; then remove the extension in the browser. Your history and settings are kept; pacman prints how to delete them.
 
 ## More
 

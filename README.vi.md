@@ -22,7 +22,8 @@ Voice bridge dùng nút đọc chính tả của trang chat bạn đã đăng nh
 
 | | Đã thử với |
 |---|---|
-| Hệ điều hành | [Omarchy](https://omarchy.org) 4.6, Hyprland 0.57. **Chưa hỗ trợ màn hình làm việc Linux khác** |
+| Hệ điều hành | [Omarchy](https://omarchy.org) 4.6, Hyprland 0.57. **Chưa hỗ trợ màn hình làm việc Linux khác**, trừ Ubuntu ở dưới |
+| Ubuntu 22.04 trở lên (GNOME) | **Bản thử.** Đã chạy được trên máy thử sạch; chưa ai dùng trên máy thật |
 | Trình duyệt | Chrome và Chromium 159, Brave 1.101 |
 | Windows (x64, ARM64), macOS (Apple Silicon, Intel) | **Bản thử.** Đã chạy được trên máy của CI; chưa ai dùng trên máy thật |
 
@@ -42,6 +43,15 @@ Trên Omarchy:
 5. Bấm vào ô **Nói thử** trong phần Cài đặt, giữ `F9` rồi nói.
 
 Vài câu đầu trên mỗi trang chậm hơn, vì ứng dụng đang học xem trang đó cần bao lâu.
+
+### Ubuntu (bản thử)
+
+1. Ở [bản mới nhất](https://github.com/Lam-Hung-ai/voice-bridge/releases/latest), tải `voice-bridge-…-ubuntu-amd64.deb`, rồi:
+   ```bash
+   sudo apt install ~/Downloads/voice-bridge-*-ubuntu-amd64.deb
+   ```
+2. **Đăng xuất rồi đăng nhập lại một lần**, để GNOME nhận tiện ích của Voice bridge. Sau đó mở **Voice bridge**.
+3. Làm tiếp các bước 2 tới 5 ở trên. Dùng Google Chrome bản `.deb`; Chromium bản snap không nạp được tiện ích.
 
 ### Windows và macOS (bản thử)
 
@@ -75,7 +85,7 @@ Vài câu đầu trên mỗi trang chậm hơn, vì ứng dụng đang học xem
 
 Có bản mới thì ứng dụng báo. Cài như lần đầu, rồi thoát hẳn Voice bridge, mở lại, và khởi động lại trình duyệt để nó nhận tiện ích mới.
 
-Gỡ: `sudo pacman -R voice-bridge` trên Omarchy, **Settings → Apps** trên Windows, hoặc kéo ứng dụng vào Thùng rác trên macOS; rồi gỡ tiện ích trong trình duyệt. Lịch sử và cài đặt được giữ lại; pacman in ra cách xóa.
+Gỡ: `sudo pacman -R voice-bridge` trên Omarchy, `sudo apt remove voice-bridge` trên Ubuntu, **Settings → Apps** trên Windows, hoặc kéo ứng dụng vào Thùng rác trên macOS; rồi gỡ tiện ích trong trình duyệt. Lịch sử và cài đặt được giữ lại; pacman in ra cách xóa.
 
 ## Thêm
 

@@ -16,6 +16,8 @@
 ## Bản đồ mã
 **Lõi Rust là bản chính**, F9 và `start.sh` dùng nó: `crates/core` logic thuần · `crates/engine` chạy lượt nói, lệnh `vbctl`, phần riêng từng hệ điều hành ở `src/desktop/` và `src/mic/` · `crates/native` nơi duy nhất được dùng `unsafe`.
 
+Trên GNOME (Ubuntu): `gnome/` là tiện ích GNOME Shell mà `desktop/gnome/` gọi qua D-Bus, vì chỉ chính màn hình làm việc mới nghe được phím, giấu cửa sổ và dán chữ ở đó.
+
 Trong Chrome: `ext/page.js` chạy trong trang · `ext/background.js`, `bridge.js` chuyển tin. Kiểm thử cả đường ống: `crates/e2e`, chạy bằng `cargo e2e`; trang giả ở `test/www`.
 
 **Bản Python là dự phòng, để đối chiếu:** `daemon.py` (server), `webstt.py` (máy khách), `test/run.py` và `test/server.py` (bộ thử). Không thêm tính năng và không sửa hành vi ở đó; muốn biết trước đây làm thế nào thì tra ở đó. Bảng tên tương ứng giữa hai bản: `docs/02`, mục 1. Chưa xóa khi người dùng chưa yêu cầu.
@@ -33,6 +35,8 @@ cargo e2e --exe webstt.py [nhóm...]   # cùng bộ thử, cho bản Python dự
 pnpm tauri dev                        # ứng dụng desktop
 pnpm verify                           # mọi kiểm tra của ứng dụng desktop, giống CI
 pnpm build && cargo build -p voice-bridge --features tauri/custom-protocol && pnpm test:native  # ứng dụng đã dựng, cửa sổ thật (Linux)
+gnome/test/in-docker.sh 22.04 <deb> <tiện ích đã dựng>  # tiện ích và cả đường ống trên Ubuntu GNOME sạch, cần docker
+packaging/ubuntu/build.sh             # gói .deb, chạy trên Ubuntu 22.04
 packaging/arch/build.sh               # gói cài cho Arch, từ commit hiện tại; bản phát hành do CI dựng
 pnpm rust:chat-windows                # chỉ Windows, macOS: cửa sổ chat và cả đường ống với trình duyệt thật (cần VOICE_BRIDGE_TEST_BROWSER, ffmpeg); CI chạy trên máy của hai hệ đó
 ```

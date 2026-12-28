@@ -39,7 +39,7 @@ VOICE_BRIDGE_TRUSTED=$(readlink -f "$(command -v python3)") gnome-shell --headle
   --virtual-monitor 1280x800 --wayland-display "$WAYLAND_DISPLAY" >"$WORK/shell.log" 2>&1 &
 shell=$!
 status=0
-timeout 280 python3 "$PROBE" || status=$?
+timeout 280 python3 "$PROBE" "$@" || status=$?
 kill $shell $pipewire $logind $system 2>/dev/null || true
 wait $shell 2>/dev/null || true
 if ((status != 0)); then
