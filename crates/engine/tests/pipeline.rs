@@ -81,22 +81,22 @@ fn answer(mut stream: TcpStream, page: &str) -> std::io::Result<()> {
     stream.write_all(body.as_bytes())
 }
 
-/// Extension của mã đang thử, thêm quyền chạy trên trang giả và đổi sang cổng của bài thử, như `cargo e2e`.
-fn copy_extension(to: &Path, port: u16) {
+fn copy_dir(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
-    for entry in std::fs::read_dir(repository("ext")).unwrap() {
+    for entry in std::fs::read_dir(from).unwrap() {
         let entry = entry.unwrap();
-        if entry.file_type().unwrap().is_file() {
-            std::fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_dir(&entry.path(), &target);
         } else {
-            let inside = to.join(entry.file_name());
-            std::fs::create_dir_all(&inside).unwrap();
-            for file in std::fs::read_dir(entry.path()).unwrap() {
-                let file = file.unwrap();
-                std::fs::copy(file.path(), inside.join(file.file_name())).unwrap();
-            }
+            std::fs::copy(entry.path(), target).unwrap();
         }
     }
+}
+
+/// Extension của mã đang thử, thêm quyền chạy trên trang giả và đổi sang cổng của bài thử, như `cargo e2e`.
+fn copy_extension(to: &Path, port: u16) {
+    copy_dir(&repository("ext"), to);
     let path = to.join("manifest.json");
     let mut manifest: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     let fake = json!("http://*.localhost/*");
