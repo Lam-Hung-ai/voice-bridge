@@ -28,7 +28,7 @@
     "rust:lint": "cargo clippy --workspace --all-targets --locked -- -D warnings",
     "rust:test": "cargo test --workspace --locked",
     "rust:native": "cargo clippy --workspace --exclude voice-bridge-e2e --all-targets --locked -- -D warnings && cargo test --workspace --exclude voice-bridge-e2e --locked",
-    "rust:chat-windows": "cargo test --workspace --exclude voice-bridge-e2e --locked -- --ignored --nocapture",
+    "rust:chat-windows": "cargo test --workspace --exclude voice-bridge-e2e --locked --no-fail-fast -- --ignored --nocapture",
     "rust:portable": "LIBSQLITE3_SYS_USE_PKG_CONFIG=1 SQLITE3_LIB_DIR=/dev/null cargo clippy -p voice-bridge-core -p voice-bridge-engine -p voice-bridge-native --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings && LIBSQLITE3_SYS_USE_PKG_CONFIG=1 SQLITE3_LIB_DIR=/dev/null cargo clippy -p voice-bridge-core -p voice-bridge-engine -p voice-bridge-native --all-targets --locked --target aarch64-apple-darwin -- -D warnings",
     "rust:deny": "cargo-deny --workspace check",
     "js:audit": "pnpm audit",

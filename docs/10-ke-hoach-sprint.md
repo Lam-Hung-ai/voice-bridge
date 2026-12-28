@@ -17,7 +17,7 @@ Tệp này là bản tổng quan. Việc cụ thể ở [`sprints/`](sprints/), 
 | [**S4** Không mất câu](sprints/sprint-4-khong-mat-cau.md) | Lịch sử, thử lại, khôi phục sau khi tắt đột ngột | Hợp đồng chung của S2 | Đã gộp vào `main`, chờ dùng thử |
 | [**S5** Nguồn và cài đặt](sprints/sprint-5-nguon-va-cai-dat.md) | Chọn trình duyệt và tài khoản, đổi phím, đổi ngôn ngữ | Hợp đồng chung của S2 | Đã gộp vào `main`, chờ thử trang thật đã đăng nhập |
 | [**S6** Phát hành bản Linux](sprints/sprint-6-phat-hanh-linux.md) | Người lạ tự cài và nói được trong 5 phút. **Công khai cho Omarchy** | S3, S4, S5, Store duyệt | Đã gộp vào `main`, chờ người lạ cài thử |
-| [**S7** Windows, macOS](sprints/sprint-7-windows-va-macos.md) | Chạy thật trên hai hệ này | S2 tới S5, có máy | Chờ máy |
+| [**S7** Windows, macOS](sprints/sprint-7-windows-va-macos.md) | Chạy thật trên hai hệ này | S2 tới S5, có máy | Trên máy CI đã đạt cả đường ống; còn lại chờ máy thật |
 | [**S8** Phát hành rộng](sprints/sprint-8-phat-hanh-rong.md) | **Công khai bản Windows, macOS**, tự cập nhật | S6, S7 | Để sau |
 
 ```mermaid
@@ -67,6 +67,7 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 | Nói chuyện giữa ứng dụng và engine | Đạt | Qua bài thử | Qua bài thử |
 | Vỏ Tauri | Qua bài thử | Qua bài thử | Qua bài thử |
 | Mở và ẩn cửa sổ chat | Đạt | Qua bài thử, trình duyệt thật | Qua bài thử, trình duyệt thật |
+| Cả đường ống (trên Windows, macOS: tệp âm thanh thay micro, trang giả) | Đạt | Qua bài thử, trình duyệt thật | Qua bài thử, trình duyệt thật |
 | Dán chữ | Đạt | Qua bài thử | Qua bài thử |
 | Phím | Qua bài thử | Qua bài thử | Qua bài thử |
 | Khung nổi, khay | Qua bài thử | Qua bài thử | Qua bài thử |
@@ -74,7 +75,7 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 | Màn hình cài đặt | Qua bài thử | Qua bài thử | Qua bài thử |
 | Tìm trình duyệt, profile | Qua bài thử | Qua bài thử | Qua bài thử |
 
-**Đạt**: đã chạy thật. **Qua bài thử**: bài thử đạt nhưng **chưa ai dùng thật**. Với Windows, macOS đó chỉ là biên dịch, lint và bài thử đơn vị trên máy của CI; với Linux là cả đường ống trong một Hyprland riêng. Sprint nào đổi mức của một ô thì sửa bảng này trong cùng PR.
+**Đạt**: đã chạy thật. **Qua bài thử**: bài thử đạt nhưng **chưa ai dùng thật**. Với Windows, macOS đó là biên dịch, lint và bài thử đơn vị trên máy của CI, ô ghi "trình duyệt thật" thì chạy thêm với Chrome và trang giả; với Linux là cả đường ống trong một Hyprland riêng. Sprint nào đổi mức của một ô thì sửa bảng này trong cùng PR.
 
 ## 4. Khi nào một task được coi là xong
 
