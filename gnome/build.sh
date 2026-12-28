@@ -1,8 +1,9 @@
 #!/bin/bash
 # Ghép tiện ích GNOME Shell thành hai bản, vì GNOME đổi cách nạp mã ở bản 45: gnome/build.sh [thư mục ra]
 set -euo pipefail
-cd "$(dirname "$0")"
-out=${1:-../target/gnome}
+here=$(dirname "$0")
+out=$(realpath -m "${1:-$here/../target/gnome}") # tính trước khi đổi thư mục, đường dẫn tương đối là theo nơi gọi
+cd "$here"
 
 make() { # <uuid> <kiểu> <các bản GNOME>
   mkdir -p "$out/$1"
