@@ -2,6 +2,14 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 28/12/2026: thôi dùng một trang thì quyền micro được trả lại thật
+
+Extension không đổi, vẫn là 0.28.9.
+
+- **Trước:** bỏ một trang khỏi ứng dụng thì tiện ích trả quyền về "Hỏi", nhưng trang kịp báo "prompt" trước khi đóng và engine lại xin cấp, nên quyền vẫn là cho phép. Trang người dùng từng tự chặn thì không bị, vì tiện ích để yên trang đã chặn. Trang mở bằng `vbctl open` khi ứng dụng có nguồn khác thì bị cấp rồi trả lại lặp mãi.
+- **Đổi:** engine nhớ trang đã thôi dùng và không xin cấp cho nó, tới khi được chọn lại; trang đang mở luôn được tính là đang dùng.
+- **Đo được:** hai bài thử mới trượt trên mã cũ, đạt trên mã mới. Chưa thử trên trang thật.
+
 ## 28/12/2026: nút "Cho phép micro" (extension 0.28.9)
 
 - **Trước:** trang bị người dùng chặn micro thì phải tự vào `chrome://settings/content/microphone` để mở lại.

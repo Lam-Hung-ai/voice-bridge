@@ -97,6 +97,10 @@ impl Engine {
         let dropped: Vec<String> = {
             let mut s = self.state.borrow_mut();
             let old = std::mem::replace(&mut s.chosen, pages);
+            let chosen = s.chosen_hosts();
+            s.dropped
+                .extend(old.iter().map(|page| page.host().to_owned()));
+            s.dropped.retain(|host| !chosen.contains(host));
             let gone = old.iter().filter(|page| !s.chosen.contains(page));
             gone.map(|page| page.host().to_owned()).collect()
         };

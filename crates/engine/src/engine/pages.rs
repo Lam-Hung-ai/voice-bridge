@@ -63,10 +63,13 @@ impl Engine {
     /// mới được biết. Chưa chọn trang nào (`vbctl serve`) thì không nói gì, kẻo nó trả lại hết.
     pub(super) fn tell_microphone_sites(&self) {
         let s = self.state.borrow();
-        let hosts = s.chosen_hosts();
-        if hosts.is_empty() {
+        if s.chosen.is_empty() {
             return;
         }
+        // Trang mở bằng `vbctl open` cũng đang dùng, dù không nằm trong danh sách đã chọn.
+        let open = s.tabs.iter().map(|(host, _)| host.clone());
+        let mut hosts: Vec<String> = s.chosen_hosts().into_iter().chain(open).collect();
+        hosts.retain(|host| !s.dropped.contains(host));
         let message = json!({"type": "microphoneSites", "hosts": hosts}).to_string();
         let holding = s.conns.iter();
         for (_, tx) in holding.filter(|(id, _)| s.owner.values().any(|c| c == *id)) {
@@ -146,7 +149,9 @@ impl Engine {
                 // Hộp thoại xin quyền nằm trong cửa sổ ẩn, không ai thấy. Chỉ cửa sổ đã khớp mã mới được cấp: đuôi `#voice-bridge` trong
                 // địa chỉ thì ai cũng gõ được. "denied" cũng hỏi: có thể Chrome tự chặn vì hộp thoại bị bỏ qua nhiều lần. Chỉ tiện ích
                 // phân biệt được, và nó để yên trang do chính người dùng chặn.
-                if now == "prompt" || now == "denied" {
+                // Trang vừa bị bỏ chọn còn kịp báo "prompt" trước khi đóng, vì quyền vừa được trả lại: cấp nữa là phá mất việc đó.
+                let dropped = self.state.borrow().dropped.contains(&host);
+                if !dropped && (now == "prompt" || now == "denied") {
                     self.send(&host, json!({"type": "allowMicrophone"}));
                 }
             }

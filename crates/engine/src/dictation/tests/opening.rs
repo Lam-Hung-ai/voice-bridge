@@ -528,3 +528,70 @@ async fn the_user_can_allow_a_blocked_microphone_from_the_app() {
     })
     .await;
 }
+
+/// Thôi dùng một trang: tiện ích trả lại quyền, trang kịp báo "prompt" trước khi đóng, và không được cấp lại. Dùng lại thì cấp lại.
+#[tokio::test]
+async fn a_page_the_user_stopped_using_does_not_get_the_microphone_back() {
+    with_sources(&[CLAUDE, GROK], async |b| {
+        let engine = b.engine();
+        engine.open_missing().await;
+        let (to_page, mut asked) = unbounded_channel::<String>();
+        let conn = engine.connected(to_page);
+        let mut heard = move || std::iter::from_fn(|| asked.try_recv().ok()).collect::<Vec<_>>();
+        let report = |host: &str, microphone: &str| {
+            let token = engine.pair(host);
+            let mut info = page_info(host, &token, true);
+            info["mic"] = json!(microphone);
+            engine.on_message(conn, crate::turn::object(info));
+        };
+        report(CLAUDE, "granted");
+        report(GROK, "granted");
+        let both = engine.chosen_pages();
+        let claude: Vec<_> = both
+            .iter()
+            .filter(|p| p.host() == CLAUDE)
+            .cloned()
+            .collect();
+        let _ = heard();
+
+        engine.choose_sources(claude).await;
+        report(GROK, "prompt");
+        report(CLAUDE, "granted");
+        let told = heard();
+        let sites = |m: &&String| m.contains("microphoneSites");
+        assert!(told.iter().filter(sites).count() >= 2);
+        assert!(
+            told.iter().filter(sites).all(|m| !m.contains(GROK)),
+            "{told:?}"
+        );
+        assert!(
+            !told.iter().any(|m| m.contains("allowMicrophone")),
+            "{told:?}"
+        );
+
+        engine.choose_sources(both).await;
+        report(GROK, "prompt");
+        assert!(heard().iter().any(|m| m.contains("allowMicrophone")));
+    })
+    .await;
+}
+
+/// Trang mở bằng dòng lệnh, không nằm trong danh sách đã chọn, vẫn đang dùng: báo thiếu nó thì tiện ích trả lại quyền, trang xin lại,
+/// và cứ thế lặp mãi.
+#[tokio::test]
+async fn a_page_opened_by_hand_keeps_the_microphone_while_it_is_open() {
+    with_sources(&[CLAUDE], async |b| {
+        let engine = b.engine();
+        let (to_page, mut asked) = unbounded_channel::<String>();
+        let conn = engine.connected(to_page);
+        let token = engine.pair(GROK);
+        let mut info = page_info(GROK, &token, true);
+        info["mic"] = json!("prompt");
+        engine.on_message(conn, crate::turn::object(info));
+        let told: Vec<_> = std::iter::from_fn(|| asked.try_recv().ok()).collect();
+        assert!(told.iter().any(|m| m.contains("allowMicrophone")));
+        let sites = told.iter().find(|m| m.contains("microphoneSites"));
+        assert!(sites.unwrap().contains(GROK), "{told:?}");
+    })
+    .await;
+}

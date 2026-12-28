@@ -80,6 +80,8 @@ struct State {
     microphone: Option<String>,
     /// Nguồn người dùng chọn, cái đầu là nguồn chính.
     chosen: Vec<Page>,
+    /// Trang người dùng đã thôi dùng từ lúc engine chạy: không cấp micro cho chúng nữa, tới khi được chọn lại.
+    dropped: HashSet<String>,
     /// Trang -> lúc ta mở cửa sổ của nó.
     opening: HashMap<String, Instant>,
     /// Lần mở gần nhất không được thì vì sao.
@@ -144,6 +146,7 @@ impl Engine {
             state: RefCell::new(State {
                 seq: seed, // số lượt không trùng với lần chạy trước mà trang còn nhớ
                 chosen: config.pages.clone(),
+                dropped: HashSet::new(),
                 set_up: config.set_up,
                 microphone: config.microphone.clone(),
                 ..State::default()
