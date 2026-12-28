@@ -118,7 +118,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
 |---|---|---|---|---|---|
 | L-S7-01 | Thấp | **macOS:** `vbctl inspect` một trang trong cửa sổ ẩn không được trả lời, báo "trang không trả lời" sau 5 giây. **Chưa rõ nguyên nhân** | Một lần, job `macos` của PR #26, commit `cdb9af8`: hỏi ngay sau khi trang báo sẵn sàng; lúc bài thử dừng, engine báo extension không còn nối. Chưa lặp lại: các bản sau không hỏi ở thời điểm đó nữa, và ba lượt nói sau khi trang sẵn sàng đều đạt | S7 | Mới |
-| L-S7-02 | Thấp | Bài thử đơn vị `a_sentence_cut_short_by_a_crash_can_be_recovered_after_restart` chờ quá 8 giây trên **Windows** của CI | Hai trong bảy lượt Windows ngày 28/12, job `windows (lint and unit tests)` của PR #26, commit `8ef83dd` và `76359c6` (`dictation/tests.rs`, hàm `until`); chạy lại đúng `8ef83dd` thì đạt. Trên Linux và macOS chưa gặp. **Chưa rõ** nó đang đợi trạng thái nào: từ `d01062b` CI in backtrace, lần hỏng tới sẽ chỉ ra dòng | S4 | Mới |
+| L-S7-02 | Trung bình | Bài thử đơn vị `a_sentence_cut_short_by_a_crash_can_be_recovered_after_restart` hỏng chập chờn trên **Windows** của CI, chặn việc gộp | 3 trong 11 lượt Windows của PR #26, ngày 28/12 (PR không đổi mã chạy). Backtrace: đợi `Overlay::Interrupted` mãi (`dictation/tests.rs:789`). **Nguyên nhân:** bài thử chụp lại đĩa sau `history.flush()`, mà `flush` chỉ đợi 1 giây (`LAST_WRITES`); đĩa chậm hơn thế thì bản chụp thiếu câu. Lặp lại được trên Linux: cho `Job::Begin` ngủ 1,5 giây thì hỏng đúng ở dòng đó. **Cách sửa đã thử:** thêm `b.history().await;` ngay sau `flush` (đợi hết hàng đợi ghi, không hạn giờ) thì đạt kể cả khi đĩa chậm | S4 | Mới |
 
 ## S8 phát hiện
 
