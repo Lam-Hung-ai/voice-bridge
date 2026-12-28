@@ -1,0 +1,280 @@
+//! Cả đường ống trên máy Windows và macOS của CI: engine thật, extension thật, trang giả `test/www/d.html` trong một cửa sổ ẩn, và một
+//! tệp âm thanh thay cho micro. Chạy cùng `pnpm rust:chat-windows`. Linux có `cargo e2e`.
+//!
+//! Cần `VOICE_BRIDGE_TEST_BROWSER`: trình duyệt còn nhận `--load-extension` (Chrome for Testing; Chrome bản thường đã bỏ), và `ffmpeg`.
+#![cfg(any(windows, target_os = "macos"))]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::print_stdout,
+    reason = "bài thử: hỏng thì panic là đúng; số đo để đọc trên CI"
+)]
+
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::thread::{self, sleep};
+use std::time::{Duration, Instant};
+use voice_bridge_engine::browsers::Launch;
+use voice_bridge_engine::desktop::{self, ChatWindow};
+
+const SPOKEN: &str = "one two three";
+const HOST: &str = "ok.localhost";
+const TOKEN: &str = "pipeline-test";
+
+fn repository(path: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(path)
+}
+
+fn free_port() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.local_addr().unwrap().port()
+}
+
+/// Trang giả, và "máy chủ nhận dạng" của nó: nghe được đủ nhiều tiếng thì trả [`SPOKEN`].
+fn serve() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let page = std::fs::read_to_string(repository("test/www/d.html")).unwrap();
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let page = page.clone();
+            thread::spawn(move || answer(stream, &page)); // trình duyệt bỏ ngang kết nối là chuyện thường
+        }
+    });
+    port
+}
+
+fn answer(mut stream: TcpStream, page: &str) -> std::io::Result<()> {
+    let mut reader = BufReader::new(stream.try_clone()?);
+    let (mut line, mut length) = (String::new(), 0);
+    reader.read_line(&mut line)?;
+    loop {
+        let mut header = String::new();
+        reader.read_line(&mut header)?;
+        if let Some(value) = header.to_lowercase().strip_prefix("content-length:") {
+            length = value.trim().parse().unwrap_or(0);
+        }
+        if header.trim().is_empty() {
+            break;
+        }
+    }
+    let body = if line.starts_with("POST") {
+        let mut heard = vec![0; length];
+        reader.read_exact(&mut heard)?;
+        println!("  trang gửi {length} byte âm thanh");
+        // Vài giây tiếng đã nén là hàng chục KB. Ít hơn nhiều nghĩa là tiếng không tới trang.
+        if length > 4000 { SPOKEN } else { "" }.to_owned()
+    } else {
+        page.to_owned()
+    };
+    let head = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(head.as_bytes())?;
+    stream.write_all(body.as_bytes())
+}
+
+/// Extension của mã đang thử, thêm quyền chạy trên trang giả và đổi sang cổng của bài thử, như `cargo e2e`.
+fn copy_extension(to: &Path, port: u16) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(repository("ext")).unwrap() {
+        let entry = entry.unwrap();
+        if entry.file_type().unwrap().is_file() {
+            std::fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
+        } else {
+            let inside = to.join(entry.file_name());
+            std::fs::create_dir_all(&inside).unwrap();
+            for file in std::fs::read_dir(entry.path()).unwrap() {
+                let file = file.unwrap();
+                std::fs::copy(file.path(), inside.join(file.file_name())).unwrap();
+            }
+        }
+    }
+    let path = to.join("manifest.json");
+    let mut manifest: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let fake = json!("http://*.localhost/*");
+    manifest["host_permissions"]
+        .as_array_mut()
+        .unwrap()
+        .push(fake.clone());
+    for script in manifest["content_scripts"].as_array_mut().unwrap() {
+        script["matches"].as_array_mut().unwrap().push(fake.clone());
+    }
+    std::fs::write(&path, manifest.to_string()).unwrap();
+    let path = to.join("background.js");
+    let code = std::fs::read_to_string(&path).unwrap();
+    assert!(code.contains("8766"), "không thấy cổng để đổi");
+    std::fs::write(&path, code.replace("8766", &port.to_string())).unwrap();
+}
+
+/// Ba giây tiếng 440 Hz, WAV 16 bit một kênh: đủ để engine coi là có tiếng.
+fn write_tone(path: &Path) {
+    const RATE: u32 = 48_000;
+    let samples: Vec<u8> = (0..RATE * 3)
+        .flat_map(|n| {
+            let t = f64::from(n) / f64::from(RATE);
+            #[allow(clippy::cast_possible_truncation, reason = "biên độ nằm trong i16")]
+            let sample = ((t * 440.0 * std::f64::consts::TAU).sin() * 12_000.0) as i16;
+            sample.to_le_bytes()
+        })
+        .collect();
+    let size = u32::try_from(samples.len()).unwrap();
+    let mut wav = Vec::new();
+    wav.extend(b"RIFF");
+    wav.extend((36 + size).to_le_bytes());
+    wav.extend(b"WAVEfmt ");
+    wav.extend(16u32.to_le_bytes());
+    wav.extend(1u16.to_le_bytes()); // PCM
+    wav.extend(1u16.to_le_bytes()); // một kênh
+    wav.extend(RATE.to_le_bytes());
+    wav.extend((RATE * 2).to_le_bytes());
+    wav.extend(2u16.to_le_bytes());
+    wav.extend(16u16.to_le_bytes());
+    wav.extend(b"data");
+    wav.extend(size.to_le_bytes());
+    wav.extend(samples);
+    std::fs::write(path, wav).unwrap();
+}
+
+/// `vbctl` với socket, cổng và thư mục riêng của bài thử.
+struct Cli(Vec<(&'static str, String)>);
+
+impl Cli {
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_vbctl"));
+        command.args(args).envs(self.0.iter().cloned());
+        command
+    }
+
+    fn run(&self, args: &[&str]) -> (bool, String, String) {
+        let out = self.command(args).output().unwrap();
+        let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_owned();
+        (out.status.success(), text(&out.stdout), text(&out.stderr))
+    }
+}
+
+struct Engine(Child, PathBuf);
+
+impl Drop for Engine {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+        // In cả khi đạt: số đo và cảnh báo của engine chỉ đọc được ở đây.
+        println!(
+            "--- engine\n{}",
+            std::fs::read_to_string(&self.1).unwrap_or_default()
+        );
+    }
+}
+
+fn until(what: &str, seconds: u64, mut done: impl FnMut() -> bool) {
+    let end = Instant::now() + Duration::from_secs(seconds);
+    while !done() {
+        assert!(Instant::now() < end, "chờ quá {seconds} giây: {what}");
+        sleep(Duration::from_millis(200));
+    }
+}
+
+#[test]
+#[ignore = "mở trình duyệt thật; CI chạy bằng `pnpm rust:chat-windows`"]
+fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
+    let browser = std::env::var("VOICE_BRIDGE_TEST_BROWSER")
+        .expect("đặt VOICE_BRIDGE_TEST_BROWSER là đường dẫn Chrome for Testing");
+    let dir = tempfile::tempdir().unwrap();
+    let at = |name: &str| dir.path().join(name).display().to_string();
+    let (web, port) = (serve(), free_port());
+    copy_extension(&dir.path().join("ext"), port);
+    write_tone(&dir.path().join("tone.wav"));
+
+    let socket = if cfg!(windows) {
+        format!(r"\\.\pipe\voice-bridge-pipeline-{}", std::process::id())
+    } else {
+        at("sock")
+    };
+    let stats = dir.path().join("state").join("turns.jsonl");
+    std::fs::create_dir_all(stats.parent().unwrap()).unwrap();
+    // Ghi mã ghép cặp như thể engine đã tự mở trang: bài thử mở cửa sổ bằng API để đưa được cờ riêng cho trình duyệt.
+    let pages = if cfg!(windows) {
+        stats.with_file_name("chat-pages.json")
+    } else {
+        PathBuf::from(format!("{socket}.pages"))
+    };
+    let opened = json!({ HOST: { "window": "", "token": TOKEN } });
+    std::fs::write(pages, opened.to_string()).unwrap();
+
+    let cli = Cli(vec![
+        ("WEBSTT_SOCK", socket),
+        ("WEBSTT_PORT", port.to_string()),
+        ("WEBSTT_STATS", stats.display().to_string()),
+        ("VOICE_BRIDGE_SETTINGS", at("settings.json")),
+        ("VOICE_BRIDGE_LOGS", at("logs")),
+        ("VOICE_BRIDGE_SITES", String::new()),
+        ("VOICE_BRIDGE_TALK_KEY", String::new()),
+    ]);
+    let log = dir.path().join("engine.log");
+    let out = std::fs::File::create(&log).unwrap();
+    let serve = cli
+        .command(&["serve"])
+        .stdin(Stdio::null())
+        .stdout(out.try_clone().unwrap())
+        .stderr(out)
+        .spawn()
+        .unwrap();
+    let _engine = Engine(serve, log);
+    until("engine trả lời", 20, || cli.run(&["status"]).0);
+
+    let desk = desktop::detect();
+    let launch = Launch {
+        program: browser.into(),
+        args: vec![
+            format!("--user-data-dir={}", at("profile")),
+            format!("--load-extension={}", at("ext")),
+            "--no-first-run".into(),
+            "--no-default-browser-check".into(),
+            "--use-mock-keychain".into(),
+            // Máy CI không có micro, và không ai bấm vào trang để mở khóa âm thanh.
+            "--use-fake-ui-for-media-stream".into(),
+            "--use-fake-device-for-media-stream".into(),
+            "--autoplay-policy=no-user-gesture-required".into(),
+        ],
+    };
+    let url = format!("http://{HOST}:{web}/d.html?rec=mr&final=200#webstt={TOKEN}");
+    let window = desk
+        .open_chat(&ChatWindow {
+            url: &url,
+            browser: &launch,
+            profile: "Default",
+            hidden: true,
+            needs_frames: false,
+        })
+        .unwrap();
+
+    until("trang giả nối tới engine", 60, || {
+        let status: Value = serde_json::from_str(&cli.run(&["status"]).1).unwrap_or_default();
+        status["tab"][HOST]["ready"] == true
+    });
+
+    let (ok, inspected, err) = cli.run(&["inspect", HOST]);
+    assert!(ok, "inspect: {err}");
+    let inspected: Value = serde_json::from_str(&inspected).unwrap();
+    assert_eq!(
+        inspected["visibility"], "hidden",
+        "người dùng còn thấy trang"
+    );
+
+    for turn in 1..=3 {
+        let begun = Instant::now();
+        let (ok, text, err) = cli.run(&["file", &at("tone.wav"), HOST]);
+        println!("  lượt {turn}: {:?} sau {:?}", text, begun.elapsed());
+        assert!(ok && text == SPOKEN, "lượt {turn}: {text:?} {err}");
+    }
+
+    desk.close_chat(&window).unwrap();
+}
