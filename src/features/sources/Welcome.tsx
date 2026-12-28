@@ -23,8 +23,15 @@ export function Welcome({ preferences, problem, change }: Props) {
   const browsers = usePlaces();
   return (
     <section aria-label={text.welcome.title} className="welcome">
+      <ol className="steps" aria-label={text.welcome.stepsLabel}>
+        {text.welcome.steps.map((step, index) => (
+          <li key={step} aria-current={index === 0 ? "step" : undefined}>
+            {step}
+          </li>
+        ))}
+      </ol>
       <h2>{text.welcome.title}</h2>
-      <ul>
+      <ul className="facts card">
         {text.welcome.facts.map((fact) => (
           <li key={fact}>{fact}</li>
         ))}
@@ -54,6 +61,7 @@ function Choices({
   };
   return (
     <form
+      className="card"
       onSubmit={(event) => {
         event.preventDefault();
         start();

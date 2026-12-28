@@ -40,7 +40,7 @@ Trên Omarchy:
    1. Mở `chrome://extensions`, bật **Developer mode** (Chế độ dành cho nhà phát triển). Cứ để bật; tắt đi thì trình duyệt vô hiệu tiện ích.
    2. Bấm **Load unpacked** (Tải tiện ích đã giải nén), chọn `/usr/share/voice-bridge/extension`.
 4. Quay lại Voice bridge. Trang nào ghi **Cần đăng nhập trang này** thì bấm **Đăng nhập**. Trình duyệt hỏi micro thì cho phép.
-5. Bấm vào ô **Nói thử** trong phần Cài đặt, giữ `F9` rồi nói.
+5. Bấm vào ô **Nói thử** ở trang chính, giữ `F9` rồi nói.
 
 Vài câu đầu trên mỗi trang chậm hơn, vì ứng dụng đang học xem trang đó cần bao lâu.
 
@@ -79,7 +79,7 @@ Vài câu đầu trên mỗi trang chậm hơn, vì ứng dụng đang học xem
 | "Trình duyệt này chưa cài tiện ích Voice bridge" | Làm bước 3 trong đúng trình duyệt **và tài khoản** ghi trên dòng đó |
 | "Không thấy nút đọc chính tả" | Bấm **Xem trang** và đóng thông báo trên đó nếu có. Trang không dùng tiếng Việt, Anh hay Trung thì đổi sang tiếng Anh |
 | Chữ không hiện ra | Cửa sổ đã đổi trong lúc chờ. Chữ nằm trong clipboard và trong lịch sử |
-| Chuyện khác | Bấm **Soạn báo cáo** ở cuối cửa sổ. Bạn đọc được hết trước khi gửi |
+| Chuyện khác | Bấm **Soạn báo cáo** ở cuối tab **Cài đặt**. Bạn đọc được hết trước khi gửi |
 
 ## Cập nhật và gỡ
 

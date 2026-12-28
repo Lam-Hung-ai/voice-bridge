@@ -45,6 +45,9 @@
     "message": "Đang tắt. Chưa đồng ý thì không có gì chạy."
   },
   "state_dev": {
-    "message": "Bản nạp tay để phát triển: luôn bật."
+    "message": "Đang bật. Bạn đã nạp tiện ích bằng tay nên không cần bấm gì thêm ở đây."
+  },
+  "next_step": {
+    "message": "Tiếp theo: quay lại ứng dụng Voice bridge. Ứng dụng tự mở trang chat."
   }
 }

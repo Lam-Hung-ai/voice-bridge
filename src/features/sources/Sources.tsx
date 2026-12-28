@@ -8,6 +8,7 @@ import { showSource, SITES, type Browser, type Source } from "../../shared/ipc/s
 import { useEngineView } from "../../shared/ipc/use-engine-view";
 import { hostOf, siteName } from "../../shared/sites";
 import { usePlaces } from "./places";
+import { ExtensionGuide } from "./ExtensionGuide";
 import { PlaceSelect } from "./PlaceSelect";
 import "./sources.css";
 
@@ -37,6 +38,14 @@ export function Sources({ preferences, change }: Props) {
 
   return (
     <section aria-label={text.sources.title} className="sources">
+      <ExtensionGuide
+        places={sources.filter((source) =>
+          states.some(
+            ({ host, status }) => host === hostOf(source.site) && status === "noExtension",
+          ),
+        )}
+        browsers={browsers}
+      />
       <h2>{text.sources.title}</h2>
       <p className="hint">{text.sources.order}</p>
       {problem && <p role="alert">{text.errors[problem]}</p>}
@@ -46,7 +55,7 @@ export function Sources({ preferences, change }: Props) {
           const name = siteName(host);
           const status = states.find((state) => state.host === host)?.status;
           return (
-            <li key={host}>
+            <li key={host} className="card">
               <span className="name">{name}</span>
               {browsers && (
                 <PlaceSelect
@@ -62,6 +71,7 @@ export function Sources({ preferences, change }: Props) {
                 {(status === "needsSignIn" || status === "noDictation") && (
                   <button
                     type="button"
+                    className="primary"
                     onClick={() => {
                       bringForward(host);
                     }}
@@ -73,6 +83,7 @@ export function Sources({ preferences, change }: Props) {
                   type="button"
                   disabled={index === 0}
                   aria-label={text.sources.moveUp(name)}
+                  title={text.sources.moveUp(name)}
                   onClick={() => {
                     const others = sources.toSpliced(index, 1);
                     save(others.toSpliced(index - 1, 0, source));
@@ -84,6 +95,7 @@ export function Sources({ preferences, change }: Props) {
                   type="button"
                   disabled={sources.length === 1}
                   aria-label={text.sources.remove(name)}
+                  title={text.sources.remove(name)}
                   onClick={() => {
                     save(sources.toSpliced(index, 1));
                   }}
@@ -98,7 +110,7 @@ export function Sources({ preferences, change }: Props) {
         {states
           .filter(({ host }) => !chosen.includes(host))
           .map(({ host, status }) => (
-            <li key={host}>
+            <li key={host} className="card">
               <span className="name">{siteName(host)}</span>
               <Status status={status} />
             </li>

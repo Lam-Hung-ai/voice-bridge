@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMessages } from "../../shared/i18n";
 import type { ErrorCode } from "../../shared/ipc/error-codes";
 import { quit, type Change, type Preferences } from "../../shared/ipc/preferences";
@@ -19,21 +19,24 @@ export function Settings({ preferences, problem, change }: Row & { problem: Erro
       <h2>{text.settings.title}</h2>
       {problem && <p role="alert">{text.errors[problem]}</p>}
       <h3>{text.settings.speaking}</h3>
-      <TalkKey preferences={preferences} change={change} />
-      <MicrophoneSelect
-        value={preferences.microphone}
-        onChange={(value) => {
-          change({ kind: "microphone", value });
-        }}
-      />
-      <TryIt talkKey={preferences.talkKey} />
+      <div className="card">
+        <TalkKey preferences={preferences} change={change} />
+        <MicrophoneSelect
+          value={preferences.microphone}
+          onChange={(value) => {
+            change({ kind: "microphone", value });
+          }}
+        />
+      </div>
       <h3>{text.settings.general}</h3>
-      <Language preferences={preferences} change={change} />
-      <Position preferences={preferences} change={change} />
-      <KeepHistory preferences={preferences} change={change} />
-      <Switch kind="startAtLogin" {...{ preferences, change }} />
-      <Switch kind="checkForUpdates" {...{ preferences, change }} />
-      <Quit />
+      <div className="card">
+        <Language preferences={preferences} change={change} />
+        <Position preferences={preferences} change={change} />
+        <KeepHistory preferences={preferences} change={change} />
+        <Switch kind="startAtLogin" {...{ preferences, change }} />
+        <Switch kind="checkForUpdates" {...{ preferences, change }} />
+        <Quit />
+      </div>
     </section>
   );
 }
@@ -98,18 +101,6 @@ function KeyStatus() {
       ? text.talkKey.taken(key.shortcut, key.status.by)
       : text.talkKey[key.status.kind](key.shortcut);
   return <p role="alert">{why}</p>;
-}
-
-/** Chỗ nói thử ngay trong cửa sổ này. Chữ gõ vào đây không đi đâu cả. */
-function TryIt({ talkKey }: { talkKey: string }) {
-  const text = useMessages();
-  const id = useId();
-  return (
-    <div className="row">
-      <label htmlFor={id}>{text.settings.tryIt}</label>
-      <textarea id={id} rows={2} placeholder={text.settings.tryItHint(talkKey)} />
-    </div>
-  );
 }
 
 const POSITIONS = ["bottom", "top"] as const;

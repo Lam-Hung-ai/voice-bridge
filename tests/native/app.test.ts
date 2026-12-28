@@ -17,6 +17,8 @@ afterEach(() => {
 
 const title = (name: string) => `//h2[normalize-space()="${name}"]`;
 const button = (name: string) => `//button[normalize-space()="${name}"]`;
+const languageRow = (name: string) => `//label[normalize-space(span)="${name}"]`;
+const tab = (name: string) => `//button[@role="tab" and normalize-space()="${name}"]`;
 
 test("lần đầu: phải đồng ý mới vào được, và lần sau không hỏi lại", async () => {
   machine = await Machine.start({ language: "vi" });
@@ -27,11 +29,11 @@ test("lần đầu: phải đồng ý mới vào được, và lần sau không 
 
   if (await app.has(button(vi.welcome.agree))) {
     await app.click(button(vi.welcome.agree));
-    await app.see(title(vi.settings.title));
+    await app.see(tab(vi.tabs.settings));
     expect(machine.settings()).toHaveProperty("agreedTo", 1);
     await app.close();
     app = await machine.open();
-    await app.see(title(vi.settings.title));
+    await app.see(tab(vi.tabs.settings));
   } else {
     // Máy không có trình duyệt nào ta dùng được: nói rõ, thay vì cho bấm một nút vô ích.
     await app.see(`//p[normalize-space()="${vi.welcome.noBrowser}"]`);
@@ -42,14 +44,16 @@ test("lần đầu: phải đồng ý mới vào được, và lần sau không 
 test("đổi cài đặt trong cửa sổ thật thì còn nguyên sau khi mở lại", async () => {
   machine = await Machine.start(SET_UP);
   let app = await machine.open();
-  const row = `//label[normalize-space(span)="${vi.settings.language}"]`;
+  const row = languageRow(vi.settings.language);
+  await app.click(tab(vi.tabs.settings));
   await app.click(`${row}/select/option[@value="en"]`);
-  await app.see(title(en.settings.title));
+  await app.see(languageRow(en.settings.language));
   expect(machine.settings()).toMatchObject({ language: "en", sources: SET_UP.sources });
   await app.close();
 
   app = await machine.open();
-  await app.see(title(en.settings.title));
+  await app.click(tab(en.tabs.settings));
+  await app.see(languageRow(en.settings.language));
   await app.close();
 });
 
@@ -82,6 +86,7 @@ test("báo cáo lỗi có đủ thông tin mà không lộ người dùng là ai
     microphone: { id: "tai-nghe", name: "Tai nghe Hùng" },
   });
   const app = await machine.open();
+  await app.click(tab(vi.tabs.settings));
   await app.click(button(vi.support.prepare));
   const text = await app.value(`//textarea[@aria-label="${vi.support.contents}"]`);
   expect(text).toMatch(/^Voice bridge \d+\.\d+\.\d+\n/);
@@ -96,6 +101,7 @@ test("báo cáo lỗi có đủ thông tin mà không lộ người dùng là ai
 test("nút thoát tắt hẳn ứng dụng", async () => {
   const running = (machine = await Machine.start(SET_UP));
   const app = await running.open();
+  await app.click(tab(vi.tabs.settings));
   await app.see(button(vi.settings.quit));
   expect(await running.isRunning()).toBe(true);
   await app.click(button(vi.settings.quit)).catch(() => undefined); // ứng dụng tắt trước khi kịp trả lời

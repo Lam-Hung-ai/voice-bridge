@@ -1,0 +1,118 @@
+import { useEffect, useState } from "react";
+import { useMessages } from "../../shared/i18n";
+import { errorCodeOf } from "../../shared/ipc/client";
+import type { ErrorCode } from "../../shared/ipc/error-codes";
+import type { Browser } from "../../shared/ipc/sources";
+import { openPage } from "../../shared/ipc/support";
+import { keyOf, placeName, type Place } from "./places";
+
+/** Gói Arch và gói .deb đặt extension ở đây. Windows và macOS thì người dùng tự tải tệp zip. */
+const LINUX_FOLDER = "/usr/share/voice-bridge/extension";
+
+const ADDRESS: Record<Browser["id"], string> = {
+  chrome: "chrome://extensions",
+  chromium: "chrome://extensions",
+  brave: "brave://extensions",
+  edge: "edge://extensions",
+};
+
+interface Props {
+  /** Những nơi engine đã mở trang mà không có extension nào nối về. Trống thì không hiện gì. */
+  places: readonly Place[];
+  browsers: Browser[] | null;
+}
+
+/** Trình duyệt không cho ứng dụng tự cài extension, nên chỉ cho người dùng từng bước ngay tại chỗ. */
+export function ExtensionGuide({ places, browsers }: Props) {
+  const text = useMessages();
+  const distinct = [...new Map(places.map((place) => [keyOf(place), place])).values()];
+  const [first] = distinct;
+  if (!first || !browsers) return null;
+  const guide = text.extensionGuide;
+  const where = distinct.map((place) => placeName(place, browsers)).join(", ");
+  return (
+    <section aria-label={guide.title} className="card guide">
+      <h2>{guide.title}</h2>
+      <p className="hint">{guide.intro}</p>
+      <ol>
+        <li>
+          {guide.openAddress(where)}
+          <Copyable value={ADDRESS[first.browser]} />
+        </li>
+        <li>{guide.developerMode}</li>
+        <li>{navigator.userAgent.includes("Linux") ? <Folder /> : <Download />}</li>
+      </ol>
+      <p className="hint">{guide.done}</p>
+    </section>
+  );
+}
+
+function Folder() {
+  const text = useMessages();
+  return (
+    <>
+      {text.extensionGuide.loadFolder}
+      <Copyable value={LINUX_FOLDER} />
+      <span className="hint">{text.extensionGuide.loadFolderHint}</span>
+    </>
+  );
+}
+
+function Download() {
+  const text = useMessages();
+  const [problem, setProblem] = useState<ErrorCode | null>(null);
+  return (
+    <>
+      {text.extensionGuide.downloadZip}
+      <button
+        type="button"
+        onClick={() => {
+          setProblem(null);
+          // Trang của bản phát hành mới nhất, nơi có tệp zip.
+          openPage("newVersion").catch((error: unknown) => {
+            setProblem(errorCodeOf(error));
+          });
+        }}
+      >
+        {text.extensionGuide.openDownload}
+      </button>
+      {problem && <span role="alert">{text.errors[problem]}</span>}
+    </>
+  );
+}
+
+function Copyable({ value }: { value: string }) {
+  const text = useMessages();
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => {
+      setCopied(false);
+    }, 2000);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [copied]);
+
+  return (
+    <span className="copyable">
+      <code>{value}</code>
+      <button
+        type="button"
+        aria-label={text.extensionGuide.copy(value)}
+        onClick={() => {
+          // Không chép được thì chữ vẫn bôi đen được.
+          navigator.clipboard.writeText(value).then(
+            () => {
+              setCopied(true);
+            },
+            () => undefined,
+          );
+        }}
+      >
+        {copied ? text.extensionGuide.copied : text.history.copy}
+      </button>
+    </span>
+  );
+}

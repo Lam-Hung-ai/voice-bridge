@@ -45,6 +45,9 @@
     "message": "Off. Nothing runs until you agree."
   },
   "state_dev": {
-    "message": "Loaded by hand for development: always on."
+    "message": "On. You loaded this extension by hand, so there is nothing else to press here."
+  },
+  "next_step": {
+    "message": "Next: go back to the Voice bridge app. It opens the chat page by itself."
   }
 }

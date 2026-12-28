@@ -203,8 +203,6 @@ test("đổi vị trí khung nổi, và chỗ nói thử nhắc đúng phím", a
     text.settings.positions.top,
   );
   expect(changes).toEqual([{ kind: "overlayPosition", value: "top" }]);
-  const box = screen.getByRole("textbox", { name: text.settings.tryIt });
-  expect(box).toHaveAttribute("placeholder", expect.stringContaining("F9"));
 });
 
 test("thoát hẳn được từ cửa sổ, cho nơi không có khay", async () => {

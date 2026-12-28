@@ -28,7 +28,14 @@ function Entries({ revision }: { revision: HistoryState["revision"] }) {
   const { page, error, load } = usePages(revision);
   if (error) return <p role="alert">{text.errors[error]}</p>;
   if (!page) return null;
-  if (page.entries.length === 0) return <p className="keeping">{text.history.empty}</p>;
+  if (page.entries.length === 0) {
+    return (
+      <div className="card empty">
+        <p>{text.history.empty}</p>
+        <p className="keeping">{text.history.emptyHint}</p>
+      </div>
+    );
+  }
   return (
     <>
       <ul>
@@ -100,7 +107,7 @@ function Row({ entry, onRetried }: { entry: Entry; onRetried: () => void }) {
 
   const words = "text" in entry ? entry.text : null;
   return (
-    <li>
+    <li className="card">
       <p className="when">
         <When at={entry.at} />
         <About entry={entry} />

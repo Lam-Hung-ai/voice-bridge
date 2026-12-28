@@ -28,6 +28,7 @@ export interface Messages {
     keeping: Record<HistoryState["keep"], string>;
     failing: string;
     empty: string;
+    emptyHint: string;
     copy: string;
     copied: string;
     copyFailed: string;
@@ -69,7 +70,23 @@ export interface Messages {
   listening: string;
   processing: string;
   openingPages: string;
+  noUsablePage: string;
   statusLabel: string;
+  tabs: Record<"home" | "history" | "settings", string>;
+  tabsLabel: string;
+  extensionGuide: {
+    title: string;
+    intro: string;
+    openAddress: (where: string) => string;
+    developerMode: string;
+    loadFolder: string;
+    loadFolderHint: string;
+    downloadZip: string;
+    openDownload: string;
+    done: string;
+    copy: (what: string) => string;
+    copied: string;
+  };
   welcome: {
     title: string;
     /** Điều phải biết trước khi đồng ý. Đổi ý nghĩa thì tăng `TERMS` trong settings.rs để hỏi lại. */
@@ -78,6 +95,8 @@ export interface Messages {
     which: string;
     agree: string;
     noBrowser: string;
+    steps: readonly [string, string];
+    stepsLabel: string;
   };
   sources: {
     title: string;
@@ -206,6 +225,10 @@ const write = (say: Say): Messages => ({
       "Không ghi được lịch sử. Bạn vẫn nói ra chữ bình thường, nhưng câu mới không được lưu. Có thể đĩa đã đầy.",
     ),
     empty: say("Nothing here yet.", "Chưa có câu nào."),
+    emptyHint: say(
+      "Hold the talk key and speak. What you say shows up here.",
+      "Giữ phím nói rồi nói. Câu bạn nói sẽ hiện ở đây.",
+    ),
     copy: say("Copy", "Sao chép"),
     copied: say("Copied", "Đã chép"),
     copyFailed: say(
@@ -289,7 +312,54 @@ const write = (say: Say): Messages => ({
     "Opening your chat pages. You can already speak.",
     "Đang mở trang chat. Bạn nói được rồi.",
   ),
+  noUsablePage: say(
+    "No chat page can be used yet. See what each one needs below.",
+    "Chưa trang chat nào dùng được. Xem từng trang cần gì ở bên dưới.",
+  ),
   statusLabel: say("Status", "Trạng thái"),
+  tabs: {
+    home: say("Home", "Trang chính"),
+    history: say("History", "Lịch sử"),
+    settings: say("Settings", "Cài đặt"),
+  },
+  tabsLabel: say("Sections", "Các phần"),
+  extensionGuide: {
+    title: say("Add the browser extension", "Cài tiện ích trình duyệt"),
+    intro: say(
+      "You only do this once. The app cannot do it for you.",
+      "Chỉ làm một lần. Ứng dụng không tự làm thay bạn được.",
+    ),
+    openAddress: say(
+      (where) => `Open ${where} and paste this into the address bar:`,
+      (where) => `Mở ${where} rồi dán dòng này vào thanh địa chỉ:`,
+    ),
+    developerMode: say(
+      "Turn on “Developer mode” in the top right corner, and leave it on.",
+      "Bật “Chế độ dành cho nhà phát triển” (Developer mode) ở góc trên bên phải, và để nguyên.",
+    ),
+    loadFolder: say(
+      "Press “Load unpacked” and choose this folder:",
+      "Bấm “Tải tiện ích đã giải nén” (Load unpacked) rồi chọn thư mục này:",
+    ),
+    loadFolderHint: say(
+      "In the folder window you can press Ctrl+L and paste the path.",
+      "Trong hộp chọn thư mục, bấm Ctrl+L rồi dán đường dẫn.",
+    ),
+    downloadZip: say(
+      "Download voice-bridge-extension-….zip, unzip it into a folder you will keep, then press “Load unpacked” and choose that folder.",
+      "Tải tệp voice-bridge-extension-….zip, giải nén vào một thư mục bạn sẽ giữ lại, bấm “Tải tiện ích đã giải nén” (Load unpacked) rồi chọn thư mục đó.",
+    ),
+    openDownload: say("Open the download page", "Mở trang tải"),
+    done: say(
+      "That is all. The app reopens the chat page and this guide disappears.",
+      "Vậy là xong. Ứng dụng tự mở lại trang chat và hướng dẫn này tự biến mất.",
+    ),
+    copy: say(
+      (what) => `Copy ${what}`,
+      (what) => `Sao chép ${what}`,
+    ),
+    copied: say("Copied", "Đã chép"),
+  },
   welcome: {
     title: say("Before you start", "Trước khi bắt đầu"),
     facts: [
@@ -316,6 +386,11 @@ const write = (say: Say): Messages => ({
       "Dùng các trang chat này. Trang này hỏng thì trang sau thay.",
     ),
     agree: say("Agree and start", "Đồng ý và bắt đầu"),
+    steps: [
+      say("Agree and choose chat pages", "Đồng ý và chọn trang chat"),
+      say("Add the browser extension", "Cài tiện ích trình duyệt"),
+    ],
+    stepsLabel: say("Setup steps", "Các bước cài đặt"),
     noBrowser: say(
       "No supported browser was found. Install Chrome, Chromium or Brave, then open this app again.",
       "Không tìm thấy trình duyệt nào dùng được. Hãy cài Chrome, Chromium hoặc Brave rồi mở lại ứng dụng.",

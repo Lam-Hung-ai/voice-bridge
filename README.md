@@ -40,7 +40,7 @@ On Omarchy:
    1. Open `chrome://extensions` and turn on **Developer mode**. Leave it on, or the browser disables the extension.
    2. Choose **Load unpacked** and pick `/usr/share/voice-bridge/extension`.
 4. Go back to Voice bridge. When a chat page says **Sign in to use this page**, press **Sign in**. If the browser asks for the microphone, allow it.
-5. Click the **Try it** box in the settings, hold `F9` and speak.
+5. Click the **Try it** box on the main screen, hold `F9` and speak.
 
 The first few sentences on each page are slower, because the app is learning how long that page takes.
 
@@ -79,7 +79,7 @@ Closing the window keeps Voice bridge running. To stop it, use **Quit** in the s
 | "This browser does not have the Voice bridge extension yet" | Do step 3 in the browser **and account** shown on that line |
 | "No dictation button" | Press **Show page** and close any message on it. If the page is not in English, Vietnamese or Chinese, switch it to English |
 | The text did not appear | The window changed while you waited. The text is in your clipboard and in the history |
-| Something else | Use **Report a problem** at the bottom of the window. You can read everything before you send it |
+| Something else | Use **Report a problem** at the bottom of the **Settings** tab. You can read everything before you send it |
 
 ## Update and remove
 

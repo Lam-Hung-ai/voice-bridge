@@ -2,6 +2,12 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 28/12/2026: giao diện ba tab, hướng dẫn cài tiện ích ngay trong cửa sổ (extension 0.28.3)
+
+- **Trước:** mọi thứ nằm trong một cột dài (trạng thái, trang chat, cài đặt, lịch sử, báo lỗi). Trình duyệt chưa có tiện ích thì chỉ có dòng đỏ, không nói cách cài. Nạp tay tiện ích (cách mọi người đang dùng) thì trang của nó ghi "Bản nạp tay để phát triển". Mọi trang đều cần đăng nhập thì phần trạng thái không có câu nào về việc đó.
+- **Đổi:** ba tab Trang chính, Lịch sử, Cài đặt; ô Nói thử lên trang chính. Thẻ hướng dẫn ba bước khi có trang báo chưa có tiện ích, chép được địa chỉ và thư mục; Windows, macOS thì dẫn tới trang tải tệp zip. Màn hình đầu ghi rõ hai bước. Thẻ trạng thái luôn có biểu tượng và chữ. Trang của tiện ích viết lại cho người nạp tay, chỉ bước tiếp theo. Khung nổi giữ nguyên.
+- **Đo được:** `pnpm verify:front` và `pnpm test:native` đạt trên Linux. Ảnh chụp với dữ liệu giả, sáng và tối. Chưa xem trên Windows, macOS; chưa thử hướng dẫn với người mới thật.
+
 ## 28/12/2026: chạy trên Ubuntu GNOME từ 22.04 (QD-19)
 
 Extension không đổi, vẫn là 0.28.2.

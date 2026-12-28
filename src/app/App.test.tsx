@@ -2,7 +2,7 @@ import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { messages, MessagesContext } from "../shared/i18n";
 import type { EngineState } from "../shared/ipc/engine-view";
 import type { ErrorCode } from "../shared/ipc/error-codes";
@@ -206,4 +206,61 @@ test("tài khoản đã chọn không còn trên máy thì vẫn hiện ra, khô
   const place = await within(list).findByRole("combobox", { name: text.sources.place("Claude") });
   expect(place).toHaveDisplayValue("Chrome · Profile 9");
   await act(async () => Promise.resolve());
+});
+
+test("trang chính có chỗ nói thử; lịch sử và cài đặt ở tab riêng, đi được bằng bàn phím", async () => {
+  const user = userEvent.setup();
+  show({ sources: [claude], setUp: true });
+  const box = await screen.findByRole("textbox", { name: text.settings.tryIt });
+  expect(box).toHaveAttribute("placeholder", expect.stringContaining("F9"));
+  expect(screen.queryByRole("region", { name: text.settings.title })).toBeNull();
+  // Engine này không giữ lịch sử thì không có tab lịch sử.
+  expect(screen.queryByRole("tab", { name: text.tabs.history })).toBeNull();
+  await user.click(screen.getByRole("tab", { name: text.tabs.home }));
+  await user.keyboard("{ArrowRight}");
+  expect(screen.getByRole("tab", { name: text.tabs.settings })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(screen.getByRole("region", { name: text.settings.title })).toBeVisible();
+});
+
+test("trình duyệt chưa có extension thì chỉ từng bước cài, chép được địa chỉ", async () => {
+  const user = userEvent.setup();
+  show({
+    sources: [claude, grok],
+    setUp: true,
+    states: [
+      { host: "claude.ai", status: "noExtension" },
+      { host: "grok.com", status: "noExtension" },
+    ],
+  });
+  const guide = await screen.findByRole("region", { name: text.extensionGuide.title });
+  expect(guide).toHaveTextContent(text.extensionGuide.openAddress("Chrome · Cá nhân"));
+  const copy = within(guide).getByRole("button", {
+    name: text.extensionGuide.copy("chrome://extensions"),
+  });
+  await user.click(copy);
+  await expect(navigator.clipboard.readText()).resolves.toBe("chrome://extensions");
+});
+
+test("đã có extension thì không hiện hướng dẫn", async () => {
+  show({ sources: [claude], setUp: true, states: [{ host: "claude.ai", status: "ready" }] });
+  await within(await sourceList()).findByText(text.sources.status.ready);
+  expect(screen.queryByRole("region", { name: text.extensionGuide.title })).toBeNull();
+});
+
+test.each([
+  ["Mozilla/5.0 (X11; Linux x86_64)", "linux"],
+  ["Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "windows"],
+])("hướng dẫn chỉ đúng chỗ lấy tiện ích: %s", async (agent, system) => {
+  const spy = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(agent);
+  show({ sources: [claude], setUp: true, states: [{ host: "claude.ai", status: "noExtension" }] });
+  const guide = await screen.findByRole("region", { name: text.extensionGuide.title });
+  const download = within(guide).queryByRole("button", { name: text.extensionGuide.openDownload });
+  expect(download !== null).toBe(system === "windows");
+  expect(within(guide).queryByText("/usr/share/voice-bridge/extension") !== null).toBe(
+    system === "linux",
+  );
+  spy.mockRestore();
 });

@@ -15,7 +15,7 @@ export function EngineStatus() {
   const view = useEngineView();
 
   return (
-    <section aria-label={text.statusLabel}>
+    <section aria-label={text.statusLabel} className="card engine-status">
       <Body view={view} />
     </section>
   );
@@ -62,12 +62,18 @@ function Activity({ state }: { state: EngineState }) {
   if (state.recording) return <p role="status">{text.listening}</p>;
   if (state.processing) return <p role="status">{text.processing}</p>;
   const statuses = state.sources.map(({ status }) => status);
-  if (!statuses.some((status) => WILL_WORK.includes(status))) return null;
+  if (!statuses.some((status) => WILL_WORK.includes(status))) {
+    return <p role="alert">{text.noUsablePage}</p>;
+  }
   const opening = statuses.includes("opening") && !statuses.includes("ready");
   return (
     <>
       <Ready talkKey={state.talkKey} />
-      {opening && <p role="status">{text.openingPages}</p>}
+      {opening && (
+        <p role="status" className="hint">
+          {text.openingPages}
+        </p>
+      )}
     </>
   );
 }
