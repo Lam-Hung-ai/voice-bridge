@@ -2,6 +2,21 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 28/12/2026: chưa đăng nhập thì báo ngay (QD-17)
+
+Extension 0.28.1.
+
+- **Trước:** Gemini và ChatGPT cho đọc thử khi chưa đăng nhập, nên ứng dụng coi là dùng được. ChatGPT hết lượt thử sau một câu rồi báo lỗi khó hiểu (L-S5-01).
+- **Đã đổi:** trang có nút mang đúng nhãn "đăng nhập", đang ở trang đăng nhập, hoặc đang bật hộp chặn đòi đăng nhập thì là chưa đăng nhập: không bấm nút mic, không đưa tiếng vào. Mọi nguồn đều chưa đăng nhập thì **nhấn phím là báo ngay**, không mở micro. Câu báo đổi thành "Bạn chưa đăng nhập trang chat".
+- **Đo được:** bốn trang thật, profile trống: cả bốn báo cần đăng nhập ngay lúc tải, 20/20 lượt từ chối, không phím nào được bấm vào trang. **Chưa thử trên trang đã đăng nhập**: phải thấy cả bốn vẫn "dùng được" trước khi tin là không chặn nhầm.
+
+Phần dưới đây làm cùng bản, cho trường hợp đang dùng thì trang bật hộp chặn:
+
+- **Trước:** ChatGPT chưa đăng nhập đọc được một lượt, rồi các lượt sau báo `trang không mở micro` hoặc `trang không trả chữ nào` (L-S5-01). Cả hai đều không chỉ ra việc phải làm.
+- **Nguyên nhân:** trang bật hộp đăng nhập chặn cả trang, kèm câu "You've reached the dictation limit. Log in to continue.". Hộp bật lúc bấm nút (trang không hề xin micro) hoặc sau khi nghe xong (không trả chữ).
+- **Đã đổi:** đang có hộp chặn cả trang đòi đăng nhập thì lượt hỏng báo `SIGN_IN_NEEDED`, trang chuyển sang "cần đăng nhập" và có nút Đăng nhập. Có trang khác thì câu vừa nói chuyển sang đó. Không tải lại trang, để mở cửa sổ ra là đăng nhập được ngay. Không cố lách giới hạn.
+- **Đo được:** ChatGPT thật, chưa đăng nhập, 3 profile mới, mỗi profile 3 lượt: lượt đầu đủ câu, 6/6 lượt sau báo đúng là cần đăng nhập, không lần nào tải lại trang. Đóng hộp bằng `Esc` rồi hỏi lại thì trang dùng được. Phím trong phép đo này gửi bằng `xdotool` vào màn hình ảo, không qua Hyprland.
+
 ## 27/12/2026: gói cài cho Omarchy, báo bản mới, báo lỗi
 
 Extension không đổi, vẫn là 0.28.0.

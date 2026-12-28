@@ -101,7 +101,7 @@ jobs:
           # Chia theo số giây đã đo, để bốn máy xong gần cùng lúc. `stalls` lâu nhất, 138 giây, nên đứng đầu.
           - stalls mic restarts locked_audio
           - first_turn interruptions claude history
-          - end_signal chatgpt gemini words
+          - end_signal chatgpt gemini words sign_in
           - grok endurance broken_pages long_stall audio_worklet track_processor media_recorder webrtc consent
     runs-on: ubuntu-26.04
     timeout-minutes: 20

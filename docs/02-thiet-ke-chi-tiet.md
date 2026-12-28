@@ -216,7 +216,7 @@ Mẫu trả lời của `status`: `tests/contract/status.json`. Khóa trong kế
 - Không có nội dung nói, chỉ có số ký tự. Chữ chỉ đi qua lệnh `history`, và trong ứng dụng chỉ cửa sổ chính được gọi lệnh đó.
 - `recording` và `processing` có thể cùng lúc: nói câu sau khi câu trước chưa xong.
 - `overlay` là thứ khung nổi phải hiện: `hidden`, `listening`, `processing`, `openingPage`, `cancelled`, `interrupted`, `failed`, `notice`. Engine quyết cả việc bao giờ hết hiện; giao diện chỉ vẽ.
-- `sources`: nguồn đã chọn theo thứ tự người dùng xếp, rồi tới trang khác đang mở. `status`: `closed`, `opening`, `noExtension`, `ready`, `needsSignIn`, `noDictation`, `failing`. `needsSignIn` là trang đang đòi đăng nhập; `noDictation` là đã vào được trang mà không thấy nút đọc chính tả.
+- `sources`: nguồn đã chọn theo thứ tự người dùng xếp, rồi tới trang khác đang mở. `status`: `closed`, `opening`, `noExtension`, `ready`, `needsSignIn`, `noDictation`, `failing`. `needsSignIn` là chưa đăng nhập: trang đăng nhập, nút đăng nhập, hoặc hộp chặn đòi đăng nhập (QD-17). Mọi nguồn đều `needsSignIn` thì nhấn phím nhận ngay `SIGN_IN_NEEDED`, không mở micro; `noDictation` là đã vào được trang mà không thấy nút đọc chính tả.
 - `talkKey` cho biết phím nói dùng được chưa, và ai đang giữ nó (`taken`). `null`: engine này không nghe phím.
 - `history` cho biết đang giữ bao lâu (`keep`), có ghi được không (`failing`), và danh sách đã đổi chưa (`revision` khác trước thì đọc lại).
 
@@ -251,7 +251,7 @@ Cái này **không** chặn được người dùng khác trên cùng máy: họ
 | → | `probe`, `refresh` | Xem lại tình trạng trang; tải lại trang đã mở quá lâu |
 | → | `ping` mỗi 15 giây, `reload` | Giữ service worker thức; nạp mã mới |
 | ← | `tabs {tabs: [{host, token}], hosts, version, protocol, consent}` | Danh sách tab. `hosts` chỉ để bản Python dùng. Engine chỉ đòi khớp `protocol`, không đòi trùng `version`. Lệch thì từ chối lượt nói và nói rõ bên nào phải cập nhật. `consent: false`: cài từ Store mà người dùng chưa đồng ý, engine cũng từ chối |
-| ← | `info {host, ready, start, signIn, mic, active, visible}` | Tình trạng trang. `signIn`: chưa dùng được và đang đòi đăng nhập |
+| ← | `info {host, ready, start, signIn, mic, active, visible}` | Tình trạng trang. `signIn`: chưa đăng nhập (trang đăng nhập, nút mang đúng nhãn đăng nhập, hoặc hộp chặn đòi đăng nhập), khi đó không báo `start`. Trang chưa dùng được mà có lời mời đăng nhập viết kiểu khác cũng bật. Lượt tới trang chưa đăng nhập báo `SIGN_IN_NEEDED`, không bấm nút, không tải lại trang |
 | ← | `mic {id, open}` | Trang bắt đầu nghe, hoặc tự đóng giữa lượt |
 | ← | `result {id, text, ms, api, uses}` / `error {id, code, error, retry}` | Kết quả |
 | ← | `late {id, text}` | Trang ra thêm chữ sau khi đã trả |
@@ -497,6 +497,7 @@ Trang mô phỏng (`test/www/d.html`) nhận tham số trên URL để giả t�
 | `track_processor` | `MediaStreamTrackProcessor`, đọc thẳng từng khối như Claude thật; bấm dừng là trang đóng được micro ngay. Mới, không có ở bộ Python |
 | `interruptions` | Trang tự ngắt, tab tải lại, micro ảo bị xóa, hủy liên tục, hai lượt gối nhau, server thứ hai; câu đã nói không có trong nhật ký hay số đo |
 | `broken_pages` | Nút hỏng và chuyển trang, trang chỉ nhận cú bấm thật, chữ về muộn |
+| `sign_in` | Trang bật hộp đòi đăng nhập lúc bấm hoặc sau khi nghe xong; trang cho đọc thử mà có nút đăng nhập, kể cả nút hiện muộn: chuyển trang khác, báo cần đăng nhập, không đưa tiếng vào. Liên kết có chữ "sign in" trong câu dài thì không bị chặn. Không có ở bộ Python |
 | `end_signal` | Học tin báo hết chữ, mạng chậm, trang thôi gửi tin đó, chữ đến sau cả tin đó |
 | `restarts` | Server chết, tự nạp mã mới, hai profile, `Ctrl+C` giữa lượt; engine bị giết giữa lượt thì micro tự đóng; cùng trang mở thêm ở cửa sổ khác thì lệnh vẫn tới đúng cửa sổ của ta; trang xóa `sessionStorage` thì nhận lại được |
 | `words` | Từ khóa từ ứng dụng: nút tiếng Đức chỉ bấm được khi có từ khóa; từ khóa cố tình sai không làm bấm nút gửi hay nút hủy; trang đòi đăng nhập thì báo đúng. Không có ở bộ Python |

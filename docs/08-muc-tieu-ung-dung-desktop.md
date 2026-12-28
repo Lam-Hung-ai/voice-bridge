@@ -19,6 +19,7 @@ Người dùng cần ba điều: nói là ra chữ, không mất câu đã nói,
 
 ## 2. Trình duyệt và tài khoản
 
+- **Trang nào cũng phải đăng nhập trước** (QD-17). Chưa đăng nhập thì báo ngay lúc nhấn phím, kể cả khi trang cho đọc thử (Gemini, ChatGPT). Ứng dụng không tự xử lý thay người dùng.
 - **Mặc định dùng profile sẵn có.** Không phải đăng nhập lại; chọn profile nào là dùng tài khoản đó, kể cả gói trả phí. "Đăng nhập riêng cho ứng dụng này" là lựa chọn phụ.
 - **Chọn được trình duyệt** nhân Chromium, không chỉ Chrome (chốt 27/12/2026). Danh sách của bản đầu: [10](10-ke-hoach-sprint.md), mục 8.
 - Màn hình đầu hỏi **"Bạn đang dùng Claude ở đâu?"**, không nhắc chữ "profile". Trình duyệt và profile gộp trong một danh sách, ví dụ "Chrome · Cá nhân", "Brave". Máy chỉ có một lựa chọn thì tự chọn.

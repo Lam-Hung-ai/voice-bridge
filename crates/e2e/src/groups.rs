@@ -47,7 +47,7 @@ const fn group(
     }
 }
 
-pub const GROUPS: [Group; 25] = [
+pub const GROUPS: [Group; 26] = [
     group(
         "media_recorder",
         "MediaRecorder",
@@ -139,6 +139,19 @@ pub const GROUPS: [Group; 25] = [
             "claude.d.html?rec=mr&final=200&ra=1&dangxuat=1",
         ],
         words,
+    ),
+    group(
+        "sign_in",
+        "Chưa đăng nhập: trang mời đăng nhập, hoặc bật hộp chặn khi hết lượt dùng thử",
+        &[
+            // Engine thử theo thứ tự này: hai trang bị chặn trước, rồi trang tốt. Trang `guest` chưa đăng nhập nên bị xếp cuối.
+            "wall.d.html?rec=mr&final=200&wall=click",
+            "end.d.html?rec=mr&final=200&wall=stop",
+            "guest.d.html?rec=mr&final=200&guest=Sign%20in",
+            "ok.d.html?rec=mr&final=200&help=Sign%20in%20to%20another%20account",
+            "late.d.html?rec=mr&final=200&guest=Log%20in&slow=3000",
+        ],
+        sign_in,
     ),
     group(
         "history",
@@ -673,6 +686,83 @@ fn broken_pages(e: &mut Env, _: &Group) -> Res {
         "trang sửa chữ muộn 1 giây: phát hiện và tự chờ lâu hơn",
         last.out == *want,
         format!("đủ chữ từ lượt {turns}"),
+    );
+    Ok(())
+}
+
+// ---------- sign_in ----------
+
+fn sign_in(e: &mut Env, _: &Group) -> Res {
+    let w = e.path("w.wav");
+    let want = sentence(6, &[], 3).write(&w)?.text;
+    let r = e.cli.run(&["file", &w])?;
+    e.check(
+        "hai trang đầu bật hộp đăng nhập (lúc bấm, và lúc nghe xong): tự chuyển trang khác, đủ chữ",
+        r.out == want && r.details()["failover"] == "wall.localhost -> ok.localhost",
+        format!("{} {}", r.details()["failover"], tail(&r.err, 80)),
+    );
+    let needs_sign_in = |e: &Env, name: &str| -> Res<bool> {
+        let state = e.ask(&json!({"op": "watch"}))?;
+        let host = format!("{name}.localhost");
+        let sources = state["sources"].as_array().cloned().unwrap_or_default();
+        Ok(sources
+            .iter()
+            .any(|s| s["host"] == host && s["status"] == "needsSignIn"))
+    };
+    let marked = nested::until("hai trang báo cần đăng nhập", || {
+        (needs_sign_in(e, "wall").ok()? && needs_sign_in(e, "end").ok()?).then_some(())
+    });
+    e.check(
+        "  cả hai được đánh dấu cần đăng nhập, không phải lỗi micro",
+        marked.is_ok(),
+        format!("{marked:?}"),
+    );
+    for name in ["wall", "end"] {
+        let r = e.cli.run(&["file", &w, &format!("{name}.localhost")])?;
+        e.check(
+            &format!("gọi thẳng trang {name}: nói rõ là cần đăng nhập, không gửi tin nhắn"),
+            r.err.contains("đòi đăng nhập") && e.js(name, "sent")? == 0,
+            head(&r.err, 80),
+        );
+    }
+    let open = e.js("wall", "document.querySelectorAll('dialog:modal').length")?;
+    e.check(
+        "  hộp đăng nhập còn nguyên để người dùng đăng nhập: trang không bị tải lại",
+        open.as_u64() > Some(0),
+        open.to_string(),
+    );
+
+    let late = nested::until("trang có nút đăng nhập hiện muộn", || {
+        needs_sign_in(e, "late").ok()?.then_some(())
+    });
+    e.check(
+        "nút đăng nhập hiện sau nút đọc chính tả: trang báo lại là cần đăng nhập",
+        late.is_ok(),
+        format!("{late:?}"),
+    );
+
+    // Có nút đọc chính tả mà chưa đăng nhập: không được dùng.
+    let r = e.cli.run(&["file", &w, "guest.localhost"])?;
+    let (sent, clicked) = (e.js("guest", "sent")?, e.js("guest", "turns")?);
+    e.check(
+        "trang cho đọc thử khi chưa đăng nhập: báo cần đăng nhập, không bấm nút, không đưa tiếng vào",
+        r.err.contains("đòi đăng nhập")
+            && needs_sign_in(e, "guest")?
+            && sent == 0
+            && clicked == 0,
+        format!("{sent} {clicked} {}", head(&r.err, 80)),
+    );
+    e.js("guest", "guest.click()")?;
+    let r = e.cli.run(&["file", &w, "guest.localhost"])?;
+    e.check_text(
+        "  đăng nhập xong thì dùng được, không phải tải lại trang",
+        &r,
+        &want,
+    );
+    e.check(
+        "liên kết có chữ \"sign in\" trong câu dài hơn không làm trang bị coi là chưa đăng nhập",
+        !needs_sign_in(e, "ok")?,
+        "",
     );
     Ok(())
 }

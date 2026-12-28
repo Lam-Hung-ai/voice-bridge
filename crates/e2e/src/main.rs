@@ -39,8 +39,8 @@ Kiểm thử cả đường ống. Mỗi nhóm có PipeWire, màn hình ảo, tr
   tên@N       chạy nhóm đó với WEBSTT_TAIL=N
 ";
 
-/// Mỗi nhóm một bộ cổng riêng, và chỉ có chừng ấy bộ: hai bên so với nhau thì vừa hết dải cổng ở `env.rs`.
-const MOST_RUNS: usize = 25;
+/// Mỗi nhóm một bộ cổng riêng, và chỉ có chừng ấy bộ: hai bên so với nhau thì vẫn phải vừa dải cổng ở `env.rs`.
+const MOST_RUNS: usize = 30;
 const _: () = assert!(GROUPS.len() <= MOST_RUNS, "thêm nhóm thì phải thêm cổng");
 
 pub fn pause(ms: u64) {

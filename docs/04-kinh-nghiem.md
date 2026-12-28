@@ -25,6 +25,8 @@ Những điều đã trả giá mới biết. Mỗi mục đều có bằng ch�
 | Gemini trả cụt | Xem mục 3 | Thêm im lặng cuối, tự phát hiện, chuyển trang |
 | Claude chậm 10 giây | Học nhầm là cần phím thật, mà phím không tới cửa sổ | Chỉ tin khi thấy sự kiện `isTrusted` tới nút |
 | Mọi lượt hỏng sau khi khởi động lại máy | Extension có ở hai profile, server chỉ nhớ kết nối sau cùng | Mỗi kết nối một danh sách tab |
+| ChatGPT chưa đăng nhập: lượt đầu được, các lượt sau `không mở micro` hoặc `không trả chữ` | Hết lượt đọc dùng thử, trang bật `<dialog>` đăng nhập. Ô nhập và nút vẫn nằm sau nó, nên tưởng trang còn dùng được | Lượt hỏng thì xét hộp chặn cả trang trước khi kết luận là lỗi micro |
+| Gemini, ChatGPT chưa đăng nhập vẫn hiện "dùng được" | Có đủ ô nhập và nút mic; dấu hiệu duy nhất là nút "Sign in", "Log in", và nút đó có thể hiện sau nút mic | Khớp cả nhãn nút, xem lại sau 2 và 6 giây |
 | Ô nháp của người dùng có thể bị xóa | `claude.ai/new` dùng chung nháp giữa các tab | Sao lưu chữ lạ trước khi dọn |
 
 ## 3. Vì sao Gemini trả cụt

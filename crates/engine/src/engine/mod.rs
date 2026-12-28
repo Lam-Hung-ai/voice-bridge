@@ -169,6 +169,7 @@ impl Engine {
     /// Bắt đầu nghe micro, không đợi micro mở xong: micro hỏng thì lượt tự kết thúc với lỗi.
     pub fn listen(self: &Rc<Self>) -> Result<Rc<Turn>, Fail> {
         self.must_be_free()?;
+        self.must_be_signed_in()?;
         Ok(self.begin(self.plan_or_open(None)?, None, Mode::Dictate))
     }
 
