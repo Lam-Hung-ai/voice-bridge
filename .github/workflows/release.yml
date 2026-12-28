@@ -338,14 +338,21 @@ jobs:
             extension=$(cygpath -w "$extension") profile=$(cygpath -w "$profile")
           else
             unzip -q ship/voice-bridge-extension-*.zip -d "$extension"
+            # Cho macOS kiểm tệp mới tải trước khi tính giờ. Trên Windows cờ này lại mở cửa sổ.
+            "$VOICE_BRIDGE_TEST_BROWSER" --version
           fi
           "$VOICE_BRIDGE_TEST_BROWSER" --user-data-dir="$profile" --load-extension="$extension" \
-            --no-first-run --no-default-browser-check --use-mock-keychain about:blank >/dev/null 2>&1 &
+            --no-first-run --no-default-browser-check --use-mock-keychain --enable-logging=stderr about:blank \
+            >"$RUNNER_TEMP/chrome.log" 2>&1 &
           connected=
-          for _ in $(seq 60); do
+          for _ in $(seq 180); do
             sleep 1
             if target/debug/vbctl status | grep '"extensionConnected":true'; then connected=yes; break; fi
           done
+          if [[ $connected != yes ]]; then
+            target/debug/vbctl status || echo 'ứng dụng không còn trả lời'
+            grep -iE 'extension|service.?worker|websocket|8766' "$RUNNER_TEMP/chrome.log" | tail -n 40 | cut -c1-300 || true
+          fi
           # Tắt cả hai trước bài sau.
           if [[ $RUNNER_OS == Windows ]]; then
             taskkill //F //IM voice-bridge.exe //IM chrome.exe || true

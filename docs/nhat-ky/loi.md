@@ -124,3 +124,10 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 
 | Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
 |---|---|---|---|---|---|
+
+## S9 phát hiện
+
+| Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
+|---|---|---|---|---|---|
+| L-S9-01 | Thấp | `cargo e2e locked_audio` hỏng chập chờn trên CI: bước "trang tự tải lại rồi phát lại, đủ chữ" nhận lỗi "tab đã đóng hoặc tải lại" thay vì chữ | 1 lần trên CI của PR #27 (commit `705d5cd`, ngày 28/12), chạy lại thì đạt. Trên máy chạy 6 lần đạt cả 6. Nguyên nhân chưa rõ | S1 | Mới |
+| L-S9-02 | Thấp | Bước nối tiện ích vào ứng dụng đã cài trên `macos-26-intel` (`release.yml`, job `try`) hỏng vì sau 60 giây vẫn chưa nối | 2 lần liền ở lượt `52259607443`. Chạy riêng cùng bộ cài trên cùng loại máy thì nối sau khoảng 10 giây. Nguyên nhân chưa rõ. Đã nới thời gian đợi lên 180 giây và in nhật ký Chrome khi hỏng, để lần sau biết vì sao | S6 | Mới |
