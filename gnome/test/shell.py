@@ -1,5 +1,6 @@
 """Dùng chung cho các bài thử trên GNOME: gọi D-Bus, đợi, và bàn phím ảo của mutter."""
 
+import os
 import time
 
 from gi.repository import Gio, GLib
@@ -52,6 +53,16 @@ def read(path):
             return file.read()
     except FileNotFoundError:
         return ""
+
+
+def close_overview():
+    """GNOME khởi động vào màn hình Tổng quan, ở đó chưa cửa sổ nào nhận phím. Phải đợi khởi động xong mới được đóng nó: đóng giữa
+    chừng thì hiệu ứng mở màn không bao giờ kết thúc, và GNOME Shell chặn mọi phím tắt mãi."""
+    log = os.path.join(os.environ["WORK"], "shell.log")
+    until("GNOME Shell khởi động xong", lambda: "GNOME Shell started at" in read(log), 120)
+    call("Set", "(ssv)", "org.gnome.Shell", "OverviewActive", GLib.Variant("b", False), name="org.gnome.Shell",
+         path="/org/gnome/Shell", interface="org.freedesktop.DBus.Properties")
+    spin(1.0)
 
 
 def windows():

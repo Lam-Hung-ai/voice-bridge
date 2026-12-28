@@ -17,10 +17,9 @@ import time
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from gi.repository import Gio, GLib
 
 sys.path.insert(0, os.path.dirname(__file__))
-from shell import Keyboard, call, check, failures, focus, read, spin, until, windows  # noqa: E402
+from shell import Keyboard, call, check, close_overview, failures, focus, read, spin, until, windows  # noqa: E402
 
 SPOKEN = "one two three"
 WORDS, RATE = 8, 48_000
@@ -164,8 +163,7 @@ def main():
     # Tiện ích GNOME cài theo gói nhưng chưa bật: engine phải tự bật.
     until("engine tự bật tiện ích GNOME", lambda: call("Locked") is False, 60)
     check("engine tự bật tiện ích GNOME", True)
-    call("Set", "(ssv)", "org.gnome.Shell", "OverviewActive", GLib.Variant("b", False), name="org.gnome.Shell",
-         path="/org/gnome/Shell", interface="org.freedesktop.DBus.Properties")
+    close_overview()
     until("extension trình duyệt nối tới engine", lambda: status().get("extensionConnected"), 60)
 
     url = f"http://ok.localhost:{port}/d.html?rec=mr&final=200"

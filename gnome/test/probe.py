@@ -6,11 +6,12 @@ Phím thật được bơm vào màn hình làm việc qua `org.gnome.Mutter.Rem
 import os
 import subprocess
 import sys
+import time
 
-from gi.repository import Gio, GLib
+from gi.repository import Gio
 
 sys.path.insert(0, os.path.dirname(__file__))
-from shell import NAME, PATH, Keyboard, bus, call, check, failures, focus, read, spin, until  # noqa: E402
+from shell import NAME, PATH, Keyboard, bus, call, check, close_overview, failures, focus, read, spin, until  # noqa: E402
 
 KEY_F9, KEY_ESC = 67, 1  # mã phím evdev
 F9_SYM = 0xFFC6
@@ -27,10 +28,16 @@ def main():
     print(version)
     until("tiện ích lên D-Bus", lambda: call("Locked") is False)
     check("tiện ích lên D-Bus", True)
-    # GNOME khởi động vào màn hình Tổng quan; ở đó chưa cửa sổ nào nhận phím.
-    call("Set", "(ssv)", "org.gnome.Shell", "OverviewActive", GLib.Variant("b", False), name="org.gnome.Shell",
-         path="/org/gnome/Shell", interface="org.freedesktop.DBus.Properties")
     bus.signal_subscribe(None, NAME, None, PATH, None, Gio.DBusSignalFlags.NONE, heard)
+    # Ứng dụng tự mở cùng máy thì giành phím ngay lúc đăng nhập, khi GNOME Shell còn đang khởi động.
+    check("giành F9 ngay lúc đăng nhập", call("GrabTalkKey", "(sau)", "F9", [F9_SYM]) is True)
+    close_overview()
+    keyboard = Keyboard()
+    keyboard.tap(KEY_F9)
+    spin(0.5)
+    check("phím giành từ lúc đăng nhập vẫn tới", [s[1][0] for s in signals if s[0] == "Talk"] == [True, False],
+          str([s[1][0] for s in signals if s[0] == "Talk"]))
+    call("ReleaseKeys")
 
     # Cửa sổ thử: một ô nhập GTK, ghi nội dung ra tệp mỗi khi đổi.
     typed = os.path.join(os.environ["WORK"], "typed")
@@ -38,7 +45,6 @@ def main():
     until("cửa sổ thử hiện ra", lambda: any("vb-target" in w[1] or "vb-target" in w[2] for w in call("Windows")), 30)
     spin(1.5)
     focus(next(w[0] for w in call("Windows") if "vb-target" in w[1] or "vb-target" in w[2]))
-    keyboard = Keyboard()
 
     check("giành được F9", call("GrabTalkKey", "(sau)", "F9", [F9_SYM]) is True)
     signals.clear()

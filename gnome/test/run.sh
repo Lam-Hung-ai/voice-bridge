@@ -15,7 +15,7 @@ export WAYLAND_DISPLAY=wayland-test LIBGL_ALWAYS_SOFTWARE=1 GSETTINGS_BACKEND=ke
 export WORK=$work EXTENSIONS=$extensions PROBE=$probe
 mkdir -p "$HOME/.local/share/gnome-shell" "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
-[[ -z $extensions ]] || cp -r "$extensions" "$HOME/.local/share/gnome-shell/extensions"
+[[ -z $extensions ]] || cp -R "$extensions" "$HOME/.local/share/gnome-shell/extensions"
 
 # logind giả trên một bus "hệ thống" riêng: gnome-shell không khởi động được nếu không có nó, và container thì không có.
 cat >"$work/session.sh" <<'SESSION'

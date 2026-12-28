@@ -9,7 +9,8 @@ image=voice-bridge-gnome-test:$ubuntu
 docker build --quiet --build-arg UBUNTU="$ubuntu" --build-arg CHROME_VERSION="${CHROME_VERSION:-159.0.8154.112}" \
   -t "$image" "$repository/gnome/test"
 mounts=(-v "$package:/package.deb:ro" -v "$extensions:/work/extensions:ro" -v "$repository/gnome:/work/gnome:ro" -v "$repository/test/www:/work/test/www:ro")
-as_user='setpriv --reuid=1000 --regid=1000 --clear-groups env HOME=/tmp CHROME=$CHROME bash /work/gnome/test/run.sh'
+# CHROME của ảnh đi theo qua `env`.
+as_user='setpriv --reuid=1000 --regid=1000 --clear-groups env HOME=/tmp bash /work/gnome/test/run.sh'
 
 echo "== Ubuntu $ubuntu: tiện ích GNOME"
 timeout 600 docker run --rm "${mounts[@]}" "$image" bash -c "$as_user /work/extensions"
