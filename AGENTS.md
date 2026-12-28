@@ -34,7 +34,7 @@ pnpm tauri dev                        # ứng dụng desktop
 pnpm verify                           # mọi kiểm tra của ứng dụng desktop, giống CI
 pnpm build && cargo build -p voice-bridge --features tauri/custom-protocol && pnpm test:native  # ứng dụng đã dựng, cửa sổ thật (Linux)
 packaging/arch/build.sh               # gói cài cho Arch, từ commit hiện tại; bản phát hành do CI dựng
-pnpm rust:chat-windows                # chỉ Windows, macOS: cửa sổ chat với trình duyệt thật; CI chạy trên máy của hai hệ đó
+pnpm rust:chat-windows                # chỉ Windows, macOS: cửa sổ chat và cả đường ống với trình duyệt thật (cần VOICE_BRIDGE_TEST_BROWSER, ffmpeg); CI chạy trên máy của hai hệ đó
 ```
 
 ## Quy tắc

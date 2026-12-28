@@ -2,6 +2,15 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 28/12/2026: cả đường ống chạy trên máy Windows và macOS của CI (S7)
+
+Extension không đổi, vẫn là 0.28.2.
+
+- **Trước:** hai hệ này mới qua biên dịch, lint, bài thử đơn vị và bài thử cửa sổ chat. Chưa biết một câu nói có đi hết đường hay không.
+- **Đã đổi:** CI dựng bản thử `.exe`, `.dmg` kèm [tờ hướng dẫn](14-thu-tren-windows-macos.md). `pnpm rust:chat-windows` chạy thêm `crates/engine/tests/pipeline.rs`: engine thật, extension thật, trang giả trong cửa sổ ẩn, tệp âm thanh thay micro. Máy chủ giả giải nén tiếng nhận được, chỉ trả chữ khi đủ tám từ và trang đang ẩn.
+- **Đo được:** Windows 3/3 lượt, 3,9 tới 5,2 giây mỗi lượt; macOS 3/3, 3,9 tới 7,1 giây. Sáu lượt đều đủ tám từ.
+- **Chưa thử:** máy thật, micro thật, phím nói, dán chữ, khung nổi và trang chat thật trên hai hệ này.
+
 ## 28/12/2026: chưa đăng nhập thì báo ngay (QD-17)
 
 Extension 0.28.1.

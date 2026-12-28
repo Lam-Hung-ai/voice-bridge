@@ -105,7 +105,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | L-S5-04 | Cao | **Chữ của câu đã hủy nằm lại trong lịch sử**, dưới dạng bản nháp, tới 14 ngày. `PRIVACY.md` hứa là không giữ | Trang trả chữ dần (kiểu Claude): nói, hủy, rồi nói câu khác. Trang ghi nốt bản chữ cuối sau khi extension đã dọn ô nhập, nên lượt sau tưởng đó là chữ người dùng gõ dở. Lặp lại 3/3 bằng `cargo e2e mic`; có từ sprint 4 | S5 | Đã sửa (0.28.0) |
 | L-S5-05 | Trung bình | Hoàn tác một câu vừa hủy thì **từ cuối bị cụt**, máy bận thì mất hẳn từ đó | Hủy là ngừng thu ngay, bỏ phần còn trong bộ đệm micro. Đo 40 bản thu: từ cuối còn 106–128 trong 140 ms, 40/40 đều cụt; có từ sprint 3 | S5 | Đã sửa |
 | L-S5-06 | Trung bình | Gemini trên **Windows** nhiều khả năng không chạy khi cửa sổ bị ẩn: trang phải được vẽ, mà mọi cách ẩn đã thử đều làm Chrome ngừng vẽ | Đo trên máy Windows của CI, xem [04](../04-kinh-nghiem.md). Chưa thử với trang Gemini thật | S7 | Mới |
-| L-S5-07 | Trung bình | **macOS:** đưa một trang chat ra trước thì một trang khác đang ẩn có lần đứng 1,12 giây. Bài thử `chat_windows` cho tối đa 0,6 giây | Một lần, job `native (macos-26, all)` của PR #19, 27/12/2026, Chrome. 17 lần đo ở các lượt trước chậm nhất 0,38 giây. **Chưa rõ** cả máy đứng hay chỉ trang ẩn; phép đo tách hai trường hợp đã viết nhưng chưa chạy được, GitHub không cấp máy macOS | S7 | Mới |
+| L-S5-07 | Trung bình | **macOS:** đưa một trang chat ra trước thì một trang khác đang ẩn có lần đứng 1,12 giây. Bài thử `chat_windows` cho tối đa 0,6 giây | Một lần, job `native (macos-26, all)` của PR #19, 27/12/2026, Chrome. 17 lần đo ở các lượt trước chậm nhất 0,38 giây. **Chưa rõ** cả máy đứng hay chỉ trang ẩn; phép đo tách hai trường hợp đã viết nhưng chưa chạy được, GitHub không cấp máy macOS. Ngày 28/12 (PR #26) gặp thêm một dạng nhẹ hơn: Edge, trang ẩn trả lời 7 tin trong 2 giây (bài thử cần ít nhất 8), chậm nhất 0,27 giây; các lượt sau 14 tới 16 tin | S7 | Mới |
 
 ## S6 phát hiện
 
@@ -117,6 +117,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 
 | Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
 |---|---|---|---|---|---|
+| L-S7-01 | Thấp | **macOS:** `vbctl inspect` một trang trong cửa sổ ẩn không được trả lời, báo "trang không trả lời" sau 5 giây. **Chưa rõ nguyên nhân** | Một lần, job `macos` của PR #26, commit `cdb9af8`: hỏi ngay sau khi trang báo sẵn sàng; lúc bài thử dừng, engine báo extension không còn nối. Chưa lặp lại: các bản sau không hỏi ở thời điểm đó nữa, và ba lượt nói sau khi trang sẵn sàng đều đạt | S7 | Mới |
 
 ## S8 phát hiện
 
