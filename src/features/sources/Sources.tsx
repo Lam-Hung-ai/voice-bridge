@@ -8,7 +8,6 @@ import { showSource, SITES, type Browser, type Source } from "../../shared/ipc/s
 import { useEngineView } from "../../shared/ipc/use-engine-view";
 import { hostOf, siteName } from "../../shared/sites";
 import { usePlaces } from "./places";
-import { ExtensionGuide } from "./ExtensionGuide";
 import { PlaceSelect } from "./PlaceSelect";
 import "./sources.css";
 
@@ -23,10 +22,14 @@ export function Sources({ preferences, change }: Props) {
   const view = useEngineView();
   const browsers = usePlaces();
   const [problem, setProblem] = useState<ErrorCode | null>(null);
+  const [removed, setRemoved] = useState<{ site: Source["site"]; before: Source[] } | null>(null);
   const { sources } = preferences;
   const states = view.kind === "running" ? view.state.sources : [];
+  // Chỉ nói "đã thôi dùng" khi cài đặt đã ghi xong; ghi hỏng thì trang vẫn còn trong danh sách.
+  const gone = removed && sources.every(({ site }) => site !== removed.site) ? removed : null;
   const chosen = sources.map(({ site }) => hostOf(site));
   const save = (value: Source[]) => {
+    setRemoved(null); // danh sách đã đổi khác đi, hoàn tác về bản cũ không còn đúng
     change({ kind: "sources", value });
   };
   const bringForward = (host: string) => {
@@ -38,14 +41,6 @@ export function Sources({ preferences, change }: Props) {
 
   return (
     <section aria-label={text.sources.title} className="sources">
-      <ExtensionGuide
-        places={sources.filter((source) =>
-          states.some(
-            ({ host, status }) => host === hostOf(source.site) && status === "noExtension",
-          ),
-        )}
-        browsers={browsers}
-      />
       <h2>{text.sources.title}</h2>
       <p className="hint">{text.sources.order}</p>
       {problem && <p role="alert">{text.errors[problem]}</p>}
@@ -71,7 +66,7 @@ export function Sources({ preferences, change }: Props) {
                 {(status === "needsSignIn" || status === "noDictation") && (
                   <button
                     type="button"
-                    className="primary"
+                    className={status === "needsSignIn" ? "primary" : undefined}
                     onClick={() => {
                       bringForward(host);
                     }}
@@ -98,6 +93,7 @@ export function Sources({ preferences, change }: Props) {
                   title={text.sources.remove(name)}
                   onClick={() => {
                     save(sources.toSpliced(index, 1));
+                    setRemoved({ site: source.site, before: sources });
                   }}
                 >
                   ✕
@@ -116,6 +112,19 @@ export function Sources({ preferences, change }: Props) {
             </li>
           ))}
       </ol>
+      {gone && (
+        <p role="status" className="removed">
+          {text.sources.removed(siteName(hostOf(gone.site)))}
+          <button
+            type="button"
+            onClick={() => {
+              save(gone.before);
+            }}
+          >
+            {text.sources.undo}
+          </button>
+        </p>
+      )}
       <Add sources={sources} browsers={browsers} save={save} />
     </section>
   );

@@ -6,6 +6,11 @@ export interface Tab<Id extends string> {
   content: ReactNode;
 }
 
+/** Phần mới bắt đầu từ đầu của nó, không giữ chỗ đang cuộn dở của phần trước. */
+const toTop = () => {
+  document.documentElement.scrollTop = 0;
+};
+
 interface Props<Id extends string> {
   label: string;
   tabs: readonly Tab<Id>[];
@@ -18,6 +23,11 @@ export function Tabs<Id extends string>({ label, tabs, chosen, onChoose }: Props
   const buttons = useRef(new Map<Id, HTMLButtonElement>());
   const current = tabs.some(({ id }) => id === chosen) ? chosen : tabs[0]?.id;
 
+  const choose = (id: Id) => {
+    if (id !== current) toTop();
+    onChoose(id);
+  };
+
   const move = (event: KeyboardEvent) => {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
@@ -25,7 +35,7 @@ export function Tabs<Id extends string>({ label, tabs, chosen, onChoose }: Props
     const at = tabs.findIndex(({ id }) => id === current);
     const next = tabs.at((at + step) % tabs.length);
     if (!next) return;
-    onChoose(next.id);
+    choose(next.id);
     buttons.current.get(next.id)?.focus();
   };
 
@@ -46,7 +56,7 @@ export function Tabs<Id extends string>({ label, tabs, chosen, onChoose }: Props
             aria-selected={id === current}
             tabIndex={id === current ? 0 : -1}
             onClick={() => {
-              onChoose(id);
+              choose(id);
             }}
             onKeyDown={move}
           >

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { EngineStatus } from "../features/engine-status";
 import { History } from "../features/history";
 import { Settings, TryIt } from "../features/settings";
-import { Sources, Welcome } from "../features/sources";
+import { ExtensionSetup, Sources, Welcome } from "../features/sources";
 import { NewVersion, ReportProblem } from "../features/support";
 import { useMessages } from "../shared/i18n";
 import type { Change, Preferences } from "../shared/ipc/preferences";
@@ -54,9 +54,10 @@ function Ready({ preferences, problem, change }: ReadyProps) {
           content: (
             <>
               <EngineStatus />
+              <ExtensionSetup sources={preferences.sources} />
+              <TryIt talkKey={preferences.talkKey} />
               {tab === "home" && problem && <p role="alert">{text.errors[problem]}</p>}
               <Sources {...{ preferences, change }} />
-              <TryIt talkKey={preferences.talkKey} />
             </>
           ),
         },

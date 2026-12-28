@@ -48,7 +48,13 @@ function problemOf({ extension, sources }: EngineState): ErrorCode | null {
 function Running({ state }: { state: EngineState }) {
   const text = useMessages();
   const problem = problemOf(state);
-  if (problem) return <p role="alert">{text.errors[problem]}</p>;
+  if (problem) {
+    // Đã mở trang mà không có tiện ích nào nối về: hướng dẫn cài nằm ngay dưới, đừng bảo "xem đã bật chưa".
+    const missing =
+      problem === "EXTENSION_NOT_CONNECTED" &&
+      state.sources.some(({ status }) => status === "noExtension");
+    return <p role="alert">{missing ? text.extensionMissing : text.errors[problem]}</p>;
+  }
   return (
     <>
       <Activity state={state} />

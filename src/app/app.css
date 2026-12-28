@@ -4,7 +4,7 @@
   --bg: light-dark(#f4f5f7, #111317);
   --surface: light-dark(#ffffff, #1b1e24);
   --line: light-dark(#e3e6ea, #2d323b);
-  --control-line: light-dark(#c9ced6, #454c58);
+  --control-line: light-dark(#848c99, #6b7381); /* trên 3:1 với nền, để ô và nút nhìn ra được */
   --ink: light-dark(#1b2027, #eceef1);
   --muted: light-dark(#59616d, #a3abb7);
   --accent: light-dark(#0f766e, #5eead4);
@@ -97,6 +97,7 @@ code {
   font-weight: 600;
   background: var(--surface);
   border-color: var(--line);
+  border-bottom: 3px solid var(--accent);
 }
 
 /* Trạng thái nói bằng cả biểu tượng lẫn chữ, không chỉ bằng màu. */

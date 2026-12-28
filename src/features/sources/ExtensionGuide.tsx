@@ -2,9 +2,12 @@ import { useEffect, useState } from "react";
 import { useMessages } from "../../shared/i18n";
 import { errorCodeOf } from "../../shared/ipc/client";
 import type { ErrorCode } from "../../shared/ipc/error-codes";
-import type { Browser } from "../../shared/ipc/sources";
+import type { Browser, Source } from "../../shared/ipc/sources";
+import { useEngineView } from "../../shared/ipc/use-engine-view";
+import { hostOf } from "../../shared/sites";
 import { openPage } from "../../shared/ipc/support";
-import { keyOf, placeName, type Place } from "./places";
+import { keyOf, placeName, usePlaces, type Place } from "./places";
+import "./sources.css";
 
 /** Gói Arch và gói .deb đặt extension ở đây. Windows và macOS thì người dùng tự tải tệp zip. */
 const LINUX_FOLDER = "/usr/share/voice-bridge/extension";
@@ -17,13 +20,24 @@ const ADDRESS: Record<Browser["id"], string> = {
 };
 
 interface Props {
-  /** Những nơi engine đã mở trang mà không có extension nào nối về. Trống thì không hiện gì. */
+  /** Trống thì không hiện gì. */
   places: readonly Place[];
   browsers: Browser[] | null;
 }
 
+/** Chỉ hiện khi một nguồn đã chọn được mở mà không có extension nào nối về. */
+export function ExtensionSetup({ sources }: { sources: readonly Source[] }) {
+  const view = useEngineView();
+  const browsers = usePlaces();
+  const states = view.kind === "running" ? view.state.sources : [];
+  const places = sources.filter((source) =>
+    states.some(({ host, status }) => host === hostOf(source.site) && status === "noExtension"),
+  );
+  return <ExtensionGuide places={places} browsers={browsers} />;
+}
+
 /** Trình duyệt không cho ứng dụng tự cài extension, nên chỉ cho người dùng từng bước ngay tại chỗ. */
-export function ExtensionGuide({ places, browsers }: Props) {
+function ExtensionGuide({ places, browsers }: Props) {
   const text = useMessages();
   const distinct = [...new Map(places.map((place) => [keyOf(place), place])).values()];
   const [first] = distinct;

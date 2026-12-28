@@ -264,3 +264,26 @@ test.each([
   );
   spy.mockRestore();
 });
+
+test("lỡ bỏ một trang thì hoàn tác được, đúng thứ tự và tài khoản cũ", async () => {
+  const user = userEvent.setup();
+  const work: Source = { ...grok, profile: "Profile 1" };
+  const { changes } = show({ sources: [claude, work], setUp: true });
+  const list = await sourceList();
+  await user.click(within(list).getByRole("button", { name: text.sources.remove("Claude") }));
+  expect(within(list).getByRole("status")).toHaveTextContent(text.sources.removed("Claude"));
+  await user.click(within(list).getByRole("button", { name: text.sources.undo }));
+  expect(changes.at(-1)).toEqual({ kind: "sources", value: [claude, work] });
+  expect(names(list)).toEqual(["Claude", "Grok"]);
+  expect(within(list).queryByRole("status")).toBeNull();
+});
+
+test("không ghi được thì không nói là đã bỏ trang", async () => {
+  const user = userEvent.setup();
+  show({ sources: [claude, grok], setUp: true, refuse: "SETTINGS_NOT_SAVED" });
+  const list = await sourceList();
+  await user.click(within(list).getByRole("button", { name: text.sources.remove("Grok") }));
+  expect(await screen.findByText(text.errors.SETTINGS_NOT_SAVED)).toBeVisible();
+  expect(names(list)).toEqual(["Claude", "Grok"]);
+  expect(within(list).queryByRole("status")).toBeNull();
+});

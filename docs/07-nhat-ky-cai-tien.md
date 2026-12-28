@@ -6,6 +6,7 @@ Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi g
 
 - **Trước:** mọi thứ nằm trong một cột dài (trạng thái, trang chat, cài đặt, lịch sử, báo lỗi). Trình duyệt chưa có tiện ích thì chỉ có dòng đỏ, không nói cách cài. Nạp tay tiện ích (cách mọi người đang dùng) thì trang của nó ghi "Bản nạp tay để phát triển". Mọi trang đều cần đăng nhập thì phần trạng thái không có câu nào về việc đó.
 - **Đổi:** ba tab Trang chính, Lịch sử, Cài đặt; ô Nói thử lên trang chính. Thẻ hướng dẫn ba bước khi có trang báo chưa có tiện ích, chép được địa chỉ và thư mục; Windows, macOS thì dẫn tới trang tải tệp zip. Màn hình đầu ghi rõ hai bước. Thẻ trạng thái luôn có biểu tượng và chữ. Trang của tiện ích viết lại cho người nạp tay, chỉ bước tiếp theo. Khung nổi giữ nguyên.
+- **Rà lại theo Refactoring UI và Norman, rồi sửa:** ở cửa sổ 480×560 ô Nói thử bị cắt (đáy 610 px), nay đứng trên danh sách trang chat (đáy 322 px); bỏ nhầm trang thì có Hoàn tác; chưa có tiện ích thì thẻ trạng thái trỏ xuống hướng dẫn thay vì bảo "xem đã bật chưa"; chuyển tab về đầu trang; viền ô và nút từ 1,6:1 lên trên 3:1; chỉ Đăng nhập là nút nổi. Câu báo tiện ích cũ hay đang chờ đồng ý nay nói cách làm, vẫn vừa hai dòng trong khung nổi; trang tiện ích chỉ nhắc quay lại ứng dụng khi đã bật.
 - **Đo được:** `pnpm verify:front` và `pnpm test:native` đạt trên Linux. Ảnh chụp với dữ liệu giả, sáng và tối. Chưa xem trên Windows, macOS; chưa thử hướng dẫn với người mới thật.
 
 ## 28/12/2026: chạy trên Ubuntu GNOME từ 22.04 (QD-19)

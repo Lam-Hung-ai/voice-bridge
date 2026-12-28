@@ -71,6 +71,7 @@ export interface Messages {
   processing: string;
   openingPages: string;
   noUsablePage: string;
+  extensionMissing: string;
   statusLabel: string;
   tabs: Record<"home" | "history" | "settings", string>;
   tabsLabel: string;
@@ -108,6 +109,8 @@ export interface Messages {
     moveUp: (site: string) => string;
     remove: (site: string) => string;
     add: (site: string) => string;
+    removed: (site: string) => string;
+    undo: string;
   };
   support: {
     newVersion: (version: string) => string;
@@ -316,6 +319,10 @@ const write = (say: Say): Messages => ({
     "No chat page can be used yet. See what each one needs below.",
     "Chưa trang chat nào dùng được. Xem từng trang cần gì ở bên dưới.",
   ),
+  extensionMissing: say(
+    "One step left: add the browser extension, as shown below.",
+    "Còn một bước: cài tiện ích trình duyệt theo hướng dẫn bên dưới.",
+  ),
   statusLabel: say("Status", "Trạng thái"),
   tabs: {
     home: say("Home", "Trang chính"),
@@ -441,6 +448,11 @@ const write = (say: Say): Messages => ({
       (site) => `Add ${site}`,
       (site) => `Thêm ${site}`,
     ),
+    removed: say(
+      (site) => `Stopped using ${site}.`,
+      (site) => `Đã thôi dùng ${site}.`,
+    ),
+    undo: say("Undo", "Hoàn tác"),
   },
   support: {
     newVersion: say(
@@ -483,16 +495,16 @@ const write = (say: Say): Messages => ({
       "Tiện ích trình duyệt chưa kết nối. Hãy mở trình duyệt và xem tiện ích đã bật chưa.",
     ),
     EXTENSION_OUTDATED: say(
-      "The browser extension is older than this app. Update the extension.",
-      "Tiện ích trình duyệt cũ hơn ứng dụng này. Hãy cập nhật tiện ích.",
+      "The browser extension is older than this app. Open chrome://extensions and press reload on Voice bridge.",
+      "Tiện ích trình duyệt cũ hơn ứng dụng này. Mở chrome://extensions rồi bấm nút tải lại ở Voice bridge.",
     ),
     APP_OUTDATED: say(
       "This app is older than the browser extension. Update the app.",
       "Ứng dụng này cũ hơn tiện ích trình duyệt. Hãy cập nhật ứng dụng.",
     ),
     CONSENT_NEEDED: say(
-      "The browser extension is waiting for your permission. Open its welcome page in the browser.",
-      "Tiện ích trình duyệt đang đợi bạn cho phép. Hãy mở trang chào mừng của tiện ích.",
+      "The browser extension is waiting for your permission. Click its icon menu in the browser and choose Options.",
+      "Tiện ích trình duyệt đang đợi bạn cho phép. Mở menu của biểu tượng tiện ích trong trình duyệt rồi chọn Tùy chọn.",
     ),
     NO_CHAT_PAGE: say("No chat page is open.", "Chưa mở trang chat nào."),
     NO_MICROPHONE: say("No microphone was found.", "Không tìm thấy micro."),
