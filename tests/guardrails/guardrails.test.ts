@@ -11,12 +11,19 @@ const fixtures = path.join(import.meta.dirname, "fixtures");
 type Violation = { from: string; rule: { name: string } };
 
 test("ranh giới kiến trúc", async () => {
-  const args = ["--config", path.join(root, ".dependency-cruiser.cjs"), "--output-type", "json"];
-  const { stdout } = await promisify(execFile)(
-    path.join(root, "node_modules/.bin/depcruise"),
-    [...args, "src"],
-    { cwd: fixtures, maxBuffer: 1 << 25 },
-  );
+  // Gọi thẳng bằng Node: `.bin/depcruise` là kịch bản shell, Windows không chạy được nó.
+  const depcruise = path.join(root, "node_modules/dependency-cruiser/bin/dependency-cruiser.mjs");
+  const args = [
+    depcruise,
+    "--config",
+    path.join(root, ".dependency-cruiser.cjs"),
+    "--output-type",
+    "json",
+  ];
+  const { stdout } = await promisify(execFile)(process.execPath, [...args, "src"], {
+    cwd: fixtures,
+    maxBuffer: 1 << 25,
+  });
   const { summary } = JSON.parse(stdout) as { summary: { violations: Violation[] } };
   const found = summary.violations.map((v) => `${v.from.replace("src/", "")}: ${v.rule.name}`);
   expect(found.sort()).toEqual([
