@@ -4,6 +4,7 @@
 |---|---|
 | Hiểu hệ thống trong 10 phút | [01-thiet-ke-tong-the.md](01-thiet-ke-tong-the.md) |
 | Chạy từ mã nguồn, dựng gói cài, phát hành | [13-cho-nguoi-phat-trien.md](13-cho-nguoi-phat-trien.md) |
+| Người không biết mã thử bản Windows, macOS | [14-thu-tren-windows-macos.md](14-thu-tren-windows-macos.md) |
 | Sửa mã | [02-thiet-ke-chi-tiet.md](02-thiet-ke-chi-tiet.md), rồi mục 7 của [04-kinh-nghiem.md](04-kinh-nghiem.md) |
 | Cài đặt, xử lý sự cố, thêm trang mới | [03-van-hanh-go-loi.md](03-van-hanh-go-loi.md) |
 | Biết vì sao làm vậy, tránh lỗi cũ | [04-kinh-nghiem.md](04-kinh-nghiem.md) |
