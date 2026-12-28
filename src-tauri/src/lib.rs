@@ -85,6 +85,9 @@ pub fn run() -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     let builder = builder.plugin(tauri_nspanel::init());
     let app = builder
+        // Windows: mặc định tao đăng ký Raw Input cho bàn phím, và khi đó cửa sổ của ứng dụng đang được chọn thì hook nghe phím nói
+        // trong cùng tiến trình không được gọi. Ứng dụng không dùng sự kiện thiết bị nên bỏ hẳn; hệ khác không bị ảnh hưởng.
+        .device_event_filter(tauri::DeviceEventFilter::Always)
         // Phải đứng đầu: bản mở sau dừng ngay tại đây, chưa kịp đụng tới gì khác.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             window::open(app);

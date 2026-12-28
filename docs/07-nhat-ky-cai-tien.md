@@ -8,6 +8,14 @@ Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi g
 - **Đổi:** `WEBSTT_*` thành `VOICE_BRIDGE_*`, `#voice-bridge`, `voice-bridge.sock`, `webstt.py` thành `voice_bridge.py`; giao thức tiện ích lên 3 để bản cũ bị báo là cũ. Người đang dùng phải đổi phím tắt và biến môi trường đã đặt theo tên cũ. Đoạn chuyển dữ liệu từ thư mục `webstt` giữ nguyên.
 - **Chưa thử:** Linux, macOS, và bản Python (cần Linux).
 
+## 28/12/2026: Windows, phím nói chạy cả khi cửa sổ ứng dụng đang được chọn
+
+Extension không đổi, vẫn là 0.28.3.
+
+- **Trước:** trên Windows, giữ phím nói (`Ctrl+Space`) khi cửa sổ Voice bridge đang được chọn thì không có gì xảy ra, kể cả trong ô "Nói thử"; ở ứng dụng khác thì chạy. `tao` mặc định đăng ký Raw Input cho bàn phím, và khi đó hook `WH_KEYBOARD_LL` trong cùng tiến trình không được gọi lúc cửa sổ của nó đứng trước.
+- **Đổi:** `src-tauri/src/lib.rs` đặt `DeviceEventFilter::Always`, tức không đăng ký Raw Input. Linux, macOS không bị ảnh hưởng.
+- **Đo được:** người dùng thử trên Windows 11 thật, phím nói đã chạy khi cửa sổ ứng dụng đang được chọn. Chưa có bài thử tự động.
+
 ## 28/12/2026: ẩn cửa sổ chat cho chắc trên macOS và Windows, trang tải lại không làm mất lượt
 
 Extension không đổi, vẫn là 0.28.3.
