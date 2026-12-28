@@ -1,0 +1,89 @@
+name: preview builds
+
+# Bản dựng thử cho Windows và macOS, để người có máy tải về chạy theo docs/14. Chưa ký số, chưa ai dùng thật: không phải bản phát hành.
+# Không nằm trong `quality-gate`: chạy tay khi cần bản mới, và tự chạy ở PR đổi chính việc này.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      [
+        ".github/workflows/preview.yml",
+        "docs/14-thu-tren-windows-macos.md",
+        "src-tauri/tauri.conf.json",
+      ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-2025, bundle: nsis }
+          - { name: macos, os: macos-26, bundle: dmg }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          install_args: node pnpm
+      - run: rustup show active-toolchain || rustup toolchain install
+        shell: bash
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: false # bản phát hành có LTO, to; giữ lại thì đẩy mất bộ đệm của `quality`
+      - run: pnpm install --frozen-lockfile
+      - name: Build the installer
+        shell: bash
+        env:
+          BUNDLE: ${{ matrix.bundle }}
+          APPLE_SIGNING_IDENTITY: "-" # ký tạm: không có nó thì Apple Silicon không cho chạy
+        run: pnpm tauri build --bundles "$BUNDLE"
+      - name: Put the installer, the extension and the test steps together
+        shell: bash
+        run: |
+          mkdir preview
+          cp target/release/bundle/nsis/*.exe preview/ 2>/dev/null || cp target/release/bundle/dmg/*.dmg preview/
+          cp -R ext preview/extension
+          cp docs/14-thu-tren-windows-macos.md preview/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voice-bridge-preview-${{ matrix.name }}
+          path: preview/
+          if-no-files-found: error
+          retention-days: 30
+      # Dựng được chưa phải là mở được: cài đúng bộ vừa dựng, mở lên, rồi hỏi engine bên trong nó.
+      - name: Build the command-line client for the check
+        run: cargo build --release --locked -p voice-bridge-engine
+      - name: Install and start it (Windows)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          Start-Process -Wait (Get-ChildItem preview\*.exe).FullName -ArgumentList '/S'
+          $app = Get-ChildItem -Recurse $env:LOCALAPPDATA -Filter voice-bridge.exe | Select-Object -First 1
+          if (-not $app) { throw 'không thấy ứng dụng đã cài' }
+          Start-Process $app.FullName
+          foreach ($i in 1..60) { Start-Sleep 1; .\target\release\vbctl.exe status 2>$null; if ($LASTEXITCODE -eq 0) { exit 0 } }
+          throw 'ứng dụng đã cài không trả lời'
+      - name: Install and start it (macOS)
+        if: matrix.name == 'macos'
+        shell: bash
+        run: |
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/dmg" preview/*.dmg
+          cp -R "$RUNNER_TEMP/dmg/Voice bridge.app" /Applications/
+          "/Applications/Voice bridge.app/Contents/MacOS/voice-bridge" &
+          for _ in $(seq 60); do
+            sleep 1
+            if target/release/vbctl status; then exit 0; fi
+          done
+          echo 'ứng dụng đã cài không trả lời' >&2
+          exit 1
