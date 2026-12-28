@@ -122,7 +122,10 @@ impl Engine {
             };
             log::warn!("{host}: {} {}", e.code.as_str(), e.message);
             let mut s = self.state.borrow_mut();
-            s.failed.insert(host.clone(), Instant::now());
+            // Chưa đăng nhập không phải trang hỏng: trang tự báo và đã bị loại. Ghi vào đây thì đăng nhập xong còn bị tránh thêm mười phút.
+            if e.code != ErrorCode::SignInNeeded {
+                s.failed.insert(host.clone(), Instant::now());
+            }
             empty += u32::from(e.code == ErrorCode::PageReturnedNothing);
             let give_up = !e.retry && same_site;
             last_error = e;
