@@ -1,0 +1,83 @@
+/* Cùng lớp `.select` với nút phụ: nền, viền đủ tương phản để thấy đây là chỗ chọn được. */
+button.select {
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px 0 12px;
+  background: var(--surface);
+  border-color: var(--control-line);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+button.select:hover:enabled,
+button.select[data-popup-open] {
+  background: var(--soft);
+}
+
+.select-value {
+  flex: 1;
+  overflow: hidden;
+  text-align: start;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.select-chevron {
+  display: flex;
+  color: var(--muted);
+}
+
+.select-positioner {
+  z-index: 10;
+}
+
+.select-popup {
+  box-sizing: border-box;
+  min-width: var(--anchor-width);
+  max-width: var(--available-width);
+  max-height: var(--available-height);
+  padding: 4px;
+  overflow-y: auto;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow:
+    0 8px 24px rgb(16 24 40 / 0.16),
+    0 2px 6px rgb(16 24 40 / 0.08);
+}
+
+.select-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: default;
+  user-select: none;
+}
+
+.select-item[data-highlighted] {
+  background: var(--soft);
+  outline: none;
+}
+
+.select-item[data-selected] {
+  font-weight: 600;
+}
+
+/* Chỗ cho dấu chọn luôn có, để chữ không nhảy giữa mục được chọn và mục khác. */
+.select-check {
+  display: flex;
+  color: var(--accent);
+}
+
+.select-item:not([data-selected])::after {
+  content: "";
+  flex: none;
+  width: 16px;
+}

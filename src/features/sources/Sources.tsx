@@ -17,7 +17,7 @@ import type { Change, Preferences } from "../../shared/ipc/preferences";
 import { showSource, SITES, type Browser, type Source } from "../../shared/ipc/sources";
 import { useEngineView } from "../../shared/ipc/use-engine-view";
 import { hostOf, siteName } from "../../shared/sites";
-import { BrowserLogo, SiteLogo } from "../../shared/ui/logos";
+import { SiteLogo } from "../../shared/ui/logos";
 import { usePlaces } from "./places";
 import { PlaceSelect } from "./PlaceSelect";
 import "./sources.css";
@@ -66,7 +66,6 @@ export function Sources({ preferences, change }: Props) {
               <span className="name">{name}</span>
               {browsers && (
                 <span className="place">
-                  <BrowserLogo browser={source.browser} />
                   <PlaceSelect
                     label={text.sources.place(name)}
                     value={source}

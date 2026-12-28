@@ -10,7 +10,8 @@
 .settings h3 {
   margin: 20px 0 0;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 13px;
+  line-height: 20px;
   font-weight: 600;
 }
 
@@ -73,8 +74,52 @@
   color: var(--bad);
 }
 
-.settings select {
+/* Nhãn và ô chọn luôn cùng một dòng; tên micro dài thì cắt bằng dấu ba chấm. */
+.settings .row > span:first-child:has(+ .select) {
+  flex: 1 1 0;
+  min-width: 7rem;
+}
+
+.settings .row > .select {
+  flex: 0 1 auto;
   max-width: 60%;
+}
+
+.settings input.switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  background: var(--control-line);
+  border-radius: 10px;
+}
+
+.settings input.switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background: light-dark(#ffffff, #111317);
+  border-radius: 50%;
+  transition: transform 120ms;
+}
+
+.settings input.switch:checked {
+  background: var(--accent);
+}
+
+.settings input.switch:checked::before {
+  transform: translateX(16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings input.switch::before {
+    transition: none;
+  }
 }
 
 .try-it {

@@ -81,6 +81,7 @@ export interface Messages {
     openAddress: (where: string) => string;
     developerMode: string;
     developerModeCorner: string;
+    eachPlace: string;
     developerModeName: string;
     loadUnpackedName: string;
     loadFolder: string;
@@ -353,6 +354,7 @@ const write = (say: Say): Messages => ({
       "The switch is in the top right corner.",
       "Công tắc nằm ở góc trên bên phải.",
     ),
+    eachPlace: say("Do all three steps in each of them.", "Làm cả ba bước ở từng nơi."),
     developerModeName: say("Developer mode", "Chế độ dành cho nhà phát triển"),
     loadUnpackedName: say("Load unpacked", "Tải tiện ích đã giải nén"),
     loadFolder: say(

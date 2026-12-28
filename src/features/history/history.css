@@ -10,7 +10,8 @@
 .history .keeping,
 .history .when {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .history li p,
@@ -35,7 +36,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0 12px;
-  font-size: 0.8125rem;
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .history .words {

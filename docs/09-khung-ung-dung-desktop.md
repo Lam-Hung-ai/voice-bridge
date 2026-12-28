@@ -34,6 +34,7 @@ src/app/            ghép các tính năng thành màn hình; start.tsx dựng m
 src/features/<tên>/ mỗi tính năng một thư mục, bên ngoài chỉ dùng qua index.ts
 src/shared/ipc/     nơi duy nhất gọi Rust, khuôn dữ liệu trạng thái, và danh sách mã lỗi
 src/shared/i18n/    mọi câu hiện cho người dùng, tiếng Việt và tiếng Anh
+src/shared/ui/      thành phần dùng chung: danh sách thả xuống, logo trang chat và trình duyệt (nguồn ở logos/SOURCES.md)
 crates/core/        logic thuần: nghe ra tiếng nói, nhịp phát, chọn trang, xử lý chữ, giữ hay chạm phím
 crates/engine/      chạy một lượt nói; lệnh vbctl. Riêng từng hệ điều hành: src/desktop/ và src/mic/
 crates/native/      lời gọi hệ điều hành cần `unsafe`; mọi crate khác cấm `unsafe`
@@ -124,6 +125,7 @@ SonarCloud chạy riêng, ngoài ba nhóm trên, và không quét `tests/guardra
 - **Người thật mới dùng trên Linux với Hyprland** (mức từng phần: [10](10-ke-hoach-sprint.md), mục 3). Ubuntu GNOME đã đạt cả đường ống trong container, qua tiện ích ở `gnome/`. Windows và macOS đã có mã cho phím, dán chữ và khung nổi, mới qua bài thử trên máy của CI. Cửa sổ chat và cả đường ống ở hai hệ đó thì đã chạy với trình duyệt thật và trang giả, nhưng chưa với trang chat thật.
 - CI không chạy bốn nhóm `hyprland`, `paste`, `keys` và `opening`, vì cần Hyprland. Đụng tới cửa sổ, phím, khung nổi hay dán chữ thì phải tự chạy trên máy: `cargo e2e paste keys opening` và `pnpm build && cargo e2e --app keys`.
 - Thử trên cửa sổ thật (`pnpm test:native`) mới có ở Linux, vì WebKitWebDriver chỉ có ở đó.
+- Giao diện dùng thêm `@base-ui/react` cho danh sách thả xuống (`<select>` mở menu của GTK, không sửa kiểu được; tự viết thì dễ sai bàn phím và trình đọc màn hình) và `lucide-react` cho biểu tượng, đúng hai lựa chọn ở mục 5.4 của hướng dẫn Tauri.
 - Chưa cài vì chưa cần: TanStack Router và Query, Tailwind, SQLx, tracing, Knip. Plugin Tauri đang dùng: `log`, `single-instance`, `autostart`; giao diện không được cấp quyền gọi cái nào.
 
 ## 7. Theo hướng dẫn Tauri

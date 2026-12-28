@@ -45,11 +45,14 @@ function ExtensionGuide({ places, browsers }: Props) {
   const [first] = distinct;
   if (!first || !browsers) return null;
   const guide = text.extensionGuide;
-  const where = distinct.map((place) => placeName(place, browsers)).join(", ");
+  const where = new Intl.ListFormat(text.locale).format(
+    distinct.map((place) => placeName(place, browsers)),
+  );
   return (
     <section aria-label={guide.title} className="card guide">
       <h2>{guide.title}</h2>
       <p className="hint">{guide.intro}</p>
+      {distinct.length > 1 && <p className="hint">{guide.eachPlace}</p>}
       <ol>
         <li>
           {guide.openAddress(where)}

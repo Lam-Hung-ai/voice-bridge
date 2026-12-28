@@ -3,6 +3,7 @@ import { useMessages } from "../../shared/i18n";
 import type { ErrorCode } from "../../shared/ipc/error-codes";
 import { quit, type Change, type Preferences } from "../../shared/ipc/preferences";
 import { useEngineView } from "../../shared/ipc/use-engine-view";
+import { Select } from "../../shared/ui/Select";
 import { MicrophoneSelect } from "./MicrophoneSelect";
 import { shortcutOf } from "./shortcut";
 import "./settings.css";
@@ -189,6 +190,7 @@ function Switch({ kind, preferences, change }: Row & { kind: "startAtLogin" | "c
       <span>{text.settings[kind]}</span>
       <input
         type="checkbox"
+        className="switch"
         checked={preferences[kind]}
         onChange={(event) => {
           change({ kind, value: event.target.checked });
@@ -232,21 +234,14 @@ interface ChoiceProps<Value extends string> {
 function Choice<Value extends string>(props: ChoiceProps<Value>) {
   const { label, value, options, names, onChange } = props;
   return (
-    <label className="row">
+    <div className="row">
       <span>{label}</span>
-      <select
+      <Select
+        label={label}
         value={value}
-        onChange={(event) => {
-          const chosen = options.find((option) => option === event.target.value);
-          if (chosen) onChange(chosen);
-        }}
-      >
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {names[option]}
-          </option>
-        ))}
-      </select>
-    </label>
+        options={options.map((option) => ({ value: option, label: names[option] }))}
+        onChange={onChange}
+      />
+    </div>
   );
 }

@@ -11,7 +11,7 @@ import type { ErrorCode } from "../../shared/ipc/error-codes";
 import type { Change, Preferences } from "../../shared/ipc/preferences";
 import { SITES, type Browser, type Site } from "../../shared/ipc/sources";
 import { hostOf, siteName } from "../../shared/sites";
-import { BrowserLogo, SiteLogo } from "../../shared/ui/logos";
+import { SiteLogo } from "../../shared/ui/logos";
 import { placeName, placesOf, usePlaces, type Place } from "./places";
 import { PlaceSelect } from "./PlaceSelect";
 import "./sources.css";
@@ -91,10 +91,9 @@ function Choices({
           start();
         }}
       >
-        <label className="where">
+        <div className="where">
           <span>{text.welcome.where}</span>
           <span className="place">
-            <BrowserLogo browser={place.browser} />
             <PlaceSelect
               label={text.welcome.where}
               value={place}
@@ -102,7 +101,7 @@ function Choices({
               onChange={setPlace}
             />
           </span>
-        </label>
+        </div>
         <fieldset>
           <legend>{text.welcome.which}</legend>
           {SITES.map((site) => (
@@ -115,6 +114,9 @@ function Choices({
                   setChosen(event.target.checked ? [...others, site] : others);
                 }}
               />
+              <span className="box" aria-hidden="true">
+                <CheckIcon />
+              </span>
               <SiteLogo host={hostOf(site)} small />
               {siteName(hostOf(site))}
             </label>

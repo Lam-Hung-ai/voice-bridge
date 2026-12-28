@@ -1,4 +1,5 @@
-/* Hệ giá trị chung: khoảng cách 4/8/12/16/24, cỡ chữ 13/14/15/17/22, hai mức bo góc. */
+/* Hệ giá trị chung: khoảng cách 4/8/12/16/24, hai mức bo góc. Cỡ chữ và chiều cao dòng là số px chẵn
+   (12/16, 13/20, 15/22, 17/24, 22/28): ở màn hình tỉ lệ 1, số lẻ làm chữ và nét biểu tượng bị nhòe. */
 :root {
   color-scheme: light dark;
   --bg: light-dark(#f4f5f7, #111317);
@@ -20,7 +21,7 @@
   color: var(--ink);
   background: var(--bg);
   font:
-    15px/1.5 system-ui,
+    15px/22px system-ui,
     sans-serif;
 }
 
@@ -39,14 +40,15 @@ h1 {
   align-items: center;
   gap: 10px;
   margin: 0 0 12px;
-  font-size: 1.2rem;
+  font-size: 18px;
+  line-height: 24px;
 }
 
 /* Biểu tượng đi theo cỡ chữ đứng cạnh nó. */
 .lucide {
   flex: none;
-  width: 1.15em;
-  height: 1.15em;
+  width: 16px;
+  height: 16px;
 }
 
 .spin {
@@ -67,7 +69,8 @@ h1 {
 
 h2 {
   margin: 24px 0 4px;
-  font-size: 1rem;
+  font-size: 15px;
+  line-height: 22px;
 }
 
 p {
@@ -93,13 +96,14 @@ ol {
 .hint {
   display: block;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 code {
   overflow-wrap: anywhere;
   user-select: all;
-  font-size: 0.85rem;
+  font-size: 13px;
 }
 
 .tabs {
@@ -120,7 +124,8 @@ code {
   background: transparent;
 }
 
-.tabs button[aria-selected="true"] {
+.tabs button[aria-selected="true"],
+.tabs button[aria-selected="true"]:hover:enabled {
   color: var(--ink);
   font-weight: 600;
   background: var(--surface);
@@ -137,7 +142,8 @@ code {
 }
 
 .engine-status [role="status"] {
-  font-size: 1.1rem;
+  font-size: 17px;
+  line-height: 24px;
   font-weight: 600;
 }
 
@@ -147,8 +153,12 @@ code {
   place-items: center;
   width: 44px;
   height: 44px;
-  font-size: 1.3rem;
   border-radius: 50%;
+}
+
+.engine-status .badge .lucide {
+  width: 20px;
+  height: 20px;
 }
 
 .engine-status [role="status"] .badge {
@@ -164,13 +174,15 @@ code {
 /* Câu phụ đi sau câu chính: chữ nhỏ, thụt ngang hàng, không biểu tượng. */
 .engine-status [role="status"].hint {
   padding-left: 56px;
-  font-size: 0.875rem;
+  font-size: 13px;
+  line-height: 20px;
   font-weight: 400;
 }
 
 .engine-status .last-turn {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .engine-status:empty {
@@ -192,7 +204,8 @@ button {
   border: 1px solid transparent;
   border-radius: var(--radius-small);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 button:hover:enabled {
@@ -227,18 +240,14 @@ button.quiet:hover:enabled {
   color: var(--ink);
 }
 
-select,
 textarea {
   color: inherit;
   background: var(--surface);
   border: 1px solid var(--control-line);
   border-radius: var(--radius-small);
   font: inherit;
-  font-size: 0.875rem;
-}
-
-select {
-  padding: 4px 8px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 input[type="checkbox"] {

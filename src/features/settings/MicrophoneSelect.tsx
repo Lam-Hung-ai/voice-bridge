@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMessages } from "../../shared/i18n";
 import { microphones, type Microphone } from "../../shared/ipc/preferences";
+import { Select } from "../../shared/ui/Select";
 
 interface Props {
   value: Microphone | null;
@@ -18,23 +19,23 @@ export function MicrophoneSelect({ value, onChange }: Props) {
   const waiting = value && !plugged ? [value] : [];
   return (
     <>
-      <label className="row">
+      <div className="row">
         <span>{text.settings.microphone}</span>
-        <select
+        <Select
+          label={text.settings.microphone}
           value={value?.id ?? DEFAULT}
-          onChange={(event) => {
-            onChange(event.target.value || null);
+          options={[
+            { value: DEFAULT, label: text.settings.defaultMicrophone },
+            ...(missing
+              ? [{ value: missing.id, label: text.settings.unplugged(missing.name) }]
+              : []),
+            ...(plugged ?? waiting).map(({ id, name }) => ({ value: id, label: name })),
+          ]}
+          onChange={(id) => {
+            onChange(id || null);
           }}
-        >
-          <option value={DEFAULT}>{text.settings.defaultMicrophone}</option>
-          {missing && <option value={missing.id}>{text.settings.unplugged(missing.name)}</option>}
-          {(plugged ?? waiting).map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
+        />
+      </div>
       {missing && <p role="alert">{text.settings.unpluggedHint(missing.name)}</p>}
     </>
   );

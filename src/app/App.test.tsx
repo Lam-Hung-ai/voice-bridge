@@ -111,13 +111,14 @@ test("lần đầu: nói rõ giọng nói đi đâu, rồi mới hỏi đang dù
   expect(screen.queryByRole("region", { name: text.settings.title })).toBeNull();
   expect(changes).toEqual([]);
 
-  const places = within(where).getAllByRole("option");
+  await user.click(where);
+  const places = await screen.findAllByRole("option");
   expect(places.map((place) => place.textContent)).toEqual([
     "Chrome · Cá nhân",
     "Chrome · Công ty",
     "Brave",
   ]);
-  await user.selectOptions(where, "Chrome · Công ty");
+  await user.click(screen.getByRole("option", { name: "Chrome · Công ty" }));
   await user.click(screen.getByRole("checkbox", { name: "Gemini" }));
   // Nút dính đáy cửa sổ, nên câu cạnh nó phải cho biết đúng thứ sắp được lưu.
   const agree = screen.getByRole("button", { name: text.welcome.agree });
@@ -171,7 +172,8 @@ test("đổi nguồn: thứ tự, tài khoản, thêm và bỏ", async () => {
   expect(within(list).getByRole("button", { name: text.sources.moveUp("Grok") })).toBeDisabled();
 
   const place = within(list).getByRole("combobox", { name: text.sources.place("Claude") });
-  await user.selectOptions(place, "Brave");
+  await user.click(place);
+  await user.click(await screen.findByRole("option", { name: "Brave" }));
   await user.click(within(list).getByRole("button", { name: text.sources.add("Gemini") }));
   await user.click(within(list).getByRole("button", { name: text.sources.remove("Grok") }));
   const claudeInBrave: Source = { site: "claude", browser: "brave", profile: "Default" };
@@ -210,7 +212,7 @@ test("tài khoản đã chọn không còn trên máy thì vẫn hiện ra, khô
   show({ sources: [{ ...claude, profile: "Profile 9" }], setUp: true, browsers: [CHROME] });
   const list = await sourceList();
   const place = await within(list).findByRole("combobox", { name: text.sources.place("Claude") });
-  expect(place).toHaveDisplayValue("Chrome · Profile 9");
+  expect(place).toHaveTextContent("Chrome · Profile 9");
   await act(async () => Promise.resolve());
 });
 

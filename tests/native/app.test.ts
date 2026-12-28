@@ -17,7 +17,8 @@ afterEach(() => {
 
 const title = (name: string) => `//h2[normalize-space()="${name}"]`;
 const button = (name: string) => `//button[normalize-space()="${name}"]`;
-const languageRow = (name: string) => `//label[normalize-space(span)="${name}"]`;
+const list = (name: string) => `//button[@role="combobox" and @aria-label="${name}"]`;
+const item = (name: string) => `//*[@role="option" and normalize-space()="${name}"]`;
 const tab = (name: string) => `//button[@role="tab" and normalize-space()="${name}"]`;
 
 test("lần đầu: phải đồng ý mới vào được, và lần sau không hỏi lại", async () => {
@@ -44,16 +45,19 @@ test("lần đầu: phải đồng ý mới vào được, và lần sau không 
 test("đổi cài đặt trong cửa sổ thật thì còn nguyên sau khi mở lại", async () => {
   machine = await Machine.start(SET_UP);
   let app = await machine.open();
-  const row = languageRow(vi.settings.language);
   await app.click(tab(vi.tabs.settings));
-  await app.click(`${row}/select/option[@value="en"]`);
-  await app.see(languageRow(en.settings.language));
+  await app.run(`window.__violations = [];
+    addEventListener("securitypolicyviolation", (event) => window.__violations.push(event.violatedDirective), true);`);
+  await app.click(list(vi.settings.language));
+  await app.click(item(en.settings.languages.en));
+  expect(await app.run("return window.__violations")).toEqual([]);
+  await app.see(list(en.settings.language));
   expect(machine.settings()).toMatchObject({ language: "en", sources: SET_UP.sources });
   await app.close();
 
   app = await machine.open();
   await app.click(tab(en.tabs.settings));
-  await app.see(languageRow(en.settings.language));
+  await app.see(list(en.settings.language));
   await app.close();
 });
 
