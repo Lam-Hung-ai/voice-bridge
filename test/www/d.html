@@ -6,6 +6,8 @@
 // stall: đứng một lần chừng đó ms, sau khi đã nghe được `after` ms tiếng nói (mặc định 500).
 // nhanh: nút về nghỉ ngay khi dừng dù chữ chưa về, bao: máy chủ gửi tin báo hết chữ, sau: chữ còn đến sau cả tin đó. Đổi giữa chừng được: q.final=...
 const q=Object.fromEntries(new URLSearchParams(location.search)),z=ms=>new Promise(r=>setTimeout(r,+ms||0)),$=i=>document.getElementById(i);
+// wall: như ChatGPT chưa đăng nhập hết lượt dùng thử, bật hộp đăng nhập chặn cả trang. `click`: ngay khi bấm, không xin micro. `stop`: nghe xong mới bật, không trả chữ.
+function wall(){const d=document.createElement('dialog');d.innerHTML='<h2>Log in or sign up</h2><button type=button>Continue</button>';document.body.append(d);d.showModal()}
 // dangxuat: như Claude khi hết đăng nhập: xóa sạch sessionStorage rồi sang trang đăng nhập; đăng nhập xong lại xóa rồi quay về.
 function go(...bo){sessionStorage.clear();const p=new URLSearchParams(location.search);bo.forEach(k=>p.delete(k));if(bo.length===1)p.set('dangnhap','Log in');location.replace(location.pathname+'?'+p)}
 if(q.ra)setTimeout(go,300,'ra');
@@ -15,7 +17,7 @@ f.onsubmit=e=>{e.preventDefault();window.sent++;ed.textContent=''};
 // Nút gửi tên "Submit" hiện ra khi có chữ, giống một số trang thật: không được bấm vào nó
 new MutationObserver(()=>{const t=!!ed.textContent.trim();if(t!==!!s.firstChild)s.innerHTML=t?(q.gui?`<button type=button aria-label="${q.gui}" onclick="window.sent++;ed.textContent=''">↑</button>`:'<button type=submit aria-label="Submit">↑</button>'):''}).observe(ed,{childList:true,characterData:true,subtree:true});
 let base='';const show=t=>{ed.textContent=t};
-async function start(){on=1;window.turns++;await z(q.pre);st=await navigator.mediaDevices.getUserMedia({audio:true});mic.setAttribute('aria-label',q.dung||'Stop dictation');
+async function start(){if(q.wall==='click')return wall();on=1;window.turns++;await z(q.pre);st=await navigator.mediaDevices.getUserMedia({audio:true});mic.setAttribute('aria-label',q.dung||'Stop dictation');
  if(q.rec==='mr'){ch=[];rec=new MediaRecorder(st);rec.ondataavailable=e=>ch.push(e.data);rec.start(200);return}
  const tp=q.nghe==='tp',src=tp?null:(ctx=new AudioContext()).createMediaStreamSource(st),rate=tp?48000:ctx.sampleRate;
  ws=new WebSocket(`ws://127.0.0.1:${+location.port+1}/?rate=${rate}&`+new URLSearchParams(q));ws.binaryType='arraybuffer';
@@ -27,6 +29,7 @@ async function start(){on=1;window.turns++;await z(q.pre);st=await navigator.med
  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([`registerProcessor('t',class extends AudioWorkletProcessor{constructor(){super();this.b=[]}process(i){if(i[0][0]){this.b.push(...i[0][0]);if(this.b.length>=1920){this.port.postMessage(new Float32Array(this.b));this.b=[]}}return true}})`],{type:'text/javascript'})));
  const n=new AudioWorkletNode(ctx,'t');src.connect(n);n.port.onmessage=e=>nghe(e.data)}
 async function stop(){on=2;mic.disabled=true;if(q.nghe==='tp')await Promise.race([new Promise(r=>{can=2;du=r}),z(100)]);st.getTracks().forEach(t=>t.stop());
+ if(q.wall==='stop'){wall();return done()}
  if(q.rec==='mr'){rec.onstop=async()=>{const t=await(await fetch('/asr',{method:'POST',body:new Blob(ch)})).text();await z(q.final);show(t);done()};rec.stop();return}
  ctx?.close();while(ws.readyState===0)await z(20);ws.send('stop');if(q.nhanh)done()}
 function done(){on=0;mic.disabled=false;mic.setAttribute('aria-label',q.nut||'Dictation')}

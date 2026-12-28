@@ -87,7 +87,8 @@ impl ErrorCode {
                 | Self::PageMicrophoneFailed
                 | Self::PageReturnedNothing
                 | Self::Busy
-                | Self::ConsentNeeded),
+                | Self::ConsentNeeded
+                | Self::SignInNeeded),
             ) => code,
             _ => Self::PageFailed,
         }
@@ -112,6 +113,10 @@ mod tests {
         assert_eq!(
             ErrorCode::from_page("PAGE_NOT_READY"),
             ErrorCode::PageNotReady
+        );
+        assert_eq!(
+            ErrorCode::from_page("SIGN_IN_NEEDED"),
+            ErrorCode::SignInNeeded
         );
         for odd in ["", "APP_OUTDATED", "MICROPHONE_LOST", "<script>"] {
             assert_eq!(ErrorCode::from_page(odd), ErrorCode::PageFailed, "{odd}");

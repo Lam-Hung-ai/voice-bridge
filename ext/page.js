@@ -440,6 +440,7 @@
       if (parts.length > 40) throw fail('PAGE_MICROPHONE_FAILED', 'trang liên tục tự đóng micro');
     }
     const all = [...parts, r.text].filter(Boolean).join(' ');
+    if (!all && walled()) throw fail('SIGN_IN_NEEDED', 'trang chat đang đòi đăng nhập'); // hộp đăng nhập bật lên sau khi nghe xong
     out({ type: 'result', id: j.id, text: all, warn: j.warn, api: j.api, uses: [...j.uses], audioContext: j.ctx?.state, unlockedBy: j.unlock, settledBy: j.endAt && j.recipe?.end?.n >= 3 ? 'endSignal' : 'stillText',
       ms: { pageMicOpen: ms(0.01, T.micOpen), pageListening: Math.round(T.listening), micClose: ms(T.end, T.closed),
         pageProcessing: r.changed ? ms(T.end || 0, r.changed) : 0, settle: ms(r.changed || T.closed, now()) } });
@@ -482,7 +483,12 @@
   async function run(j) {
     job = j; let bad = false, cancelled = false;
     try { if (j.input === 'page') warm(j); await (j.learn ? doLearn(j) : doJob(j)); }
-    catch (e) { cancelled = e === CANCEL; bad = !cancelled && e.retry; out({ type: 'error', id: j.id, code: e.code, error: String(e.message || e), retry: !!e.retry, audioContext: j.ctx?.state }); }
+    catch (e) {
+      cancelled = e === CANCEL;
+      // Hỏng lúc trang đang chặn bằng hộp đăng nhập thì lý do thật là chưa đăng nhập. `retry` tắt để không tải lại: mở cửa sổ ra là đăng nhập được ngay.
+      if (!cancelled && walled()) e = fail('SIGN_IN_NEEDED', 'trang chat đang đòi đăng nhập');
+      bad = !cancelled && e.retry; out({ type: 'error', id: j.id, code: e.code, error: String(e.message || e), retry: !!e.retry, audioContext: j.ctx?.state });
+    }
     if (j.trace) out({ type: 'trace', id: j.id, trace: j.trace });
     // Dù lỗi gì cũng đưa trang về trạng thái nghỉ: micro đóng, ô nhập trống.
     // Đã bấm nút mà trang chưa kịp mở micro: đợi nó mở xong rồi mới bấm dừng. Bỏ đi ngay thì trang kẹt ở "đang ghi" và mọi lượt sau hỏng theo.
@@ -514,6 +520,9 @@
   const SIGN_IN = /\b(log|sign) ?in\b|đăng nhập|登录|登入|登錄/i, SIGN_IN_PATH = /\/(log-?in|sign-?in|auth)(\/|$)/i;
   const asksToSignIn = () => SIGN_IN_PATH.test(location.pathname) || [...deep()].some(e => { if (!e.matches('button,[role=button],a[href]')) return false; const l = label(e); return l.length < 60 && SIGN_IN.test(l) && visible(e); });
 
+  // Hộp thoại chặn cả trang mà đòi đăng nhập: hết lượt dùng thử, phiên hết hạn. Ô nhập và nút nằm sau nó vẫn còn, nhưng không dùng được.
+  const walled = () => [...deep()].some(e => e.matches('dialog:modal,[aria-modal=true]') && visible(e) && SIGN_IN.test(e.innerText));
+
   // Báo tình trạng trước khi người dùng cần tới.
   async function info() {
     const usable = () => composer() && autoStart();
@@ -523,7 +532,8 @@
   async function tell() {
     const mic = (await navigator.permissions.query({ name: 'microphone' }).catch(() => null))?.state;
     const s = job ? job.startEl : autoStart();
-    out({ type: 'info', ready: !!composer(), start: s && label(s).slice(0, 60), signIn: !(composer() && s) && asksToSignIn(), mic, active: navigator.userActivation.hasBeenActive, visible: document.visibilityState });
+    const wall = walled(); // không báo nút thì engine chọn trang khác, hiện "Đăng nhập", và chỉ ẩn lại cửa sổ khi hộp đã đóng
+    out({ type: 'info', ready: !!composer(), start: wall ? undefined : s && label(s).slice(0, 60), signIn: wall || (!(composer() && s) && asksToSignIn()), mic, active: navigator.userActivation.hasBeenActive, visible: document.visibilityState });
   }
   for (const t of ['click', 'keydown', 'pointerdown']) addEventListener(t, e => { if (job?.trace) (job.ev ||= []).push(`${t}${e.isTrusted ? '' : '(giả)'}>${(e.composedPath().find(isBtn) ? label(e.composedPath().find(isBtn)) : e.target.tagName + '.' + (e.target.className || '')).slice(0, 24)}${e.key ? ':' + e.key : ''}`); }, true);
   const note = s => { if (job?.trace) (job.ev ||= []).push(s); };

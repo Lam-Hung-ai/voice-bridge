@@ -367,7 +367,7 @@ impl<'a> Env<'a> {
         let root = dir.path().to_path_buf();
         let slot = options.slot;
         // Mỗi loại một dải riêng, đủ cho 50 nhóm: hai lần chạy (thường và `--src`) không đụng nhau.
-        let (port, web, devtools) = (18_800 + slot, 18_900 + 2 * slot, 19_000 + slot);
+        let (port, web, devtools) = (18_800 + slot, 18_900 + 2 * slot, 19_100 + slot);
         let display = format!(":{}", 130 + slot);
         let shared = Arc::new(Shared {
             dir: root.clone(),

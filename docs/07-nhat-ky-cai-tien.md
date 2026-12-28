@@ -2,6 +2,15 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 28/12/2026: trang hết lượt dùng khi chưa đăng nhập thì nói là cần đăng nhập
+
+Extension 0.28.1.
+
+- **Trước:** ChatGPT chưa đăng nhập đọc được một lượt, rồi các lượt sau báo `trang không mở micro` hoặc `trang không trả chữ nào` (L-S5-01). Cả hai đều không chỉ ra việc phải làm.
+- **Nguyên nhân:** trang bật hộp đăng nhập chặn cả trang, kèm câu "You've reached the dictation limit. Log in to continue.". Hộp bật lúc bấm nút (trang không hề xin micro) hoặc sau khi nghe xong (không trả chữ).
+- **Đã đổi:** đang có hộp chặn cả trang đòi đăng nhập thì lượt hỏng báo `SIGN_IN_NEEDED`, trang chuyển sang "cần đăng nhập" và có nút Đăng nhập. Có trang khác thì câu vừa nói chuyển sang đó. Không tải lại trang, để mở cửa sổ ra là đăng nhập được ngay. Không cố lách giới hạn.
+- **Đo được:** ChatGPT thật, chưa đăng nhập, 3 profile mới, mỗi profile 3 lượt: lượt đầu đủ câu, 6/6 lượt sau báo đúng là cần đăng nhập, không lần nào tải lại trang. Đóng hộp bằng `Esc` rồi hỏi lại thì trang dùng được. Phím trong phép đo này gửi bằng `xdotool` vào màn hình ảo, không qua Hyprland.
+
 ## 27/12/2026: gói cài cho Omarchy, báo bản mới, báo lỗi
 
 Extension không đổi, vẫn là 0.28.0.

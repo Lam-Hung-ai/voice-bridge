@@ -67,6 +67,7 @@ Cửa sổ chat trên Windows, macOS đã thử với trình duyệt thật trê
 | 27/12/2026 | Mở cửa sổ chat bằng quy tắc cửa sổ có tên của Hyprland, tắt ngay sau khi cửa sổ hiện. Thử: focus không rời ô đang gõ lần nào. Có vậy mới dám mở trang giữa lúc người dùng đang nói | S5-RUST-02, S5-RUST-05, L-S2-01 |
 | 27/12/2026 | Các trang cho một lượt được chọn **muộn**: chưa trang nào dùng được thì cứ thu tiếng trước | S5-RUST-05 |
 | 27/12/2026 | Tìm trình duyệt và profile cho cả ba hệ, thử được cả ba trên một máy nhờ tách chỗ để tệp ra khỏi cách tìm | S5-RUST-01 |
+| 28/12/2026 | Lặp lại được L-S5-01: ChatGPT chưa đăng nhập hết lượt dùng thử thì bật hộp đăng nhập. Người dùng quyết: chỉ báo cần đăng nhập, không tự xử lý | L-S5-01 |
 
 ## Tổng kết
 Mọi task đã xong mã. **Chưa đóng**, vì còn một điều kiện chỉ người dùng làm được: nói 5 lượt trên từng trang chat thật đã đăng nhập, với extension 0.28.0.
