@@ -78,7 +78,7 @@ jobs:
         shell: bash
         run: |
           curl -fsSL -o "$RUNNER_TEMP/chrome.zip" "https://storage.googleapis.com/chrome-for-testing-public/$CHROME_VERSION/win64/chrome-win64.zip"
-          unzip -q "$RUNNER_TEMP/chrome.zip" -d "$RUNNER_TEMP"
+          7z x -y -o"$RUNNER_TEMP" "$RUNNER_TEMP/chrome.zip" >/dev/null
           echo "VOICE_BRIDGE_TEST_BROWSER=$(cygpath -w "$RUNNER_TEMP/chrome-win64/chrome.exe")" >>"$GITHUB_ENV"
           command -v ffmpeg || choco install ffmpeg --no-progress -y
       - run: pnpm rust:chat-windows # trình duyệt thật
