@@ -22,7 +22,7 @@ Trong Chrome: `ext/page.js` chạy trong trang · `ext/background.js`, `bridge.j
 
 **Bản Python là dự phòng, để đối chiếu:** `daemon.py` (server), `voice_bridge.py` (máy khách), `test/run.py` và `test/server.py` (bộ thử). Không thêm tính năng và không sửa hành vi ở đó; muốn biết trước đây làm thế nào thì tra ở đó. Bảng tên tương ứng giữa hai bản: `docs/02`, mục 1. Chưa xóa khi người dùng chưa yêu cầu.
 
-Ứng dụng desktop tự chạy engine bên trong (`crates/engine/src/host.rs`): `src/` giao diện React · `src-tauri/` vỏ Tauri · `tests/contract` mẫu dữ liệu chung · `tests/guardrails` bài thử cho các luật lint và kiến trúc.
+Ứng dụng desktop tự chạy engine bên trong (`crates/engine/src/host.rs`): `src/` giao diện React · `src-tauri/` vỏ Tauri · `tests/contract` mẫu dữ liệu chung · `tests/guardrails` bài thử cho các luật lint và kiến trúc · `tests/extension` bài thử `ext/background.js` với `chrome` giả.
 
 ## Lệnh
 ```bash

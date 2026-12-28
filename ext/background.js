@@ -38,7 +38,7 @@ function connect() {
     if (m.type === 'microphoneSites') return keepMicrophoneOnly(m.hosts).catch(console.error);
     if (m.type === 'allowMicrophone') { // cấp xong thì hỏi lại trang, để ứng dụng thấy quyền mới
       await consentKnown; const asking = consent && tabOf(m);
-      if (asking && await allowMicrophone(asking.port.sender.url).catch(console.error)) try { asking.port.postMessage({ type: 'probe' }); } catch {}
+      if (asking && await allowMicrophone(asking.port.sender.url, m.byUser).catch(console.error)) try { asking.port.postMessage({ type: 'probe' }); } catch {}
       return;
     }
     const known = await recipes, tab = tabOf(m), reply = o => send({ id: m.id, host: m.host, tab: m.tab, ...o });
@@ -50,15 +50,15 @@ function connect() {
   };
 }
 // Cửa sổ chat ẩn nên không ai thấy hộp thoại xin quyền micro của trang: cho phép sẵn, khi ứng dụng xác nhận đó là cửa sổ của nó.
-// Chỉ khi người dùng chưa chọn gì ('ask'), đã chặn thì để yên. Nhớ trang nào đã cấp (kho 'microphone'), để trả lại khi ứng dụng thôi dùng.
+// Chỉ khi người dùng chưa chọn gì ('ask'). Họ đã chặn thì để yên, trừ khi chính họ bấm "Cho phép micro" trong ứng dụng (byUser). Nhớ trang nào đã cấp (kho 'microphone'), để trả lại khi ứng dụng thôi dùng.
 const microphone = () => chrome.contentSettings.microphone;
 const allowAt = origin => microphone().set({ primaryPattern: `${origin}*`, setting: 'allow' });
 let changing = Promise.resolve(); // cấp và trả lại chạy lần lượt, kẻo ghi đè nhau
 const oneByOne = job => (changing = changing.then(job, job));
 const granted = async () => (await chrome.storage.local.get('microphone')).microphone || [];
-const allowMicrophone = url => oneByOne(async () => {
-  const origin = `${new URL(url).origin}/`;
-  if ((await microphone().get({ primaryUrl: origin })).setting !== 'ask') return false;
+const allowMicrophone = (url, byUser) => oneByOne(async () => {
+  const origin = `${new URL(url).origin}/`, { setting } = await microphone().get({ primaryUrl: origin });
+  if (setting !== 'ask' && !(byUser && setting === 'block')) return false;
   await allowAt(origin); await chrome.storage.local.set({ microphone: [...new Set([...await granted(), origin])] });
   return true;
 });

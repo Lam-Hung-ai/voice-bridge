@@ -43,6 +43,7 @@ src-tauri/src/      lib.rs lắp ứng dụng, bật và tắt engine · command
 src-tauri/capabilities/  cửa sổ nào được gọi lệnh nào
 tests/contract/     mẫu dữ liệu chung của engine, giao diện và bản Python dự phòng
 tests/guardrails/   bài thử cho chính các luật lint và kiến trúc
+tests/extension/    service worker của tiện ích, với một `chrome` giả: cấp và trả lại quyền micro
 ```
 
 Hướng phụ thuộc: `app → features → shared`, không đi ngược; `dependency-cruiser` chặn khi vi phạm. Phía Rust: `src-tauri → engine → core`; `core` không có thư viện ngoài nào. `src-tauri` và `engine` dùng `native`; trên Linux `engine` không dùng tới, nên `vbctl` không cần GTK.

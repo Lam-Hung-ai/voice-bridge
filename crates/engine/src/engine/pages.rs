@@ -131,6 +131,11 @@ impl Engine {
             "info" if self.admits(&host, text(&m, "tab")) => {
                 let mut s = self.state.borrow_mut();
                 s.owner.insert(host.clone(), conn);
+                let microphone = |tab: &Object| text(tab, "mic").to_owned();
+                let (before, now) = (s.tab(&host).map(microphone), microphone(&m));
+                if now == "granted" && before.is_some_and(|b| b == "prompt" || b == "denied") {
+                    s.failed.remove(&host); // hỏng vì thiếu quyền, mà quyền vừa có
+                }
                 let tab = ["ready", "active", "start", "signIn", "mic", "visible"]
                     .map(|k| (k.to_owned(), m.get(k).cloned().unwrap_or(Value::Null)))
                     .into_iter()
@@ -139,8 +144,9 @@ impl Engine {
                 drop(s);
                 self.tell_microphone_sites();
                 // Hộp thoại xin quyền nằm trong cửa sổ ẩn, không ai thấy. Chỉ cửa sổ đã khớp mã mới được cấp: đuôi `#voice-bridge` trong
-                // địa chỉ thì ai cũng gõ được.
-                if m.get("mic") == Some(&json!("prompt")) {
+                // địa chỉ thì ai cũng gõ được. "denied" cũng hỏi: có thể Chrome tự chặn vì hộp thoại bị bỏ qua nhiều lần. Chỉ tiện ích
+                // phân biệt được, và nó để yên trang do chính người dùng chặn.
+                if now == "prompt" || now == "denied" {
                     self.send(&host, json!({"type": "allowMicrophone"}));
                 }
             }
@@ -334,14 +340,16 @@ impl Engine {
         if s.tabs.is_empty() {
             return Ok(vec![host_of("claude").into(); 2]); // vừa mất kết nối: chờ trang ưu tiên quay lại
         }
+        // Trang bị chặn micro chắc chắn hỏng: chỉ thử khi không còn trang nào khác, để báo đúng lý do.
+        let all_blocked = s.tabs.iter().all(|(_, tab)| microphone_blocked(tab));
         Ok(plan(
             s.tabs
                 .iter()
+                .filter(|(_, tab)| all_blocked || !microphone_blocked(tab))
                 .map(|(host, tab)| Candidate {
                     host,
                     usable: tab.get("ready") != Some(&json!(false))
-                        && (tab.is_empty() || !text(tab, "start").is_empty())
-                        && !microphone_blocked(tab),
+                        && (tab.is_empty() || !text(tab, "start").is_empty()),
                     failed_recently: within(s.failed.get(host), COOLDOWN),
                 })
                 .collect(),

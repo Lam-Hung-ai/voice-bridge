@@ -208,6 +208,8 @@ Mẫu trả lời của `status`: `tests/contract/status.json`. Khóa trong kế
 - Đổi phím nói: đang giữ phím cũ thì dừng câu đó và vẫn lấy chữ, trả phím cũ cho hệ thống, rồi mới nghe phím mới. Tin tới muộn từ phím cũ bị bỏ.
 - Đổi thời hạn lịch sử: dọn ngay theo hạn mới. Chọn `nothing` là xóa hết, kể cả câu đang nói (câu đó vẫn ra chữ).
 
+**`unblockMicrophone`** `{"op": "unblockMicrophone", "site"}` (`vbctl unblock`, nút "Cho phép micro") mở lại micro của trang mà người dùng đã chặn trong trình duyệt. Chỉ gửi khi người dùng bấm. Trang chưa báo có quyền sau 3 giây thì trả `PAGE_MICROPHONE_BLOCKED`: trình duyệt không cho, ví dụ do quy định của tổ chức.
+
 **`showSource`** `{"op": "showSource", "site"}` đưa cửa sổ của một nguồn đã chọn ra trước mặt người dùng. Trang dùng được rồi thì lệnh này không làm gì. Đây là chỗ **duy nhất** cửa sổ chat được hiện ra, và chỉ khi người dùng bấm.
 
 **`watch`** giữ kết nối và gửi trạng thái cho giao diện, mỗi lần đổi một dòng JSON. Mẫu đủ các trường: `tests/contract/engine-state.json`.
@@ -250,7 +252,7 @@ Cái này **không** chặn được người dùng khác trên cùng máy: họ
 | → | `inspect`, `forget`, `focus` | Chẩn đoán |
 | → | `probe`, `refresh` | Xem lại tình trạng trang; tải lại trang đã mở quá lâu |
 | → | `ping` mỗi 15 giây, `reload` | Giữ service worker thức; nạp mã mới |
-| → | `allowMicrophone {host, tab}` | Trang đã khớp mã báo `mic: "prompt"`: tiện ích đặt quyền micro thành cho phép (`chrome.contentSettings`, chỉ khi đang là "ask") rồi hỏi lại trang. Không dựa vào đuôi `#voice-bridge` vì ai cũng gõ được |
+| → | `allowMicrophone {host, tab, byUser}` | Trang đã khớp mã báo `mic` là `prompt` hoặc `denied`: tiện ích đặt quyền micro thành cho phép (`chrome.contentSettings`, chỉ khi đang là "ask") rồi hỏi lại trang. `denied` mà cài đặt vẫn là "ask" nghĩa là Chrome tự chặn, không phải người dùng. Người dùng đã chặn thì chỉ mở khi có `byUser`. Không dựa vào đuôi `#voice-bridge` vì ai cũng gõ được |
 | → | `microphoneSites {hosts}` | Các trang đang dùng, chỉ gửi cho kết nối đang giữ một trang. Trang đã cấp mà không còn trong danh sách thì tiện ích trả lại "ask" |
 | ← | `tabs {tabs: [{host, token}], hosts, version, protocol, consent}` | Danh sách tab. `hosts` chỉ để bản Python dùng. Engine chỉ đòi khớp `protocol`, không đòi trùng `version`. Lệch thì từ chối lượt nói và nói rõ bên nào phải cập nhật. `consent: false`: cài từ Store mà người dùng chưa đồng ý, engine cũng từ chối |
 | ← | `info {host, ready, start, signIn, mic, active, visible}` | Tình trạng trang. `signIn`: chưa đăng nhập (trang đăng nhập, nút mang đúng nhãn đăng nhập, hoặc hộp chặn đòi đăng nhập), khi đó không báo `start`. Trang chưa dùng được mà có lời mời đăng nhập viết kiểu khác cũng bật. Lượt tới trang chưa đăng nhập báo `SIGN_IN_NEEDED`, không bấm nút, không tải lại trang |

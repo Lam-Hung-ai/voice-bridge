@@ -97,6 +97,12 @@ impl Client {
         self.ask("showSource", Some(host), None).await.map(drop)
     }
 
+    /// Người dùng cho phép lại micro của một trang mà trình duyệt đang chặn.
+    pub async fn unblock_microphone(&self, host: &str) -> Result<(), Fail> {
+        let done = self.ask("unblockMicrophone", Some(host), None).await;
+        done.map(drop)
+    }
+
     /// Một trang lịch sử, mới nhất trước. `before`: câu cuối của trang trước.
     pub async fn history(&self, before: Option<EntryId>) -> Result<HistoryPage, Fail> {
         let request = json!({"op": "history", "before": before});

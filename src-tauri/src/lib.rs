@@ -43,6 +43,7 @@ pub fn assemble<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::browser_choices,
         commands::profile_picture,
         commands::show_source,
+        commands::unblock_microphone,
         commands::microphones,
         commands::quit,
         commands::open_page,

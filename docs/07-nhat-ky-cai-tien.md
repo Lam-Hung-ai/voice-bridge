@@ -2,6 +2,25 @@
 
 Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi gì, đo được gì. Phiên bản là `version` trong `ext/manifest.json`.
 
+## 28/12/2026: nút "Cho phép micro" (extension 0.28.9)
+
+- **Trước:** trang bị người dùng chặn micro thì phải tự vào `chrome://settings/content/microphone` để mở lại.
+- **Đổi:** dòng của trang đó có nút "Cho phép micro", kèm câu nói rõ quyền áp dụng cả cho tab họ tự mở. Bấm thì tiện ích cho phép, đè lên lựa chọn cũ. Thôi dùng trang thì lựa chọn cũ có hiệu lực trở lại. **Không tự mở lại khi chưa bấm**: người dùng đã quyết, vì luật của tiện ích mạnh hơn cài đặt Chrome nên tự làm là lấy mất quyền tắt micro của họ. Dòng lệnh có `vbctl unblock`.
+- **Đo được:** Chrome for Testing trên Windows, profile đã chặn sẵn trong cài đặt: 2 giây sau vẫn bị chặn, bấm thì được phép. Nằm trong `pipeline.rs`. Trang thật, người dùng thử trên Windows 11: Grok và ChatGPT bị chặn thì báo ngay lúc nhấn phím, cho phép lại thì Grok 2/2 lượt, ChatGPT 4/4 lượt ra chữ.
+- **Chưa thử:** đủ 5 lượt trên mỗi trang; Claude; `cargo e2e` trên Linux.
+
+## 28/12/2026: quyền micro đổi lúc nào cũng thấy, và nói đúng lý do (extension 0.28.8)
+
+- **Trước:** trang chỉ báo quyền micro lúc vừa tải. Người dùng chặn khi trang đang mở thì ứng dụng vẫn ghi "Sẵn sàng", nói xong mới lỗi "không mở micro", rồi trang còn bị tránh mười phút dù đã cho phép lại.
+- **Đổi:**
+  - `page.js` nghe sự kiện `change` của quyền và báo ngay. Quyền về "Hỏi" (đặt lại, hoặc "chỉ lần này" hết hạn) thì được tiện ích cấp lại.
+  - Trang báo "denied" cũng được gửi `allowMicrophone`: Chrome tự chặn khi hộp thoại bị bỏ qua nhiều lần, mà chỉ `chrome.contentSettings` phân biệt được với người dùng chặn. Người dùng chặn thì tiện ích vẫn để yên.
+  - Trang bị chặn thì lượt dừng ngay với mã mới `PAGE_MICROPHONE_BLOCKED`, không bấm nút, không tải lại trang, không xóa chữ gõ dở. Quyền còn ở "Hỏi" thì đợi tối đa 1 giây, không mở micro thật để khỏi bật hộp thoại ẩn.
+  - Còn trang khác thì không thử trang bị chặn. Mọi trang đều bị chặn hoặc chưa đăng nhập thì báo ngay lúc nhấn phím.
+  - Có quyền lại thì hết bị đánh dấu "vừa lỗi". Câu báo không mở được micro của máy nhắc xem quyền riêng tư của hệ điều hành.
+- **Đo được:** Chrome for Testing trên Windows: chặn lúc trang đang mở thì ứng dụng thấy ngay, lượt hỏng sau 0,1 giây với đúng lý do, cho phép lại là chạy. Bài này nằm luôn trong `pipeline.rs`. `tests/extension` thử việc cấp và trả lại quyền với `chrome` giả.
+- **Chưa thử:** trường hợp Chrome tự chặn (dựng lại không được, chỉ thử bằng `chrome` giả); quyền micro của Windows bị tắt; `cargo e2e` trên Linux.
+
 ## 28/12/2026: bỏ tên cũ webstt (extension 0.28.6)
 
 - **Trước:** tên cũ `webstt` còn trong biến môi trường, đuôi địa chỉ `#webstt`, socket, bản Python và tài liệu.

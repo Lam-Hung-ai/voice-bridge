@@ -26,6 +26,8 @@ const ALREADY_OPEN: Duration = Duration::from_secs(4);
 const LOOK: Duration = Duration::from_millis(100);
 /// Đủ để trang trả lời câu hỏi lại, trước khi tin lần báo "chưa đăng nhập" cũ của nó.
 const ANSWER: Duration = Duration::from_secs(1);
+/// Tiện ích đặt xong quyền micro và trang báo lại trong chừng này. Quá thì là trình duyệt không cho.
+const UNBLOCKING: Duration = Duration::from_secs(3);
 /// Người dùng cần chừng này để đăng nhập; quá thì cứ để cửa sổ đó cho họ.
 const SIGN_IN: Duration = Duration::from_secs(15 * 60);
 /// Vừa đăng nhập xong, để người dùng kịp thấy là đã vào được rồi mới ẩn.
@@ -272,7 +274,8 @@ impl Engine {
             } else {
                 OPENING
             };
-            if begun.elapsed() > limit || (begun.elapsed() > ANSWER && self.signed_out().is_some())
+            if begun.elapsed() > limit
+                || (begun.elapsed() > ANSWER && self.needs_the_user_first().is_some())
             {
                 return Err(self.why_no_page(plan));
             }
@@ -280,8 +283,9 @@ impl Engine {
         }
     }
 
-    /// Các nguồn, khi **mọi** nguồn đều đã báo là chưa đăng nhập. Còn trang dùng được, hay còn nguồn chưa nối về, thì không.
-    fn signed_out(&self) -> Option<Vec<String>> {
+    /// Các nguồn, và lý do của nguồn chính, khi **mọi** nguồn đều đã báo là chưa đăng nhập hoặc bị chặn micro. Còn trang dùng được, hay
+    /// còn nguồn chưa nối về, thì không.
+    fn needs_the_user_first(&self) -> Option<(Vec<String>, Fail)> {
         let s = self.state.borrow();
         if s.some_page_is_ready() {
             return None;
@@ -290,24 +294,22 @@ impl Engine {
         if hosts.is_empty() {
             hosts = s.tabs.iter().map(|(host, _)| host.clone()).collect();
         }
-        let all = !hosts.is_empty()
-            && (hosts.iter()).all(|host| s.tab(host).is_some_and(|tab| flag(tab, "signIn")));
-        all.then_some(hosts)
+        let why = |host: &String| s.tab(host).and_then(what_the_user_must_do);
+        let reasons: Option<Vec<Fail>> = hosts.iter().map(why).collect();
+        let main = reasons?.into_iter().next()?;
+        Some((hosts, main))
     }
 
-    /// Chưa đăng nhập thì thu tiếng cũng không gửi được đi đâu: báo ngay lúc nhấn phím, đừng để người dùng nói hết câu.
+    /// Chưa đăng nhập hay bị chặn micro thì thu tiếng cũng không gửi được đi đâu: báo ngay lúc nhấn phím, đừng để người dùng nói hết câu.
     /// Hỏi lại các trang luôn: vừa đăng nhập mà trang không tải lại thì lần nhấn sau dùng được.
-    pub(super) fn must_be_signed_in(&self) -> Result<(), Fail> {
-        let Some(hosts) = self.signed_out() else {
+    pub(super) fn some_page_must_work(&self) -> Result<(), Fail> {
+        let Some((hosts, why)) = self.needs_the_user_first() else {
             return Ok(());
         };
         for host in &hosts {
             self.probe(host);
         }
-        Err(Fail::new(
-            ErrorCode::SignInNeeded,
-            "trang chat đang đòi đăng nhập",
-        ))
+        Err(why)
     }
 
     fn why_no_page(&self, plan: Result<Vec<String>, Fail>) -> Fail {
@@ -319,12 +321,8 @@ impl Engine {
                 Fail::new(ErrorCode::ExtensionNotConnected, why)
             });
         }
-        if s.tabs.iter().any(|(_, tab)| flag(tab, "signIn")) {
-            return Fail::new(ErrorCode::SignInNeeded, "trang chat đang đòi đăng nhập");
-        }
-        if s.tabs.iter().any(|(_, tab)| microphone_blocked(tab)) {
-            let why = "trình duyệt đang chặn micro của trang chat";
-            return Fail::new(ErrorCode::PageMicrophoneFailed, why);
+        if let Some(why) = (s.tabs.iter()).find_map(|(_, tab)| what_the_user_must_do(tab)) {
+            return why;
         }
         let why = "không thấy nút đọc chính tả: có hộp thoại che, hoặc trang đã đổi giao diện";
         Fail::new(ErrorCode::PageNotReady, why)
@@ -376,6 +374,25 @@ impl Engine {
         Ok(())
     }
 
+    /// Người dùng bấm "Cho phép micro" cho một trang đang bị chặn. Chỉ khi họ bấm: tự làm là đè lên lựa chọn của họ trong trình duyệt.
+    pub(super) async fn unblock_microphone(&self, host: &str) -> Result<(), Fail> {
+        let blocked = || self.state.borrow().tab(host).map(microphone_blocked);
+        if blocked().is_none() {
+            let why = format!("trang {host} đang đóng");
+            return Err(Fail::new(ErrorCode::NoChatPage, why));
+        }
+        self.send(host, json!({"type": "allowMicrophone", "byUser": true}));
+        let begun = Instant::now();
+        while blocked() == Some(true) {
+            if begun.elapsed() > UNBLOCKING {
+                let why = "trình duyệt vẫn chặn micro, có thể do quy định của tổ chức quản lý máy";
+                return Err(Fail::new(ErrorCode::PageMicrophoneBlocked, why));
+            }
+            sleep(LOOK).await;
+        }
+        Ok(())
+    }
+
     /// Trang chỉ tự báo tình trạng lúc vừa tải. Đăng nhập xong hay đóng hộp thoại mà trang không tải lại thì phải hỏi nó.
     fn probe(&self, host: &str) {
         self.send(host, json!({"type": "probe"}));
@@ -395,6 +412,16 @@ impl Engine {
             log::warn!("{host}: chưa ẩn lại được: {e}");
         }
     }
+}
+
+/// Việc chỉ người dùng làm được trên trang này.
+fn what_the_user_must_do(tab: &Object) -> Option<Fail> {
+    if flag(tab, "signIn") {
+        let why = "trang chat đang đòi đăng nhập";
+        return Some(Fail::new(ErrorCode::SignInNeeded, why));
+    }
+    let why = "trình duyệt đang chặn micro của trang chat";
+    microphone_blocked(tab).then(|| Fail::new(ErrorCode::PageMicrophoneBlocked, why))
 }
 
 /// Mở thêm trang cũng không giúp gì: phải cập nhật hoặc bấm đồng ý.

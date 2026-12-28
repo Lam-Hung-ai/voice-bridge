@@ -209,6 +209,16 @@
     for (const t0 = now(); now() - t0 < 2000; await new Promise(r => setTimeout(r, 100))) if (micId = await look()) return micId;
     throw Error('Chrome không thấy micro ảo "voice-bridge"');
   }
+  // Quyền micro của trang, luôn đúng lúc này. Đổi lúc trang đang mở (người dùng chặn, đặt lại, quyền "chỉ lần này" hết hạn) thì báo ngay:
+  // đợi tới lúc nói mới biết thì ứng dụng vẫn ghi "Sẵn sàng".
+  let permission = null;
+  detach(navigator.permissions.query({ name: 'microphone' }).then(p => { permission = p; p.addEventListener('change', () => { pulse(); detach(tell()); }); }));
+  const refuseBlocked = () => { if (permission?.state === 'denied') throw fail('PAGE_MICROPHONE_BLOCKED', 'trình duyệt đang chặn micro của trang'); };
+  // Còn ở "hỏi" thì tiện ích đang cấp, xem background.js: đợi nó. Mở micro ngay là bật một hộp thoại không ai thấy, và bỏ qua vài hộp thoại thì Chrome tự chặn trang.
+  async function mayListen(j) {
+    if (j.input === 'page' && permission?.state === 'prompt') await during(j, () => permission.state !== 'prompt', 1000);
+    refuseBlocked(); j.began = true;
+  }
   // Trang nhận micro ảo thay cho micro mặc định. Vẫn là track thật của Chrome.
   // Tắt khử vọng và lọc ồn: chúng cần vài trăm ms để thích nghi, làm méo đúng những từ đầu.
   async function open(c) {
@@ -347,6 +357,7 @@
   async function startMic(j) {
     const R = j.recipe, T = j.T;
     if (signedOut()) throw fail('SIGN_IN_NEEDED', 'trang chat đang đòi đăng nhập'); // chưa đăng nhập thì không bấm nút, không đưa tiếng vào
+    refuseBlocked(); // có thể bị chặn giữa lượt, lúc mở lại micro
     await during(j, composer, 5000, fail('PAGE_NOT_READY', 'không thấy ô nhập (hết đăng nhập, hoặc có hộp thoại che?)', true));
     if (layers(true).length > 1) { // còn ô tạm phủ lên ô thật: bấm vào như người dùng để trang dựng ô thật
       const first = composer(); press(first); focus(first); await during(j, () => (boxEl = null, composer() !== first), 250);
@@ -483,7 +494,7 @@
   }
   async function run(j) {
     job = j; let bad = false, cancelled = false;
-    try { if (j.input === 'page') warm(j); await (j.learn ? doLearn(j) : doJob(j)); }
+    try { await mayListen(j); if (j.input === 'page') warm(j); await (j.learn ? doLearn(j) : doJob(j)); }
     catch (e) {
       cancelled = e === CANCEL;
       // Hỏng lúc trang đang đòi đăng nhập thì lý do thật là chưa đăng nhập. `retry` tắt để không tải lại: mở cửa sổ ra là đăng nhập được ngay.
@@ -500,11 +511,11 @@
       if (live(j)) await stopMic(j).catch(() => {});
       j.tracks.forEach(t => t.stop());
       if (stuck && !j.learn) { if (!(await until(() => startBtn(j), 4000))) bad = true; else await until(text, 1200); }
-      clean = await clear();
+      clean = !j.began || await clear(); // chưa đụng gì vào trang thì đừng xóa chữ người dùng gõ dở
       // Bấm dừng rồi trang vẫn trả nốt chữ. Câu đã hủy thì phải dọn cả phần đó: lượt sau mà thấy thì tưởng là chữ người dùng gõ dở, đem lưu.
       dropped = cancelled && j.isOpen;
       if (dropped) for (const end = now() + 1500; clean && now() < end && await until(text, 400);) clean = await clear();
-      leftover = text();
+      if (j.began) leftover = text();
     } catch {}
     const again = (bad || !clean) && !j.learn && now() + performance.timeOrigin - (+sessionStorage.voiceBridgeReload || 0) > 20000;
     if (feed) { closeReal(); feed.on = false; feed.mics.forEach(mic => mic.close().catch(() => {})); }

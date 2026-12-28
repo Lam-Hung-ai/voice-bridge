@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread::{self, sleep};
 use std::time::{Duration, Instant};
+use tokio_tungstenite::tungstenite;
 use voice_bridge_engine::browsers::Launch;
 use voice_bridge_engine::desktop::{self, ChatWindow};
 use voice_bridge_native::chat_windows as native;
@@ -25,6 +26,8 @@ use voice_bridge_native::chat_windows as native;
 const SPOKEN: &str = "one two three";
 const HOST: &str = "ok.localhost";
 const TOKEN: &str = "pipeline-test";
+/// Trang mà người dùng đã chặn micro trong cài đặt trình duyệt từ trước.
+const BLOCKED: &str = "blocked.localhost";
 
 fn repository(path: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -238,6 +241,33 @@ impl Drop for Engine<'_> {
     }
 }
 
+/// Cài đặt của một người đã chặn micro của trang [`BLOCKED`].
+fn write_preferences(profile: &Path, web: u16) {
+    const BLOCK: u8 = 2; // CONTENT_SETTING_BLOCK
+    let site = format!("http://{BLOCKED}:{web},*");
+    let exceptions = json!({"media_stream_mic": {site: {"setting": BLOCK}}});
+    let preferences = json!({"profile": {"content_settings": {"exceptions": exceptions}}});
+    let default = profile.join("Default");
+    std::fs::create_dir_all(&default).unwrap();
+    std::fs::write(default.join("Preferences"), preferences.to_string()).unwrap();
+}
+
+/// Chặn micro của trang giả, như người dùng làm trong cài đặt trình duyệt. Chrome bỏ chặn khi kết nối này đóng.
+fn block_microphone(profile: &Path, web: u16) -> tungstenite::WebSocket<TcpStream> {
+    let active = std::fs::read_to_string(profile.join("DevToolsActivePort")).unwrap();
+    let (port, path) = active.trim().split_once('\n').unwrap();
+    let address = format!("127.0.0.1:{}", port.trim());
+    let stream = TcpStream::connect(&address).unwrap();
+    let url = format!("ws://{address}{path}");
+    let (mut socket, _) = tungstenite::client(url.as_str(), stream).unwrap();
+    let params = json!({"permission": {"name": "microphone"}, "setting": "denied", "origin": format!("http://{HOST}:{web}")});
+    let command = json!({"id": 1, "method": "Browser.setPermission", "params": params});
+    socket.send(command.to_string().into()).unwrap();
+    let reply = socket.read().unwrap().into_text().unwrap();
+    assert!(!reply.contains("\"error\""), "{reply}");
+    socket
+}
+
 fn until(what: &str, seconds: u64, mut done: impl FnMut() -> bool) {
     let end = Instant::now() + Duration::from_secs(seconds);
     while !done() {
@@ -256,6 +286,7 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
     let (web, port) = (serve(), free_port());
     copy_extension(&dir.path().join("ext"), port);
     write_tone(&dir.path().join("tone.wav"));
+    write_preferences(&dir.path().join("profile"), web);
 
     let socket = if cfg!(windows) {
         format!(r"\\.\pipe\voice-bridge-pipeline-{}", std::process::id())
@@ -270,7 +301,8 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
     } else {
         PathBuf::from(format!("{socket}.pages"))
     };
-    let opened = json!({ HOST: { "window": "", "token": TOKEN } });
+    let ours = json!({ "window": "", "token": TOKEN });
+    let opened = json!({ HOST: ours, BLOCKED: ours });
     std::fs::write(pages, opened.to_string()).unwrap();
 
     let cli = Cli(vec![
@@ -304,6 +336,7 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
             "--no-first-run".into(),
             "--no-default-browser-check".into(),
             "--use-mock-keychain".into(),
+            "--remote-debugging-port=0".into(), // trình duyệt ghi cổng nó chọn vào profile
             // Máy CI không có micro, và không ai bấm vào trang để mở khóa âm thanh. Không tự cấp quyền micro: tiện ích phải cấp.
             "--use-fake-device-for-media-stream".into(),
             "--autoplay-policy=no-user-gesture-required".into(),
@@ -321,16 +354,18 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
     until("extension nối tới engine", 60, || {
         status()["extensionConnected"] == true
     });
-    let url = format!("http://{HOST}:{web}/d.html?rec=mr&final=200#voice-bridge={TOKEN}");
-    let window = desk
-        .open_chat(&ChatWindow {
+    let open = |host: &str| {
+        let url = format!("http://{host}:{web}/d.html?rec=mr&final=200#voice-bridge={TOKEN}");
+        let window = ChatWindow {
             url: &url,
             browser: &launch,
             profile: "Default",
             hidden: true,
             needs_frames: false,
-        })
-        .unwrap();
+        };
+        desk.open_chat(&window).unwrap()
+    };
+    let window = open(HOST);
 
     // Trên máy Mac mới, trình duyệt phải từng chạy một lần rồi: lần đầu macOS làm nó đứng hàng phút, xem docs/04.
     until("trang giả nối tới engine", 60, || {
@@ -340,7 +375,22 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
         status()["tab"][HOST]["mic"] == "granted"
     });
 
-    for turn in 1..=3 {
+    let microphone_of = |host: &str| status()["tab"][host]["mic"].clone();
+    let microphone = || microphone_of(HOST);
+    for turn in 1..=4 {
+        if turn == 4 {
+            // Người dùng chặn micro lúc trang đang mở: ứng dụng phải thấy ngay, và lượt nói hỏng ngay với đúng lý do. Cho phép lại là chạy.
+            let blocked = block_microphone(&dir.path().join("profile"), web);
+            until("thấy micro bị chặn", 10, || microphone() == "denied");
+            let begun = Instant::now();
+            let (ok, _, err) = cli.run(&["file", &at("tone.wav"), HOST]);
+            println!("  bị chặn: {err:?} sau {:?}", begun.elapsed());
+            assert!(!ok && err.contains("chặn micro"), "{err}");
+            drop(blocked);
+            until("thấy micro được phép lại", 10, || {
+                microphone() == "granted"
+            });
+        }
         let begun = Instant::now();
         let (ok, text, err) = cli.run(&["file", &at("tone.wav"), HOST]);
         println!("  lượt {turn}: {:?} sau {:?}", text, begun.elapsed());
@@ -352,5 +402,20 @@ fn a_sentence_goes_through_the_whole_pipeline_in_a_hidden_window() {
         );
     }
 
+    // Người dùng đã chặn trong cài đặt thì tiện ích để yên, tới khi chính họ bấm cho phép trong ứng dụng.
+    let blocked = open(BLOCKED);
+    until("trang bị chặn nối tới", 30, || {
+        microphone_of(BLOCKED) == "denied"
+    });
+    sleep(Duration::from_secs(2));
+    assert_eq!(microphone_of(BLOCKED), "denied", "tự bật lại");
+    let (ok, _, err) = cli.run(&["unblock", BLOCKED]);
+    println!(
+        "  bấm cho phép: {ok} {err:?}, micro {}",
+        microphone_of(BLOCKED)
+    );
+    assert!(ok && microphone_of(BLOCKED) == "granted", "{err}");
+
+    desk.close_chat(&blocked).unwrap();
     desk.close_chat(&window).unwrap();
 }

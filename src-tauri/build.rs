@@ -9,6 +9,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "browser_choices",
         "profile_picture",
         "show_source",
+        "unblock_microphone",
         "microphones",
         "quit",
         "new_version",

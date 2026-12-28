@@ -14,7 +14,13 @@ import { errorCodeOf } from "../../shared/ipc/client";
 import type { SourceStatus } from "../../shared/ipc/engine-view";
 import type { ErrorCode } from "../../shared/ipc/error-codes";
 import type { Change, Preferences } from "../../shared/ipc/preferences";
-import { showSource, SITES, type Browser, type Source } from "../../shared/ipc/sources";
+import {
+  showSource,
+  SITES,
+  unblockMicrophone,
+  type Browser,
+  type Source,
+} from "../../shared/ipc/sources";
 import { useEngineView } from "../../shared/ipc/use-engine-view";
 import { hostOf, siteName } from "../../shared/sites";
 import { SiteLogo } from "../../shared/ui/logos";
@@ -43,9 +49,9 @@ export function Sources({ preferences, change }: Props) {
     setRemoved(null); // danh sách đã đổi khác đi, hoàn tác về bản cũ không còn đúng
     change({ kind: "sources", value });
   };
-  const bringForward = (host: string) => {
+  const fix = (work: Promise<null>) => {
     setProblem(null);
-    showSource(host).catch((error: unknown) => {
+    work.catch((error: unknown) => {
       setProblem(errorCodeOf(error));
     });
   };
@@ -77,14 +83,23 @@ export function Sources({ preferences, change }: Props) {
                 </span>
               )}
               <span className="buttons">
-                {(status === "needsSignIn" ||
-                  status === "noDictation" ||
-                  status === "microphoneBlocked") && (
+                {status === "microphoneBlocked" && (
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => {
+                      fix(unblockMicrophone(host));
+                    }}
+                  >
+                    {text.sources.allowMicrophone}
+                  </button>
+                )}
+                {(status === "needsSignIn" || status === "noDictation") && (
                   <button
                     type="button"
                     className={status === "needsSignIn" ? "primary" : undefined}
                     onClick={() => {
-                      bringForward(host);
+                      fix(showSource(host));
                     }}
                   >
                     {status === "needsSignIn" ? text.sources.signIn : text.sources.look}

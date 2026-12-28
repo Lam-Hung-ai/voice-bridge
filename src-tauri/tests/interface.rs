@@ -206,8 +206,14 @@ fn only_the_main_window_can_look_for_browsers_and_microphones_and_show_a_page() 
         // Máy CI không có phần âm thanh nào.
         Err(e) => assert_eq!(e, json!({"code": "MICROPHONE_FAILED"})),
     }
-    let shown = call_with(&app, "main", "show_source", json!({"host": "claude.ai"}));
-    assert_eq!(shown, Err(json!({"code": "ENGINE_NOT_RUNNING"})));
+    for command in ["show_source", "unblock_microphone"] {
+        let sent = call_with(&app, "main", command, json!({"host": "claude.ai"}));
+        assert_eq!(
+            sent,
+            Err(json!({"code": "ENGINE_NOT_RUNNING"})),
+            "{command}"
+        );
+    }
     // Không đọc ảnh thật của máy chạy bài thử. Đường dẫn không lấy từ dữ liệu gửi lên.
     for profile in ["no such profile", "../../etc/passwd", "/etc/passwd"] {
         let args = json!({"browser": "chrome", "profile": profile});
@@ -223,6 +229,7 @@ fn only_the_main_window_can_look_for_browsers_and_microphones_and_show_a_page() 
             json!({"browser": "chrome", "profile": "Default"}),
         ),
         ("show_source", json!({"host": "claude.ai"})),
+        ("unblock_microphone", json!({"host": "claude.ai"})),
         ("microphones", json!({})),
     ] {
         let e = call_with(&app, "overlay", command, args).unwrap_err();

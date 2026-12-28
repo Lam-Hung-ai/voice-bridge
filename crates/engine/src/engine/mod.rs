@@ -169,7 +169,7 @@ impl Engine {
     /// Bắt đầu nghe micro, không đợi micro mở xong: micro hỏng thì lượt tự kết thúc với lỗi.
     pub fn listen(self: &Rc<Self>) -> Result<Rc<Turn>, Fail> {
         self.must_be_free()?;
-        self.must_be_signed_in()?;
+        self.some_page_must_work()?;
         Ok(self.begin(self.plan_or_open(None)?, None, Mode::Dictate))
     }
 
@@ -295,6 +295,12 @@ impl Engine {
                 let site =
                     site.ok_or_else(|| Fail::new(ErrorCode::BadCommand, "thiếu tên trang"))?;
                 self.show_source(host_of(site)).await?;
+                Ok(object(json!({"type": "ok"})))
+            }
+            "unblockMicrophone" => {
+                let site =
+                    site.ok_or_else(|| Fail::new(ErrorCode::BadCommand, "thiếu tên trang"))?;
+                self.unblock_microphone(host_of(site)).await?;
                 Ok(object(json!({"type": "ok"})))
             }
             "key" => {

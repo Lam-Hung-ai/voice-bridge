@@ -39,6 +39,7 @@ vbctl: nói -> web chat -> chữ.
   vbctl trace <audio> <site>    như file, và ghi diễn biến ô nhập, nút, micro ra màn hình engine
   vbctl inspect <site>          xem trang có nút gì quanh ô nhập
   vbctl forget <site>           quên công thức đã lưu
+  vbctl unblock <site>          cho phép micro của trang mà trình duyệt đang chặn
   vbctl insert <chữ>            thử riêng phần chèn chữ
 
 site: chatgpt | gemini | claude | grok. Không ghi site: theo thứ tự Claude, Grok, ChatGPT, Gemini; lỗi thì tự chuyển trang khác.
@@ -117,6 +118,10 @@ async fn run(args: &[&str]) -> Outcome {
         ["learn", site, file @ ..] => show("learn", Some(site), file.first().copied()).await,
         ["key", key, site] => {
             ask("key", Some(site), Some(key)).await?;
+            Ok(())
+        }
+        ["unblock", site] => {
+            ask("unblockMicrophone", Some(site), None).await?;
             Ok(())
         }
         [op @ ("inspect" | "forget"), site] => show(op, Some(site), None).await,
