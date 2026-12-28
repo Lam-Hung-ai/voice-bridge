@@ -8,6 +8,14 @@ Mới nhất ở trên. Mỗi mục ghi: trước ra sao, vì sao, đã đổi g
 - **Đổi:** `WEBSTT_*` thành `VOICE_BRIDGE_*`, `#voice-bridge`, `voice-bridge.sock`, `webstt.py` thành `voice_bridge.py`; giao thức tiện ích lên 3 để bản cũ bị báo là cũ. Người đang dùng phải đổi phím tắt và biến môi trường đã đặt theo tên cũ. Đoạn chuyển dữ liệu từ thư mục `webstt` giữ nguyên.
 - **Chưa thử:** Linux, macOS, và bản Python (cần Linux).
 
+## 28/12/2026: cửa sổ chính mở rộng hơn
+
+Extension không đổi, vẫn là 0.28.3.
+
+- **Trước:** cửa sổ chính 480×560. Hyprland tự xếp cho lấp chỗ trống nên không thấy vấn đề; Windows giữ đúng cỡ đó, trên màn hình 1920×1080 trông nhỏ và trang chính phải cuộn, thanh cuộn to.
+- **Đổi:** 600×800, mở giữa màn hình, `preventOverflow` để không tràn khỏi màn hình thấp; thanh cuộn mảnh.
+- **Đo được:** Windows 11, 1920×1080, tỉ lệ 100%, hai trang chat: trang chính hiện đủ. Chưa xem ở tỉ lệ 125%, 150%, trên macOS và GNOME.
+
 ## 28/12/2026: Windows, phím nói chạy cả khi cửa sổ ứng dụng đang được chọn
 
 Extension không đổi, vẫn là 0.28.3.
