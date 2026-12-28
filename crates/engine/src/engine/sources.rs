@@ -24,6 +24,8 @@ const SETTLING: Duration = Duration::from_secs(12);
 /// Trang đã mở từ trước mà vẫn chưa dùng được thì chỉ đợi chừng này: nó đang cần người dùng, không phải đang tải.
 const ALREADY_OPEN: Duration = Duration::from_secs(4);
 const LOOK: Duration = Duration::from_millis(100);
+/// Đủ để trang trả lời câu hỏi lại, trước khi tin lần báo "chưa đăng nhập" cũ của nó.
+const ANSWER: Duration = Duration::from_secs(1);
 /// Người dùng cần chừng này để đăng nhập; quá thì cứ để cửa sổ đó cho họ.
 const SIGN_IN: Duration = Duration::from_secs(15 * 60);
 /// Vừa đăng nhập xong, để người dùng kịp thấy là đã vào được rồi mới ẩn.
@@ -264,11 +266,42 @@ impl Engine {
             } else {
                 OPENING
             };
-            if begun.elapsed() > limit {
+            if begun.elapsed() > limit || (begun.elapsed() > ANSWER && self.signed_out().is_some())
+            {
                 return Err(self.why_no_page(plan));
             }
             sleep(LOOK).await;
         }
+    }
+
+    /// Các nguồn, khi **mọi** nguồn đều đã báo là chưa đăng nhập. Còn trang dùng được, hay còn nguồn chưa nối về, thì không.
+    fn signed_out(&self) -> Option<Vec<String>> {
+        let s = self.state.borrow();
+        if s.some_page_is_ready() {
+            return None;
+        }
+        let mut hosts = s.chosen_hosts();
+        if hosts.is_empty() {
+            hosts = s.tabs.iter().map(|(host, _)| host.clone()).collect();
+        }
+        let all = !hosts.is_empty()
+            && (hosts.iter()).all(|host| s.tab(host).is_some_and(|tab| flag(tab, "signIn")));
+        all.then_some(hosts)
+    }
+
+    /// Chưa đăng nhập thì thu tiếng cũng không gửi được đi đâu: báo ngay lúc nhấn phím, đừng để người dùng nói hết câu.
+    /// Hỏi lại các trang luôn: vừa đăng nhập mà trang không tải lại thì lần nhấn sau dùng được.
+    pub(super) fn must_be_signed_in(&self) -> Result<(), Fail> {
+        let Some(hosts) = self.signed_out() else {
+            return Ok(());
+        };
+        for host in &hosts {
+            self.probe(host);
+        }
+        Err(Fail::new(
+            ErrorCode::SignInNeeded,
+            "trang chat đang đòi đăng nhập",
+        ))
     }
 
     fn why_no_page(&self, plan: Result<Vec<String>, Fail>) -> Fail {

@@ -34,5 +34,9 @@ async function stop(){on=2;mic.disabled=true;if(q.nghe==='tp')await Promise.race
  ctx?.close();while(ws.readyState===0)await z(20);ws.send('stop');if(q.nhanh)done()}
 function done(){on=0;mic.disabled=false;mic.setAttribute('aria-label',q.nut||'Dictation')}
 if(q.dangnhap){f.hidden=true;document.body.insertAdjacentHTML('beforeend',`<button id=vao>${q.dangnhap}</button>`);vao.onclick=()=>q.dangxuat?go('ra','dangnhap','dangxuat'):(f.hidden=false,vao.remove())}
+// guest: như Gemini, ChatGPT khi chưa đăng nhập: vẫn có nút đọc chính tả, kèm một nút đăng nhập; bấm nút đó coi như đã đăng nhập.
+// help: một liên kết có chữ "sign in" nằm trong câu dài hơn, như menu của trang đã đăng nhập. slow: nút của guest hiện muộn chừng đó ms.
+if(q.guest)setTimeout(()=>{document.body.insertAdjacentHTML('beforeend',`<button type=button id=guest>${q.guest}</button>`);guest.onclick=()=>guest.remove()},+q.slow||0);
+if(q.help)document.body.insertAdjacentHTML('beforeend',`<a href="#">${q.help}</a>`);
 mic.onclick=e=>{if(q.dead||(q.strict&&!e.isTrusted))return;on===1?stop():on===0&&start()};
 </script>

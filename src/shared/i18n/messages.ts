@@ -439,8 +439,8 @@ const write = (say: Say): Messages => ({
     ),
     PAGE_NOT_RESPONDING: say("The chat page is not responding.", "Trang chat không phản hồi."),
     SIGN_IN_NEEDED: say(
-      "The chat page is asking you to sign in. Open Voice bridge to do that.",
-      "Trang chat đang đòi đăng nhập. Hãy mở Voice bridge để đăng nhập.",
+      "You are not signed in to the chat page. Open Voice bridge to sign in.",
+      "Bạn chưa đăng nhập trang chat. Hãy mở Voice bridge để đăng nhập.",
     ),
     PAGE_NOT_READY: say(
       "The chat page is not ready. There may be a message to close on that page.",

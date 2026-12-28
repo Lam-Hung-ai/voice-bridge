@@ -68,6 +68,7 @@ Cửa sổ chat trên Windows, macOS đã thử với trình duyệt thật trê
 | 27/12/2026 | Các trang cho một lượt được chọn **muộn**: chưa trang nào dùng được thì cứ thu tiếng trước | S5-RUST-05 |
 | 27/12/2026 | Tìm trình duyệt và profile cho cả ba hệ, thử được cả ba trên một máy nhờ tách chỗ để tệp ra khỏi cách tìm | S5-RUST-01 |
 | 28/12/2026 | Lặp lại được L-S5-01: ChatGPT chưa đăng nhập hết lượt dùng thử thì bật hộp đăng nhập. Người dùng quyết: chỉ báo cần đăng nhập, không tự xử lý | L-S5-01 |
+| 28/12/2026 | Chưa đăng nhập thì báo ngay, kể cả trang cho đọc thử. Còn phải xem trên trang đã đăng nhập: không trang nào bị coi nhầm là chưa đăng nhập | QD-17, L-S5-02 |
 
 ## Tổng kết
 Mọi task đã xong mã. **Chưa đóng**, vì còn một điều kiện chỉ người dùng làm được: nói 5 lượt trên từng trang chat thật đã đăng nhập, với extension 0.28.0.

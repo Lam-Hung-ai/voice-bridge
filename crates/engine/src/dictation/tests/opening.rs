@@ -140,6 +140,49 @@ async fn a_page_that_needs_the_user_is_named_and_shown_only_when_asked() {
     .await;
 }
 
+/// Chưa đăng nhập: báo ngay lúc nhấn phím, không mở micro. Đăng nhập xong thì nói được.
+#[tokio::test]
+async fn a_signed_out_page_is_reported_the_moment_the_key_is_pressed() {
+    with_sources(&[CLAUDE], async |b| {
+        let engine = b.engine();
+        engine.open_missing().await;
+        let (to_page, mut asked) = unbounded_channel();
+        let conn = engine.connected(to_page);
+        let token = engine.pair(CLAUDE);
+        engine.on_message(conn, crate::turn::object(page_tabs(CLAUDE, &token)));
+        let mut signed_out = page_info(CLAUDE, &token, false);
+        signed_out["signIn"] = json!(true);
+        engine.on_message(conn, crate::turn::object(signed_out));
+        engine.age_openings();
+        b.until(|s| Bench::status_of(s, CLAUDE) == Some(SourceStatus::NeedsSignIn))
+            .await;
+        b.press();
+        b.overlay(Overlay::Failed {
+            code: "SIGN_IN_NEEDED".into(),
+            can_retry: false,
+        })
+        .await;
+        b.release();
+        assert_eq!(open_now(), 0, "không mở micro");
+        let mut probed = false;
+        while let Ok(m) = asked.try_recv() {
+            probed |= m.contains("probe");
+        }
+        assert!(
+            probed,
+            "hỏi lại, để người vừa đăng nhập không bị từ chối mãi"
+        );
+
+        chat_page(&engine, CLAUDE);
+        b.until(|s| Bench::status_of(s, CLAUDE) == Some(SourceStatus::Ready))
+            .await;
+        ms(500).await;
+        b.speak().await;
+        b.words_were(Place::Pasted).await;
+    })
+    .await;
+}
+
 /// Quệt phím, hoặc nói rồi hủy, khi chưa trang nào mở: không báo lỗi về trang.
 #[tokio::test]
 async fn cancelling_does_not_wait_for_the_page() {

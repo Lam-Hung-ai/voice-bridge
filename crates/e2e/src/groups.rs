@@ -142,12 +142,14 @@ pub const GROUPS: [Group; 26] = [
     ),
     group(
         "sign_in",
-        "Trang hết lượt dùng khi chưa đăng nhập: bật hộp đòi đăng nhập",
+        "Chưa đăng nhập: trang mời đăng nhập, hoặc bật hộp chặn khi hết lượt dùng thử",
         &[
-            // Engine thử theo thứ tự này: hai trang bị chặn trước, trang tốt sau cùng.
+            // Engine thử theo thứ tự này: hai trang bị chặn trước, rồi trang tốt. Trang `guest` chưa đăng nhập nên bị xếp cuối.
             "wall.d.html?rec=mr&final=200&wall=click",
             "end.d.html?rec=mr&final=200&wall=stop",
-            "ok.d.html?rec=mr&final=200",
+            "guest.d.html?rec=mr&final=200&guest=Sign%20in",
+            "ok.d.html?rec=mr&final=200&help=Sign%20in%20to%20another%20account",
+            "late.d.html?rec=mr&final=200&guest=Log%20in&slow=3000",
         ],
         sign_in,
     ),
@@ -728,6 +730,39 @@ fn sign_in(e: &mut Env, _: &Group) -> Res {
         "  hộp đăng nhập còn nguyên để người dùng đăng nhập: trang không bị tải lại",
         open.as_u64() > Some(0),
         open.to_string(),
+    );
+
+    let late = nested::until("trang có nút đăng nhập hiện muộn", || {
+        needs_sign_in(e, "late").ok()?.then_some(())
+    });
+    e.check(
+        "nút đăng nhập hiện sau nút đọc chính tả: trang báo lại là cần đăng nhập",
+        late.is_ok(),
+        format!("{late:?}"),
+    );
+
+    // Có nút đọc chính tả mà chưa đăng nhập: không được dùng.
+    let r = e.cli.run(&["file", &w, "guest.localhost"])?;
+    let (sent, clicked) = (e.js("guest", "sent")?, e.js("guest", "turns")?);
+    e.check(
+        "trang cho đọc thử khi chưa đăng nhập: báo cần đăng nhập, không bấm nút, không đưa tiếng vào",
+        r.err.contains("đòi đăng nhập")
+            && needs_sign_in(e, "guest")?
+            && sent == 0
+            && clicked == 0,
+        format!("{sent} {clicked} {}", head(&r.err, 80)),
+    );
+    e.js("guest", "guest.click()")?;
+    let r = e.cli.run(&["file", &w, "guest.localhost"])?;
+    e.check_text(
+        "  đăng nhập xong thì dùng được, không phải tải lại trang",
+        &r,
+        &want,
+    );
+    e.check(
+        "liên kết có chữ \"sign in\" trong câu dài hơn không làm trang bị coi là chưa đăng nhập",
+        !needs_sign_in(e, "ok")?,
+        "",
     );
     Ok(())
 }
