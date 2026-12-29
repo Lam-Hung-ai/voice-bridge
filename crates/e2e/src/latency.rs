@@ -157,7 +157,7 @@ fn report(e: &Env, name: &str, page_delay: f64, rows: &[Row]) {
     }
     let middle = at(&all, "outsideTotal", 0.5);
     e.say(format!(
-        "    phần do webstt thêm vào (tổng - {page_delay:.0}ms của trang): trung vị {}",
+        "    phần do Voice bridge thêm vào (tổng - {page_delay:.0}ms của trang): trung vị {}",
         show(middle.map(|m| m - page_delay))
     ));
     let by_shape: Vec<String> = SHAPES

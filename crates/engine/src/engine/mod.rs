@@ -80,6 +80,8 @@ struct State {
     microphone: Option<String>,
     /// Nguồn người dùng chọn, cái đầu là nguồn chính.
     chosen: Vec<Page>,
+    /// Trang người dùng đã thôi dùng từ lúc engine chạy: không cấp micro cho chúng nữa, tới khi được chọn lại.
+    dropped: HashSet<String>,
     /// Trang -> lúc ta mở cửa sổ của nó.
     opening: HashMap<String, Instant>,
     /// Lần mở gần nhất không được thì vì sao.
@@ -144,6 +146,7 @@ impl Engine {
             state: RefCell::new(State {
                 seq: seed, // số lượt không trùng với lần chạy trước mà trang còn nhớ
                 chosen: config.pages.clone(),
+                dropped: HashSet::new(),
                 set_up: config.set_up,
                 microphone: config.microphone.clone(),
                 ..State::default()
@@ -169,7 +172,7 @@ impl Engine {
     /// Bắt đầu nghe micro, không đợi micro mở xong: micro hỏng thì lượt tự kết thúc với lỗi.
     pub fn listen(self: &Rc<Self>) -> Result<Rc<Turn>, Fail> {
         self.must_be_free()?;
-        self.must_be_signed_in()?;
+        self.some_page_must_work()?;
         Ok(self.begin(self.plan_or_open(None)?, None, Mode::Dictate))
     }
 
@@ -295,6 +298,12 @@ impl Engine {
                 let site =
                     site.ok_or_else(|| Fail::new(ErrorCode::BadCommand, "thiếu tên trang"))?;
                 self.show_source(host_of(site)).await?;
+                Ok(object(json!({"type": "ok"})))
+            }
+            "unblockMicrophone" => {
+                let site =
+                    site.ok_or_else(|| Fail::new(ErrorCode::BadCommand, "thiếu tên trang"))?;
+                self.unblock_microphone(host_of(site)).await?;
                 Ok(object(json!({"type": "ok"})))
             }
             "key" => {
@@ -497,7 +506,7 @@ mod tests {
         };
         LocalSet::new()
             .run_until(async {
-                from_page(json!({"type": "tabs", "tabs": [{"host": "x", "token": "t"}], "version": "cũ", "protocol": 2}));
+                from_page(json!({"type": "tabs", "tabs": [{"host": "x", "token": "t"}], "version": "cũ", "protocol": 3}));
                 let a = engine.new_attempt("x", Rc::default(), Pacer::new(2, 0));
                 from_page(json!({"type": "need", "id": a.id, "key": "F24"}));
                 from_page(json!({"type": "need", "id": a.id, "key": "Return"}));

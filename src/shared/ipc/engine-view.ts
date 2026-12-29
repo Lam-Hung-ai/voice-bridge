@@ -45,6 +45,7 @@ export const engineStateSchema = z.strictObject({
         "noExtension",
         "ready",
         "needsSignIn",
+        "microphoneBlocked",
         "noDictation",
         "failing",
       ]),

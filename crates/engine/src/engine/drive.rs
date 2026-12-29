@@ -124,8 +124,9 @@ impl Engine {
             };
             log::warn!("{host}: {} {}", e.code.as_str(), e.message);
             let mut s = self.state.borrow_mut();
-            // Chưa đăng nhập không phải trang hỏng: trang tự báo và đã bị loại. Ghi vào đây thì đăng nhập xong còn bị tránh thêm mười phút.
-            if e.code != ErrorCode::SignInNeeded {
+            // Chưa đăng nhập, bị chặn micro không phải trang hỏng: trang tự báo và đã bị loại. Ghi vào đây thì sửa xong còn bị tránh thêm mười phút.
+            let the_user_fixes_it = [ErrorCode::SignInNeeded, ErrorCode::PageMicrophoneBlocked];
+            if !the_user_fixes_it.contains(&e.code) {
                 s.failed.insert(host.clone(), Instant::now());
             }
             empty += u32::from(e.code == ErrorCode::PageReturnedNothing);

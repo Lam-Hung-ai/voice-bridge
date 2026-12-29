@@ -134,6 +134,15 @@ pub async fn microphones() -> Result<Vec<Microphone>, CommandError> {
     Ok(mic::list().await?)
 }
 
+/// Người dùng bấm "Cho phép micro" cho một trang mà trình duyệt đang chặn.
+#[tauri::command]
+pub async fn unblock_microphone(
+    host: String,
+    client: State<'_, Client>,
+) -> Result<(), CommandError> {
+    Ok(client.unblock_microphone(&host).await?)
+}
+
 /// Đưa cửa sổ của một nguồn đã chọn ra để đăng nhập. Đăng nhập xong thì engine tự ẩn nó.
 #[tauri::command]
 pub async fn show_source(host: String, client: State<'_, Client>) -> Result<(), CommandError> {

@@ -46,6 +46,7 @@ function show(machine: Machine = {}) {
   };
   const changes: Change[] = [];
   const shown: unknown[] = [];
+  const unblocked: unknown[] = [];
   const asked: unknown[] = [];
   const state: EngineState = {
     extension: "connected",
@@ -78,6 +79,12 @@ function show(machine: Machine = {}) {
         case "show_source":
           shown.push(args);
           return null;
+        case "unblock_microphone":
+          unblocked.push(args);
+          if (machine.refuse) {
+            throw Object.assign(new Error("trình duyệt vẫn chặn"), { code: machine.refuse });
+          }
+          return null;
       }
       const { change } = args as { change: Change };
       changes.push(change);
@@ -98,7 +105,7 @@ function show(machine: Machine = {}) {
       <App />
     </MessagesContext>,
   );
-  return { changes, shown, asked };
+  return { changes, shown, unblocked, asked };
 }
 
 const sourceList = () => screen.findByRole("region", { name: text.sources.title });
@@ -211,6 +218,27 @@ test("mỗi nguồn nói rõ tình trạng; cần đăng nhập thì có nút đ
   await user.click(within(list).getByRole("button", { name: text.sources.signIn }));
   expect(shown).toEqual([{ host: "grok.com" }]);
   expect(within(list).queryByRole("button", { name: text.sources.look })).toBeNull();
+});
+
+test("trang bị chặn micro: bấm một nút là cho phép, không cho phép được thì nói phải làm gì", async () => {
+  const user = userEvent.setup();
+  const { shown, unblocked } = show({
+    sources: [claude, grok],
+    setUp: true,
+    states: [
+      { host: "claude.ai", status: "ready" },
+      { host: "grok.com", status: "microphoneBlocked" },
+    ],
+    refuse: "PAGE_MICROPHONE_BLOCKED",
+  });
+  const list = await sourceList();
+  expect(await within(list).findByText(text.sources.status.microphoneBlocked)).toBeVisible();
+  await user.click(within(list).getByRole("button", { name: text.sources.allowMicrophone }));
+  expect(unblocked).toEqual([{ host: "grok.com" }]);
+  expect(shown).toEqual([]);
+  expect(await within(list).findByRole("alert")).toHaveTextContent(
+    text.errors.PAGE_MICROPHONE_BLOCKED,
+  );
 });
 
 test("tài khoản đã chọn không còn trên máy thì vẫn hiện ra, không giả vờ là cái khác", async () => {

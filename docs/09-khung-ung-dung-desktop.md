@@ -18,13 +18,13 @@ pnpm format                  # tự định dạng
 Ứng dụng tự chạy engine; `./start.sh` đang chạy thì nó dùng engine đó ([02](02-thiet-ke-chi-tiet.md), mục 4). Chạy riêng một bản để thử, không đụng engine, dữ liệu và trang chat đang dùng:
 
 ```bash
-WEBSTT_SOCK=/tmp/vb.sock WEBSTT_PORT=8799 WEBSTT_STATS=/tmp/vb-stats VOICE_BRIDGE_SITES= VOICE_BRIDGE_TALK_KEY= pnpm tauri dev
+VOICE_BRIDGE_SOCK=/tmp/vb.sock VOICE_BRIDGE_PORT=8799 VOICE_BRIDGE_STATS=/tmp/vb-stats VOICE_BRIDGE_SITES= VOICE_BRIDGE_TALK_KEY= pnpm tauri dev
 pnpm build && cargo e2e --app                # kiểm thử cả đường ống với engine nằm trong ứng dụng
 ```
 
-`WEBSTT_EXT=$PWD/ext` chỉ dùng khi phát triển: mã extension trên đĩa đổi thì engine bảo Chrome nạp lại.
+`VOICE_BRIDGE_EXT=$PWD/ext` chỉ dùng khi phát triển: mã extension trên đĩa đổi thì engine bảo Chrome nạp lại.
 
-Engine nghe ở `WEBSTT_SOCK`, không có thì `$XDG_RUNTIME_DIR/webstt.sock`, thiếu cả biến đó thì `/run/user/<uid>/webstt.sock` (Linux). Bản Python dự phòng dùng chung socket và cổng, nên mỗi lúc chỉ chạy được một trong hai.
+Engine nghe ở `VOICE_BRIDGE_SOCK`, không có thì `$XDG_RUNTIME_DIR/voice-bridge.sock`, thiếu cả biến đó thì `/run/user/<uid>/voice-bridge.sock` (Linux). Bản Python dự phòng dùng chung socket và cổng, nên mỗi lúc chỉ chạy được một trong hai.
 
 ## 2. Cấu trúc
 
@@ -43,6 +43,7 @@ src-tauri/src/      lib.rs lắp ứng dụng, bật và tắt engine · command
 src-tauri/capabilities/  cửa sổ nào được gọi lệnh nào
 tests/contract/     mẫu dữ liệu chung của engine, giao diện và bản Python dự phòng
 tests/guardrails/   bài thử cho chính các luật lint và kiến trúc
+tests/extension/    service worker của tiện ích, với một `chrome` giả: cấp và trả lại quyền micro
 ```
 
 Hướng phụ thuộc: `app → features → shared`, không đi ngược; `dependency-cruiser` chặn khi vi phạm. Phía Rust: `src-tauri → engine → core`; `core` không có thư viện ngoài nào. `src-tauri` và `engine` dùng `native`; trên Linux `engine` không dùng tới, nên `vbctl` không cần GTK.

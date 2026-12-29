@@ -19,7 +19,7 @@ Những điều đã trả giá mới biết. Mỗi mục đều có bằng ch�
 
 | Triệu chứng | Nguyên nhân | Cách xử lý |
 |---|---|---|
-| Claude trả trống | Không có khung hình nên Claude kẹt ở một `textarea` tạm phủ lên ô thật đang bị `inert`. Chữ vào ô thật, webstt đọc ô tạm | Tự cấp nhịp khung hình; coi các ô chồng nhau là một |
+| Claude trả trống | Không có khung hình nên Claude kẹt ở một `textarea` tạm phủ lên ô thật đang bị `inert`. Chữ vào ô thật, Voice bridge đọc ô tạm | Tự cấp nhịp khung hình; coi các ô chồng nhau là một |
 | Grok chờ thừa 4 giây | `id` của nút sinh mới sau mỗi lượt, tưởng trang chưa xong | Không so `id` khi xét trạng thái nghỉ |
 | Gemini không phản ứng, cả với cú bấm thật | Bản đã đăng nhập cần cửa sổ được vẽ. Tự cấp `requestAnimationFrame`, giả `IntersectionObserver`/`ResizeObserver`, kết thúc hoạt ảnh đều không đủ | Màn hình ảo headless 15 Hz |
 | Gemini trả cụt | Xem mục 3 | Thêm im lặng cuối, tự phát hiện, chuyển trang |
@@ -117,7 +117,7 @@ MediaRecorder (Gemini, ChatGPT) và `MediaStreamTrackProcessor` (Claude) không 
 Bản đầu dùng `AudioContext` + `MediaStreamAudioDestinationNode`; từ 0.24.0 ghi thẳng vào track, xem [02](02-thiet-ke-chi-tiet.md), mục 2. Điều học được:
 - **Track giả phải cư xử như micro.** Gemini gọi `applyConstraints` ngay sau khi mở; track tự tạo từ chối và Gemini báo "Unable to access the microphone".
 - **Đệm cố định 60 ms không đủ.** Khung đi qua luồng chính của trang; trên ChatGPT có 3/5 lượt bị hụt tiếng. Đệm tự chỉnh thì hết.
-- **Trang tự đóng micro mà không ra chữ từng làm webstt lặp mãi** và chặn mọi lượt sau. Giờ dừng sau ba lần.
+- **Trang tự đóng micro mà không ra chữ từng làm Voice bridge lặp mãi** và chặn mọi lượt sau. Giờ dừng sau ba lần.
 
 `MediaStreamTrackGenerator` cho âm thanh là API riêng của Chromium. Dự án chưa hỗ trợ Firefox nên dùng được, nhưng Chrome có thể đổi nó: `getUserMedia` báo lỗi ngay từ lượt đầu là phải xem chỗ này trước.
 
@@ -128,9 +128,9 @@ Bản đầu dùng `AudioContext` + `MediaStreamAudioDestinationNode`; từ 0.24
 - Headless Chromium chỉ nhận **một** URL trên dòng lệnh.
 - **Dọn ô nhập xong chưa phải là hết.** Trang còn ghi nốt bản chữ cuối 100–300 ms sau khi bấm dừng. Chữ hiện ra mà không có phím thật nào (`isTrusted`) thì không phải người dùng gõ.
 - **`sessionStorage` không phải của riêng ta.** Claude chưa đăng nhập thì xóa sạch nó rồi chuyển sang `/login`, nên dấu "tab này của ứng dụng" mất theo và extension bỏ rơi trang. Trang giả không làm vậy, chỉ trang thật mới lộ ra. Nay `background.js` nhớ theo mã tab của Chrome và trao lại.
-- **Cửa sổ ẩn kiểu thường làm người dùng mất tab cũ.** Mọi profile trong một thư mục dữ liệu chung một tiến trình. Người dùng đóng hết cửa sổ của mình rồi mở lại, Chrome thấy còn cửa sổ duyệt web của webstt nên không khôi phục phiên. Cửa sổ `--app` không bị tính. Đo trên Chrome 159, profile tạm, Xvfb, bật "tiếp tục từ nơi đã dừng", mỗi ca một lần:
+- **Cửa sổ ẩn kiểu thường làm người dùng mất tab cũ.** Mọi profile trong một thư mục dữ liệu chung một tiến trình. Người dùng đóng hết cửa sổ của mình rồi mở lại, Chrome thấy còn cửa sổ duyệt web của Voice bridge nên không khôi phục phiên. Cửa sổ `--app` không bị tính. Đo trên Chrome 159, profile tạm, Xvfb, bật "tiếp tục từ nơi đã dừng", mỗi ca một lần:
 
-  | Cửa sổ của webstt | Đóng rồi mở lại Chrome | webstt mở lúc Chrome đang tắt |
+  | Cửa sổ của Voice bridge | Đóng rồi mở lại Chrome | Voice bridge mở lúc Chrome đang tắt |
   |---|---|---|
   | Không có | Đủ tab cũ | |
   | `--new-window` | Chỉ có New Tab, mất tab cũ | Kéo theo tab cũ của người dùng; sau đó họ mở Chrome chỉ thấy New Tab |

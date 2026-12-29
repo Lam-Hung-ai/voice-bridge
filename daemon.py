@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["websockets>=13"]
 # ///
-"""Server của webstt. Chạy qua `webstt.py serve`. Thiết kế: docs/02-thiet-ke-chi-tiet.md.
+"""Server của Voice bridge. Chạy qua `voice_bridge.py serve`. Thiết kế: docs/02-thiet-ke-chi-tiet.md.
 
 Ba việc chạy độc lập để không việc nào làm chậm việc nào:
   capture  thu âm ngay khi nhấn phím, giữ toàn bộ âm thanh của lượt
@@ -14,12 +14,12 @@ import array, asyncio, base64, collections, fcntl, json, os, re, signal, subproc
 from pathlib import Path
 
 EXT_ID = "amhcioodpgpempepjkchdoaodfhaedjg"
-PORT = int(os.environ.get("WEBSTT_PORT", 8766))
+PORT = int(os.environ.get("VOICE_BRIDGE_PORT", 8766))
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")  # không lùi về /tmp: ở đó người dùng khác dựng sẵn được socket giả
-SOCK = Path(os.environ.get("WEBSTT_SOCK") or RUN / "webstt.sock")
+SOCK = Path(os.environ.get("VOICE_BRIDGE_SOCK") or RUN / "voice-bridge.sock")
 WINDOWS = Path(str(SOCK) + ".windows")  # host -> địa chỉ cửa sổ Hyprland, do `open` ghi
-STATS = Path(os.environ.get("WEBSTT_STATS") or Path.home() / ".local/state/webstt/turns.jsonl")
-VERSION = json.loads((Path(os.environ.get("WEBSTT_EXT") or Path(__file__).parent / "ext") / "manifest.json").read_text())["version"]
+STATS = Path(os.environ.get("VOICE_BRIDGE_STATS") or Path.home() / ".local/state/voice-bridge/turns.jsonl")
+VERSION = json.loads((Path(os.environ.get("VOICE_BRIDGE_EXT") or Path(__file__).parent / "ext") / "manifest.json").read_text())["version"]
 PREFER = ["claude.ai", "grok.com", "chatgpt.com", "gemini.google.com"]  # theo số đo trên trang thật
 ALIAS = {"chatgpt": "chatgpt.com", "gemini": "gemini.google.com", "claude": "claude.ai", "grok": "grok.com"}
 
@@ -31,12 +31,12 @@ RISE = 1.7                   # to hơn nền chừng này lần thì tính là c
 DEEP = 20                    # nhỏ hơn giọng chính chừng này lần thì là tiếng động trong phòng, không phải lời nói
 HP0, HP1, HP2 = 0.9286, -1.8521, 0.8623  # lọc bỏ dưới 200 Hz (Butterworth bậc 2 ở 12 kHz)
 HANG = 6                     # giữ 120 ms sau âm cuối: phụ âm cuối thường rất nhỏ
-TAIL = int(os.environ.get("WEBSTT_TAIL", 5))  # khung phát thêm để âm cuối qua hết ống, PipeWire và Chrome
+TAIL = int(os.environ.get("VOICE_BRIDGE_TAIL", 5))  # khung phát thêm để âm cuối qua hết ống, PipeWire và Chrome
 # Trang cần nghe thêm im lặng sau âm cuối (ms), nếu không máy chủ của nó chốt sớm và bỏ mất câu cuối. Đo trên trang thật: docs/04-kinh-nghiem.md, mục 3.
 TRAIL = {"gemini.google.com": 600}
-if "WEBSTT_TRAIL" in os.environ: TRAIL = {"*": int(os.environ["WEBSTT_TRAIL"])}
+if "VOICE_BRIDGE_TRAIL" in os.environ: TRAIL = {"*": int(os.environ["VOICE_BRIDGE_TRAIL"])}
 CUSHION = 4                  # 80 ms đệm chống giật: thu và phát chạy theo hai đồng hồ khác nhau
-INPUT = os.environ.get("WEBSTT_INPUT", "pipewire")  # "page": THỬ NGHIỆM, đưa âm thanh thẳng vào trang thay cho micro ảo
+INPUT = os.environ.get("VOICE_BRIDGE_INPUT", "pipewire")  # "page": THỬ NGHIỆM, đưa âm thanh thẳng vào trang thay cho micro ảo
 POST = 0.3                   # nhả phím sớm khi chưa dứt lời: thu thêm tối đa chừng này
 MAX_TURN = 600
 
@@ -58,12 +58,12 @@ class Fail(Exception):
 
 
 # ================= âm thanh =================
-def mic_exists(): return "webstt:input_MONO" in run("pw-link", "-i").split()
+def mic_exists(): return "voice-bridge:input_MONO" in run("pw-link", "-i").split()
 
 def create_mic():
     """Nguồn ảo ưu tiên thấp, để không giành làm micro mặc định khi máy có micro thật."""
     subprocess.run(["pw-cli", "create-node", "adapter",
-        "{ factory.name=support.null-audio-sink node.name=webstt node.description=webstt media.class=Audio/Source/Virtual "
+        "{ factory.name=support.null-audio-sink node.name=voice-bridge node.description=voice-bridge media.class=Audio/Source/Virtual "
         "object.linger=true audio.position=[MONO] priority.session=1 priority.driver=1 }"], capture_output=True)
     for _ in range(40):
         if mic_exists(): return
@@ -74,13 +74,13 @@ def ensure_mic():
     """PipeWire có thể khởi động lại giữa chừng và làm mất micro ảo."""
     if not mic_exists(): log("! micro ảo đã mất, tạo lại"); create_mic(); return True
 
-def destroy_mic(): subprocess.run(["pw-cli", "destroy", "webstt"], capture_output=True)
+def destroy_mic(): subprocess.run(["pw-cli", "destroy", "voice-bridge"], capture_output=True)
 
 def real_mic():
     """Micro thật đang cắm. Không bao giờ trả về chính micro ảo."""
     default, usable = run("pactl", "get-default-source"), []
     for s in json.loads(run("pactl", "-f", "json", "list", "sources") or "[]"):
-        if s["name"] == "webstt" or s["name"].endswith(".monitor"): continue
+        if s["name"] == "voice-bridge" or s["name"].endswith(".monitor"): continue
         ports = s.get("ports") or []
         if ports and all(p.get("availability") == "not available" for p in ports): continue
         usable.append(s["name"])
@@ -127,7 +127,7 @@ class Player(threading.Thread):
         self.at = {}                      # khung -> thời điểm phát, để biết âm cuối đã đi qua hết ống chưa
         self.open, self.linked = threading.Event(), threading.Event()
         self.p, self.dead, self.drained, self.error = None, False, False, None
-        self.node = f"webstt-player-{time.monotonic_ns()}"
+        self.node = f"voice-bridge-player-{time.monotonic_ns()}"
 
     def run(self):
         p = self.p = subprocess.Popen([*DIE, "pw-cat", "-p", "--raw", "--rate", "48000", "--channels", "1", "--format", "s16", "--latency", "20ms",
@@ -152,7 +152,7 @@ class Player(threading.Thread):
         for _ in range(150):
             if self.dead: return
             o = [x for x in run("pw-link", "-o").split() if x.startswith(self.node)]
-            if o and not subprocess.run(["pw-link", o[0], "webstt:input_MONO"], capture_output=True).returncode: self.linked.set(); return
+            if o and not subprocess.run(["pw-link", o[0], "voice-bridge:input_MONO"], capture_output=True).returncode: self.linked.set(); return
             time.sleep(0.02)
         self.error = "không nối được vào micro ảo"; self.wake()
 
@@ -193,7 +193,7 @@ class PagePlayer(Player):
     def __init__(self, audio, wake, trail, send):
         super().__init__(audio, wake, trail); self.send, self.heard, self.lead = send, 0, []
         self.sent, self.over, self.mark, self.page_gaps, self.quiet_gaps, self.want = [], 0, 0, 0, 0, 0
-        self.tail = max(int(os.environ.get("WEBSTT_TAIL", 2)), trail // MS - HANG)  # trang báo đúng khung đã phát, nên không cần bù cho phần ống không nhìn thấy như PipeWire
+        self.tail = max(int(os.environ.get("VOICE_BRIDGE_TAIL", 2)), trail // MS - HANG)  # trang báo đúng khung đã phát, nên không cần bù cho phần ống không nhìn thấy như PipeWire
 
     def start(self): self.task = asyncio.create_task(self.pump())
     def close(self): self.dead = True
@@ -569,16 +569,16 @@ class Daemon:
                     for ws in list(self.conns):  # giữ service worker không ngủ
                         try: await ws.send('{"type":"ping"}')
                         except Exception: pass
-            k = asyncio.create_task(ping()); log("webstt sẵn sàng")
+            k = asyncio.create_task(ping()); log("voice-bridge sẵn sàng")
             try: await quit_.wait()
-            finally: k.cancel(); srv.close(); SOCK.unlink(missing_ok=True); destroy_mic(); log("đã tắt webstt")
+            finally: k.cancel(); srv.close(); SOCK.unlink(missing_ok=True); destroy_mic(); log("đã tắt voice-bridge")
 
 
 def only_one():
     """Chặn server thứ hai. Phải giữ tệp trả về tới khi tắt: đóng nó là nhả khóa."""
     lock = open(str(SOCK) + ".lock", "w")
     try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError: sys.exit("webstt đang chạy rồi")
+    except OSError: sys.exit("voice-bridge đang chạy rồi")
     return lock
 
 

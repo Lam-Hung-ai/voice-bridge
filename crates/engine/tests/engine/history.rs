@@ -18,7 +18,7 @@ async fn a_draft_as_long_as_a_document_can_still_be_read_back() {
         let mut states = bench.watch().await;
         let draft =
             |text: &str| json!({"type": "draft", "host": "claude.ai", "tab": TOKEN, "text": text});
-        let tabs = json!({"type": "tabs", "tabs": [{"host": "claude.ai", "token": TOKEN}], "version": "1", "protocol": 2});
+        let tabs = json!({"type": "tabs", "tabs": [{"host": "claude.ai", "token": TOKEN}], "version": "1", "protocol": 3});
         let _extension = bench
             .extension(&[tabs, draft("ngắn"), draft(&document)])
             .await;

@@ -15,11 +15,16 @@ use voice_bridge_core::sources::{COOLDOWN, Candidate, host_of, plan};
 /// Phiên bản giao thức với extension. Chỉ tăng khi đổi theo cách làm bản cũ hỏng; phiên bản extension thì đổi tự do.
 ///
 /// 2: extension phải gửi lại mã ghép cặp của từng trang.
-pub(super) const PROTOCOL: u64 = 2;
+pub(super) const PROTOCOL: u64 = 3;
 
-/// Trang có ô nhập và nút đọc chính tả.
+/// Trang có ô nhập, nút đọc chính tả, và không bị chặn micro.
 pub(super) fn usable(tab: &Object) -> bool {
-    flag(tab, "ready") && !text(tab, "start").is_empty()
+    flag(tab, "ready") && !text(tab, "start").is_empty() && !microphone_blocked(tab)
+}
+
+/// Người dùng, hay cài đặt của trình duyệt, đã chặn micro của trang: nút đọc chính tả bấm được mà không thu được gì.
+pub(super) fn microphone_blocked(tab: &Object) -> bool {
+    text(tab, "mic") == "denied"
 }
 
 impl Engine {
@@ -51,6 +56,24 @@ impl Engine {
         }
         if let Some(a) = s.attempt.as_ref().filter(|a| mine.contains(&a.host)) {
             a.lost("mất kết nối với tiện ích");
+        }
+    }
+
+    /// Cho tiện ích biết những trang đang dùng, để nó trả lại quyền micro của trang đã bỏ. Chỉ kết nối đang giữ một trang đã khớp mã
+    /// mới được biết. Chưa chọn trang nào (`vbctl serve`) thì không nói gì, kẻo nó trả lại hết.
+    pub(super) fn tell_microphone_sites(&self) {
+        let s = self.state.borrow();
+        if s.chosen.is_empty() {
+            return;
+        }
+        // Trang mở bằng `vbctl open` cũng đang dùng, dù không nằm trong danh sách đã chọn.
+        let open = s.tabs.iter().map(|(host, _)| host.clone());
+        let mut hosts: Vec<String> = s.chosen_hosts().into_iter().chain(open).collect();
+        hosts.retain(|host| !s.dropped.contains(host));
+        let message = json!({"type": "microphoneSites", "hosts": hosts}).to_string();
+        let holding = s.conns.iter();
+        for (_, tx) in holding.filter(|(id, _)| s.owner.values().any(|c| c == *id)) {
+            let _ = tx.send(message.clone());
         }
     }
 
@@ -111,11 +134,26 @@ impl Engine {
             "info" if self.admits(&host, text(&m, "tab")) => {
                 let mut s = self.state.borrow_mut();
                 s.owner.insert(host.clone(), conn);
+                let microphone = |tab: &Object| text(tab, "mic").to_owned();
+                let (before, now) = (s.tab(&host).map(microphone), microphone(&m));
+                if now == "granted" && before.is_some_and(|b| b == "prompt" || b == "denied") {
+                    s.failed.remove(&host); // hỏng vì thiếu quyền, mà quyền vừa có
+                }
                 let tab = ["ready", "active", "start", "signIn", "mic", "visible"]
                     .map(|k| (k.to_owned(), m.get(k).cloned().unwrap_or(Value::Null)))
                     .into_iter()
                     .collect();
                 s.set_tab(&host, tab);
+                drop(s);
+                self.tell_microphone_sites();
+                // Hộp thoại xin quyền nằm trong cửa sổ ẩn, không ai thấy. Chỉ cửa sổ đã khớp mã mới được cấp: đuôi `#voice-bridge` trong
+                // địa chỉ thì ai cũng gõ được. "denied" cũng hỏi: có thể Chrome tự chặn vì hộp thoại bị bỏ qua nhiều lần. Chỉ tiện ích
+                // phân biệt được, và nó để yên trang do chính người dùng chặn.
+                // Trang vừa bị bỏ chọn còn kịp báo "prompt" trước khi đóng, vì quyền vừa được trả lại: cấp nữa là phá mất việc đó.
+                let dropped = self.state.borrow().dropped.contains(&host);
+                if !dropped && (now == "prompt" || now == "denied") {
+                    self.send(&host, json!({"type": "allowMicrophone"}));
+                }
             }
             // Từ đây chỉ nghe đúng kết nối đang giữ trang: kẻ giả làm extension có thể đoán số lượt rồi gửi chữ của nó vào.
             _ if !self.owns(conn, &host) => return,
@@ -307,9 +345,12 @@ impl Engine {
         if s.tabs.is_empty() {
             return Ok(vec![host_of("claude").into(); 2]); // vừa mất kết nối: chờ trang ưu tiên quay lại
         }
+        // Trang bị chặn micro chắc chắn hỏng: chỉ thử khi không còn trang nào khác, để báo đúng lý do.
+        let all_blocked = s.tabs.iter().all(|(_, tab)| microphone_blocked(tab));
         Ok(plan(
             s.tabs
                 .iter()
+                .filter(|(_, tab)| all_blocked || !microphone_blocked(tab))
                 .map(|(host, tab)| Candidate {
                     host,
                     usable: tab.get("ready") != Some(&json!(false))

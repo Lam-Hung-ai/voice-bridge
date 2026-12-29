@@ -1,8 +1,8 @@
 // Chạy trong trang, trước mã của trang. Không có dòng nào riêng cho từng trang.
 (() => {
-  if (!location.hash.includes('webstt') && !sessionStorage.webstt) return; // tab thường: không đụng gì
-  sessionStorage.webstt ||= '1'; // bridge.js ghi mã ghép cặp vào đây, đừng đè lên
-  const out = m => postMessage({ webstt: 'out', m }, location.origin);
+  if (!location.hash.includes('voice-bridge') && !sessionStorage.voiceBridge) return; // tab thường: không đụng gì
+  sessionStorage.voiceBridge ||= '1'; // bridge.js ghi mã ghép cặp vào đây, đừng đè lên
+  const out = m => postMessage({ voiceBridge: 'out', m }, location.origin);
   const now = () => performance.now(), ms = (a, b) => (a && b ? Math.round(b - a) : null);
   let job = null, lastPress = null;
 
@@ -203,11 +203,21 @@
   const gum = c => realGUM.call(navigator.mediaDevices, c);
   let micId = null;
   async function virtualMic() {
-    const look = async () => (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'audioinput' && d.label === 'webstt')?.deviceId;
+    const look = async () => (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'audioinput' && d.label === 'voice-bridge')?.deviceId;
     if (micId = await look()) return micId;
     (await gum({ audio: true })).getTracks().forEach(t => t.stop()); // chưa có quyền thì tên thiết bị bị giấu
     for (const t0 = now(); now() - t0 < 2000; await new Promise(r => setTimeout(r, 100))) if (micId = await look()) return micId;
-    throw Error('Chrome không thấy micro ảo "webstt"');
+    throw Error('Chrome không thấy micro ảo "voice-bridge"');
+  }
+  // Quyền micro của trang, luôn đúng lúc này. Đổi lúc trang đang mở (người dùng chặn, đặt lại, quyền "chỉ lần này" hết hạn) thì báo ngay:
+  // đợi tới lúc nói mới biết thì ứng dụng vẫn ghi "Sẵn sàng".
+  let permission = null;
+  detach(navigator.permissions.query({ name: 'microphone' }).then(p => { permission = p; p.addEventListener('change', () => { pulse(); detach(tell()); }); }));
+  const refuseBlocked = () => { if (permission?.state === 'denied') throw fail('PAGE_MICROPHONE_BLOCKED', 'trình duyệt đang chặn micro của trang'); };
+  // Còn ở "hỏi" thì tiện ích đang cấp, xem background.js: đợi nó. Mở micro ngay là bật một hộp thoại không ai thấy, và bỏ qua vài hộp thoại thì Chrome tự chặn trang.
+  async function mayListen(j) {
+    if (j.input === 'page' && permission?.state === 'prompt') await during(j, () => permission.state !== 'prompt', 1000);
+    refuseBlocked(); j.began = true;
   }
   // Trang nhận micro ảo thay cho micro mặc định. Vẫn là track thật của Chrome.
   // Tắt khử vọng và lọc ồn: chúng cần vài trăm ms để thích nghi, làm méo đúng những từ đầu.
@@ -291,7 +301,7 @@
   const closed = () => { if (job?.isOpen) { job.stopPress ||= lastPress; job.tStop ||= now(); } pulse(); };
   MD.getUserMedia = async function (c) {
     if (!c?.audio) return gum(c);
-    const j = job; if (j) j.asked = true; // tab này chỉ dùng cho webstt nên không lúc nào được chạm micro thật
+    const j = job; if (j) j.asked = true; // tab này chỉ dùng cho Voice bridge nên không lúc nào được chạm micro thật
     let s; try { s = await open(c); } catch (e) { if (j) j.fatal = fail('PAGE_MICROPHONE_FAILED', `không mở được micro cho trang: ${e.message || e.name}`, true); throw e; }
     if (j && j === job && !j.over) opened(j, s, 'getUserMedia'); else s.getTracks().forEach(t => t.stop());
     return s;
@@ -347,11 +357,12 @@
   async function startMic(j) {
     const R = j.recipe, T = j.T;
     if (signedOut()) throw fail('SIGN_IN_NEEDED', 'trang chat đang đòi đăng nhập'); // chưa đăng nhập thì không bấm nút, không đưa tiếng vào
+    refuseBlocked(); // có thể bị chặn giữa lượt, lúc mở lại micro
     await during(j, composer, 5000, fail('PAGE_NOT_READY', 'không thấy ô nhập (hết đăng nhập, hoặc có hộp thoại che?)', true));
     if (layers(true).length > 1) { // còn ô tạm phủ lên ô thật: bấm vào như người dùng để trang dựng ô thật
       const first = composer(); press(first); focus(first); await during(j, () => (boxEl = null, composer() !== first), 250);
     }
-    if (text() && text() !== leftover && !dropped) out({ type: 'draft', text: text() }); // chữ không phải do webstt để lại: sao lưu trước khi dọn
+    if (text() && text() !== leftover && !dropped) out({ type: 'draft', text: text() }); // chữ không phải do Voice bridge để lại: sao lưu trước khi dọn
     if (text() && !(await clear())) throw fail('PAGE_FAILED', 'không dọn được ô nhập trước khi bắt đầu', true);
     const btn = await during(j, () => { const b = startBtn(j); return b && !off(b) && b; }, 3000);
     if (!btn) { // thấy nút "dừng đọc chính tả" nghĩa là trang còn kẹt ở một lượt trước: tải lại trang là hết, nên đáng thử lại
@@ -483,7 +494,7 @@
   }
   async function run(j) {
     job = j; let bad = false, cancelled = false;
-    try { if (j.input === 'page') warm(j); await (j.learn ? doLearn(j) : doJob(j)); }
+    try { await mayListen(j); if (j.input === 'page') warm(j); await (j.learn ? doLearn(j) : doJob(j)); }
     catch (e) {
       cancelled = e === CANCEL;
       // Hỏng lúc trang đang đòi đăng nhập thì lý do thật là chưa đăng nhập. `retry` tắt để không tải lại: mở cửa sổ ra là đăng nhập được ngay.
@@ -500,17 +511,17 @@
       if (live(j)) await stopMic(j).catch(() => {});
       j.tracks.forEach(t => t.stop());
       if (stuck && !j.learn) { if (!(await until(() => startBtn(j), 4000))) bad = true; else await until(text, 1200); }
-      clean = await clear();
+      clean = !j.began || await clear(); // chưa đụng gì vào trang thì đừng xóa chữ người dùng gõ dở
       // Bấm dừng rồi trang vẫn trả nốt chữ. Câu đã hủy thì phải dọn cả phần đó: lượt sau mà thấy thì tưởng là chữ người dùng gõ dở, đem lưu.
       dropped = cancelled && j.isOpen;
       if (dropped) for (const end = now() + 1500; clean && now() < end && await until(text, 400);) clean = await clear();
-      leftover = text();
+      if (j.began) leftover = text();
     } catch {}
-    const again = (bad || !clean) && !j.learn && now() + performance.timeOrigin - (+sessionStorage.websttReload || 0) > 20000;
+    const again = (bad || !clean) && !j.learn && now() + performance.timeOrigin - (+sessionStorage.voiceBridgeReload || 0) > 20000;
     if (feed) { closeReal(); feed.on = false; feed.mics.forEach(mic => mic.close().catch(() => {})); }
     job = null; out({ type: 'clean', id: j.id, clean, reload: again }); // báo trước là sẽ tải lại, để daemon không giao lượt mới đúng lúc đó
     if (again) {
-      sessionStorage.websttReload = performance.timeOrigin + now(); out({ type: 'state', state: 'trang kẹt, tải lại: ' + location.hostname }); location.reload();
+      sessionStorage.voiceBridgeReload = performance.timeOrigin + now(); out({ type: 'state', state: 'trang kẹt, tải lại: ' + location.hostname }); location.reload();
     } else { detach(info()); if (dropped) detach(sweep()); }
   }
   // Trang chậm thì chữ của câu đã hủy còn tới sau cả lúc dọn. Người dùng đụng vào trang là thôi ngay.
@@ -569,7 +580,7 @@
   for (const t of ['error', 'unhandledrejection']) addEventListener(t, e => { if (job?.trace) (job.ev ||= []).push('LỖI ' + String(e.message || e.reason?.stack || e.reason).slice(0, 200)); });
   addEventListener('keydown', e => { if (e.key === 'F24' && e.isTrusted) { e.stopImmediatePropagation(); detach(info()); } }, true); // phím mở khóa của daemon: trang không cần thấy
   addEventListener('message', e => {
-    if (e.source !== window || e.data?.webstt !== 'in') return;
+    if (e.source !== window || e.data?.voiceBridge !== 'in') return;
     const m = e.data.m;
     if (m.type === 'probe') { const go = () => detach(info()); if (document.body) go(); else addEventListener('DOMContentLoaded', go); }
     else if (m.type === 'words') { takeWords(m.words); detach(info()); }

@@ -3,7 +3,7 @@
 #   scripts/check-real-pages.sh [tệp âm thanh]
 # Không có tệp âm thanh: chỉ xem trang còn nút đọc chính tả không. Có tệp: phát nó vào từng trang và đòi phải ra chữ; dùng câu do bạn
 # tự thu, vì nó được gửi tới các trang đó. Không gửi tin nhắn nào, và bỏ qua lần này nếu bạn đang nói.
-# Cần engine đang chạy. Đổi trình duyệt, tài khoản: WEBSTT_BROWSER, WEBSTT_PROFILE. Mã thoát: 0 đạt, 1 có trang hỏng, 75 để lần sau.
+# Cần engine đang chạy. Đổi trình duyệt, tài khoản: VOICE_BRIDGE_BROWSER, VOICE_BRIDGE_PROFILE. Mã thoát: 0 đạt, 1 có trang hỏng, 75 để lần sau.
 set -euo pipefail
 
 audio=${1:-}

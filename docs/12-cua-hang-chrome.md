@@ -58,6 +58,7 @@ Lần sau chỉ cần tăng `version`, đóng gói và tải lên. Đổi cách 
 | Single purpose | Lets the Voice bridge desktop app use the dictation button of a web chat page: it plays the app's recording into the page and returns the resulting text to the app. |
 | `storage` | Remembers which buttons each chat page uses for dictation and how long the page takes, and whether the user has agreed on the welcome page. For the current browser session only, also remembers which tabs the desktop app opened. |
 | `alarms` | Reconnects to the desktop app on this computer when the service worker has been stopped. |
+| `contentSettings` | Sets the microphone to Allow for a chat page the desktop app has opened, only while the user has made no choice for that site, or after the user presses Allow microphone in the desktop app. The page runs in a hidden window, so its permission prompt cannot be seen. |
 | Quyền trên `claude.ai`, `grok.com`, `chatgpt.com`, `gemini.google.com` | These are the four chat pages whose dictation button is used. The scripts exit at once in any tab that was not opened by the desktop app. |
 | Remote code | No. All code is in the package. The app sends only audio, short commands from a fixed list, and keywords. |
 | Privacy policy | https://github.com/Lam-Hung-ai/voice-bridge/blob/main/PRIVACY.md |
@@ -70,7 +71,7 @@ Ba điều cam kết ở cuối (không bán dữ liệu, không dùng ngoài m�
 
 > The extension needs the Voice bridge desktop app (Linux, Omarchy): https://github.com/Lam-Hung-ai/voice-bridge
 > 1. After installing, the welcome page opens. Click "I agree, turn it on".
-> 2. Start the app and open a chat page from it. The page opens in its own window with #webstt and a random code in the address; the extension is active only there.
+> 2. Start the app and open a chat page from it. The page opens in its own window with #voice-bridge and a random code in the address; the extension is active only there.
 > 3. Hold the dictation key, speak, and release. The text appears at the cursor.
 > Without the app, the extension only shows its welcome page.
 

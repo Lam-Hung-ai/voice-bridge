@@ -125,6 +125,8 @@ pub enum SourceStatus {
     NoExtension,
     Ready,
     NeedsSignIn,
+    /// Trình duyệt đang chặn micro của trang này, người dùng phải tự bỏ chặn.
+    MicrophoneBlocked,
     /// Không đòi đăng nhập mà cũng không thấy nút đọc chính tả: có hộp thoại che, trang đổi giao diện, hoặc dùng ngôn ngữ ta chưa biết.
     NoDictation,
     /// Vừa hỏng, nên tạm dùng nguồn khác trước.

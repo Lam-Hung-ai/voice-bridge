@@ -111,6 +111,7 @@ export interface Messages {
     place: (site: string) => string;
     status: Record<SourceStatus, string>;
     signIn: string;
+    allowMicrophone: string;
     look: string;
     moveUp: (site: string) => string;
     remove: (site: string) => string;
@@ -443,6 +444,10 @@ const write = (say: Say): Messages => ({
       ),
       ready: say("Ready", "Sẵn sàng"),
       needsSignIn: say("Sign in to use this page.", "Cần đăng nhập trang này."),
+      microphoneBlocked: say(
+        "Your browser blocks the microphone for this page. Allowing it also covers your own tabs of this site, until you stop using it here.",
+        "Trình duyệt đang chặn micro của trang này. Cho phép thì áp dụng cả cho tab bạn tự mở, tới khi bạn thôi dùng trang này ở đây.",
+      ),
       noDictation: say(
         "No dictation button. Close any message on that page. If the page is not in English, Vietnamese or Chinese, try switching it to English.",
         "Không thấy nút đọc chính tả. Hãy đóng thông báo trên trang đó nếu có. Trang không dùng tiếng Việt, Anh hay Trung thì thử đổi nó sang tiếng Anh.",
@@ -453,6 +458,7 @@ const write = (say: Say): Messages => ({
       ),
     },
     signIn: say("Sign in", "Đăng nhập"),
+    allowMicrophone: say("Allow microphone", "Cho phép micro"),
     look: say("Show page", "Xem trang"),
     moveUp: say(
       (site) => `Move ${site} up`,
@@ -526,7 +532,10 @@ const write = (say: Say): Messages => ({
     ),
     NO_CHAT_PAGE: say("No chat page is open.", "Chưa mở trang chat nào."),
     NO_MICROPHONE: say("No microphone was found.", "Không tìm thấy micro."),
-    MICROPHONE_FAILED: say("The microphone could not be opened.", "Không mở được micro."),
+    MICROPHONE_FAILED: say(
+      "The microphone could not be opened. Check that this computer's privacy settings let Voice bridge use it.",
+      "Không mở được micro. Hãy xem cài đặt quyền riêng tư của máy có cho Voice bridge dùng micro không.",
+    ),
     MICROPHONE_LOST: say(
       "The microphone was disconnected while you were speaking.",
       "Micro bị ngắt khi bạn đang nói.",
@@ -564,6 +573,10 @@ const write = (say: Say): Messages => ({
     PAGE_MICROPHONE_FAILED: say(
       "The chat page could not start dictation.",
       "Trang chat không bật được đọc chính tả.",
+    ),
+    PAGE_MICROPHONE_BLOCKED: say(
+      "The browser blocks the microphone for the chat page. Allow it in chrome://settings/content/microphone.",
+      "Trình duyệt đang chặn micro của trang chat. Cho phép lại ở chrome://settings/content/microphone.",
     ),
     PAGE_RETURNED_NOTHING: say(
       "The chat page returned no text.",

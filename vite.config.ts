@@ -8,7 +8,7 @@ export default defineConfig({
   server: {
     port: 1420, // phải khớp devUrl trong tauri.conf.json
     strictPort: true,
-    watch: { ignored: ["**/src-tauri/**"] },
+    watch: { ignored: ["**/src-tauri/**", "**/target/**"] },
   },
   test: {
     projects: [
@@ -24,6 +24,7 @@ export default defineConfig({
       {
         test: { name: "guardrails", include: ["tests/guardrails/*.test.ts"], testTimeout: 60_000 },
       },
+      { test: { name: "extension", include: ["tests/extension/*.test.ts"] } },
     ],
   },
 });

@@ -149,7 +149,7 @@ Lỗi hiếm cần cỡ mẫu lớn: muốn chắc 95% rằng tỷ lệ hỏng d
 
 ## 7. Đo lại khi Chrome lên bản mới
 
-Đoạn dưới đo thẳng bộ đệm của Chromium, không cần webstt. Mở một trang trống trên `localhost`, bấm vào trang một lần, rồi dán vào Console. Tín hiệu là mức 0,5 không đổi, nên chỗ nào về 0 là chỗ bị chèn câm.
+Đoạn dưới đo thẳng bộ đệm của Chromium, không cần Voice bridge. Mở một trang trống trên `localhost`, bấm vào trang một lần, rồi dán vào Console. Tín hiệu là mức 0,5 không đổi, nên chỗ nào về 0 là chỗ bị chèn câm.
 
 ```js
 async function doBoDem({ moKhoa = true, khoi = 60, dem = 120, luot = 20 } = {}) {

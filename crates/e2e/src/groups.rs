@@ -379,7 +379,7 @@ fn interruptions(e: &mut Env, _: &Group) -> Res {
     let r = join(turn)?;
     e.check_text("tab tải lại giữa lượt: tự phát lại, đủ chữ", &r, want);
     if e.suite.python() {
-        e.cli.tool("pw-cli", &["destroy", "webstt"])?;
+        e.cli.tool("pw-cli", &["destroy", "voice-bridge"])?;
         let r = e.cli.run(&ws)?;
         e.check_text("micro ảo bị xóa: tự tạo lại, đủ chữ", &r, want);
     } else {
@@ -473,7 +473,7 @@ fn interruptions(e: &mut Env, _: &Group) -> Res {
     );
     if !e.suite.python() {
         // Hai bản dùng chung socket và cổng, nên phải nhường nhau.
-        let backup = e.cli.using(e.suite.root.join("webstt.py"));
+        let backup = e.cli.using(e.suite.root.join("voice_bridge.py"));
         match backup.run(&["serve"]) {
             Ok(refused) => e.check(
                 "bản Python dự phòng cũng bị từ chối khi bản Rust đang chạy",
@@ -755,7 +755,7 @@ fn sign_in(e: &mut Env, _: &Group) -> Res {
     e.js("guest", "guest.click()")?;
     e.js_forget(
         "guest",
-        "postMessage({webstt:'in',m:{type:'probe'}},location.origin);0",
+        "postMessage({voiceBridge:'in',m:{type:'probe'}},location.origin);0",
     )?;
     pause(1500);
     let state = e.ask(&json!({"op": "watch"}))?;
@@ -888,7 +888,7 @@ fn restarts(e: &mut Env, _: &Group) -> Res {
     let origin = format!("chrome-extension://{EXTENSION}").parse()?;
     hello.headers_mut().insert("origin", origin);
     let (mut other, _) = tungstenite::connect(hello)?;
-    let tabs = json!({"type": "tabs", "tabs": [], "hosts": [], "version": "0.9", "protocol": 2});
+    let tabs = json!({"type": "tabs", "tabs": [], "hosts": [], "version": "0.9", "protocol": 3});
     other.send(Message::text(tabs.to_string()))?;
     pause(300);
     let r = e.cli.run(&turn)?;
@@ -938,12 +938,12 @@ fn restarts(e: &mut Env, _: &Group) -> Res {
 /// Cửa sổ lạ mở sau, nên trước đây lệnh đi vào nó thay cho cửa sổ engine đã mở (L-08).
 fn another_window_of_the_same_page(e: &Env, turn: &[&str], want: &str) -> Res {
     for token in ["", "=e2e-la"] {
-        let stranger = e.open_tab(&format!("{}#webstt{token}", e.first_page()?))?;
+        let stranger = e.open_tab(&format!("{}#voice-bridge{token}", e.first_page()?))?;
         pause(1500);
         let r = e.cli.run(turn)?;
         let seen = e.js_in(
             &stranger,
-            "[window.turns, sessionStorage.webstt, location.hash]",
+            "[window.turns, sessionStorage.voiceBridge, location.hash]",
         )?;
         e.check(
             "cùng trang mở thêm ở cửa sổ khác: giọng nói chỉ vào đúng cửa sổ của ta",
@@ -978,7 +978,7 @@ fn dies_with_the_microphone_closed(e: &Env) -> Res {
 
 /// Số tiến trình thu, phát, giải mã đang chạy và thuộc về đúng engine của nhóm này.
 fn audio_tools(socket: &str) -> usize {
-    let ours = format!("WEBSTT_SOCK={socket}");
+    let ours = format!("VOICE_BRIDGE_SOCK={socket}");
     let has = |file: std::path::PathBuf, test: &dyn Fn(&[u8]) -> bool| {
         std::fs::read(file).is_ok_and(|b| b.split(|c| *c == 0).any(test))
     };
@@ -1160,7 +1160,7 @@ fn microphone(e: &mut Env, _: &Group) -> Res {
     let default = e.cli.tool("pactl", &["get-default-source"])?;
     let sources = e.cli.tool("pactl", &["list", "short", "sources"])?;
     // Bản Rust không được để lại micro ảo nào; bản Python có một cái, và nó không được làm mặc định.
-    let virtual_mic = sources.contains("webstt");
+    let virtual_mic = sources.contains("voice-bridge");
     e.check(
         "có micro thật thì micro ảo không giành làm mặc định",
         default == "fakemic" && virtual_mic == e.suite.python(),
@@ -1411,7 +1411,8 @@ fn words(e: &mut Env, _: &Group) -> Res {
     );
 
     // Trang mở quá lâu thì engine bảo tải lại. Đang có chữ người dùng gõ dở thì trang phải từ chối.
-    let refresh = "window.marked=1;postMessage({webstt:'in',m:{type:'refresh'}},location.origin);0";
+    let refresh =
+        "window.marked=1;postMessage({voiceBridge:'in',m:{type:'refresh'}},location.origin);0";
     e.js("en", "ed.textContent='đang gõ dở';0")?;
     e.js_forget("en", refresh)?;
     pause(1500);
@@ -1527,7 +1528,7 @@ fn first_turn(e: &mut Env, _: &Group) -> Res {
 
 /// Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang.
 fn locked_audio(e: &mut Env, _: &Group) -> Res {
-    e.set("WEBSTT_INPUT", "page"); // bản Python phải bật; bản Rust chỉ có cách này
+    e.set("VOICE_BRIDGE_INPUT", "page"); // bản Python phải bật; bản Rust chỉ có cách này
     plug_microphone(e)?;
     let w = e.path("w.wav");
     let say = Say {
@@ -1687,7 +1688,7 @@ fn endurance(e: &mut Env, _: &Group) -> Res {
     let nodes = e
         .cli
         .tool("pw-link", &["-o"])?
-        .matches("webstt-player")
+        .matches("voice-bridge-player")
         .count();
     let left = audio_tools(&e.socket());
     totals.sort_by(f64::total_cmp);

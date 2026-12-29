@@ -39,5 +39,8 @@ export const browserChoices = () => call("browser_choices", browserChoicesSchema
 export const profilePicture = (browser: Browser["id"], profile: string) =>
   call("profile_picture", z.instanceof(ArrayBuffer), { browser, profile });
 
+/** Cho phép lại micro của một trang mà trình duyệt đang chặn. Chỉ gọi khi người dùng bấm. */
+export const unblockMicrophone = (host: string) => call("unblock_microphone", z.null(), { host });
+
 /** Đưa trang ra để đăng nhập; đăng nhập xong thì nó tự ẩn. */
 export const showSource = (host: string) => call("show_source", z.null(), { host });

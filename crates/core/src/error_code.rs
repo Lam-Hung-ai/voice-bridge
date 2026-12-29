@@ -52,6 +52,8 @@ codes! {
     /// Trang đổi giao diện, không chắc nút nào.
     PageButtonUnknown = "PAGE_BUTTON_UNKNOWN",
     PageMicrophoneFailed = "PAGE_MICROPHONE_FAILED",
+    /// Trình duyệt đang chặn micro của trang chat.
+    PageMicrophoneBlocked = "PAGE_MICROPHONE_BLOCKED",
     PageReturnedNothing = "PAGE_RETURNED_NOTHING",
     PageTextIncomplete = "PAGE_TEXT_INCOMPLETE",
     PageFailed = "PAGE_FAILED",
@@ -85,6 +87,7 @@ impl ErrorCode {
                 | Self::PageNotReady
                 | Self::PageButtonUnknown
                 | Self::PageMicrophoneFailed
+                | Self::PageMicrophoneBlocked
                 | Self::PageReturnedNothing
                 | Self::Busy
                 | Self::ConsentNeeded

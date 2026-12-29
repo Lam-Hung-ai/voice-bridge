@@ -5,11 +5,11 @@
 # ///
 """DỰ PHÒNG, để đối chiếu. Bộ thử chính là `cargo e2e` (crates/e2e), cùng tên từng phép kiểm.
 Kiểm thử cả đường ống. Mỗi nhóm có PipeWire, màn hình ảo, trình duyệt, daemon riêng, nên chạy song song được và không đụng máy thật.
-  run.py [--src DIR] [--exe TỆP] [nhóm...]   --exe: thử bản Rust (target/debug/vbctl) thay cho webstt.py
+  run.py [--src DIR] [--exe TỆP] [nhóm...]   --exe: thử bản Rust (target/debug/vbctl) thay cho voice_bridge.py
   nhóm: tên@N đặt TAIL=N; kieu_a kieu_b kieu_c loi1 loi2 loi3 ket mic khoa ben claude grok chatgpt gemini hypr (mặc định: tất cả trừ hypr, nhóm này mở cửa sổ trên Hyprland thật)"""
 import array, asyncio, json, math, os, random, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.request
 from pathlib import Path
-HERE = Path(__file__).resolve().parent; SRC = HERE.parent; EXE = None  # EXE: vbctl, bản Rust, cùng lệnh và cùng socket với webstt.py
+HERE = Path(__file__).resolve().parent; SRC = HERE.parent; EXE = None  # EXE: vbctl, bản Rust, cùng lệnh và cùng socket với voice_bridge.py
 FREQ = {"ba": 400, "bon": 600, "nam": 800, "sau": 1000, "bay": 1250, "tam": 1550}
 WORD, GAP = 140, 70  # ms
 
@@ -33,11 +33,11 @@ res_env = {}
 class Env:
     def __init__(s, i, pages, src=SRC, flags=("--autoplay-policy=no-user-gesture-required",), tail="", real=False):
         s.i, s.out, s.procs, s.src, s.bad = i, [], {}, src, 0; res_env[i] = s  # để dọn được cả khi khởi động dở dang
-        s.T = Path(tempfile.mkdtemp(prefix="webstt-")); rt = s.T / "rt"; rt.mkdir(mode=0o700)
+        s.T = Path(tempfile.mkdtemp(prefix="voice-bridge-")); rt = s.T / "rt"; rt.mkdir(mode=0o700)
         s.port, s.web, s.cdp, disp = 8810 + i, 8840 + 2 * i, 8890 + i, f":{90 + i}"
-        s.env = {**os.environ, "WEBSTT_SOCK": str(s.T / "s"), "WEBSTT_PORT": str(s.port), "WEBSTT_STATS": str(s.T / "stats"), "WEBSTT_EXT": str(s.T / "ext"), "XDG_RUNTIME_DIR": str(rt), "PIPEWIRE_RUNTIME_DIR": str(rt),
+        s.env = {**os.environ, "VOICE_BRIDGE_SOCK": str(s.T / "s"), "VOICE_BRIDGE_PORT": str(s.port), "VOICE_BRIDGE_STATS": str(s.T / "stats"), "VOICE_BRIDGE_EXT": str(s.T / "ext"), "XDG_RUNTIME_DIR": str(rt), "PIPEWIRE_RUNTIME_DIR": str(rt),
                  "PULSE_RUNTIME_PATH": str(rt / "pulse"), "PULSE_SERVER": f"unix:{rt}/pulse/native", "DISPLAY": disp, "XDG_SESSION_TYPE": "x11", "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
-        if tail: s.env["WEBSTT_TAIL"] = tail
+        if tail: s.env["VOICE_BRIDGE_TAIL"] = tail
         pw = dict(s.env)
         if real:  # Hyprland thật, workspace ẩn; chỉ âm thanh và profile là tách riêng
             for k in ("XDG_RUNTIME_DIR", "DISPLAY", "XDG_SESSION_TYPE"): s.env[k] = os.environ.get(k, "")
@@ -48,27 +48,27 @@ class Env:
         for c in d["content_scripts"]: c["matches"].append("http://*.localhost/*")
         m.write_text(json.dumps(d)); b = s.T / "ext/background.js"; b.write_text(b.read_text().replace("8766", str(s.port)))
         if src != SRC:
-            (s.T / "old.py").write_text((src / "webstt.py").read_text().replace("PORT = 8766", f"PORT = {s.port}")); (s.T / "old.py").chmod(0o755)
+            (s.T / "old.py").write_text((src / "voice_bridge.py").read_text().replace("PORT = 8766", f"PORT = {s.port}")); (s.T / "old.py").chmod(0o755)
         (s.T / "p/Default").mkdir(parents=True); (s.T / "p/Default/Preferences").write_text('{"extensions":{"ui":{"developer_mode":true}}}')  # tắt chế độ này thì tiện ích bị vô hiệu sau khi nạp lại
         s.asr = s.T / "asr.log"; s.asr.touch()
         s.spawn("pw", ["pipewire"], pw); time.sleep(.4); s.spawn("wp", ["wireplumber", "--profile=policy"], pw); s.spawn("pp", ["pipewire-pulse"], pw)
         s.spawn("x", ["Xvfb", disp, "-screen", "0", "1280x900x24", "-nolisten", "tcp"]); s.spawn("web", ["uv", "run", "--script", HERE / "server.py", s.web, s.asr]); time.sleep(.6)
-        s.daemon(); s.urls = {p.split(".")[0]: f"http://{p.split('.')[0]}.localhost:{s.web}/{p.split('.', 1)[1]}#webstt" for p in pages}
+        s.daemon(); s.urls = {p.split(".")[0]: f"http://{p.split('.')[0]}.localhost:{s.web}/{p.split('.', 1)[1]}#voice-bridge" for p in pages}
         for port in (s.web, s.web + 1):
             for _ in range(200):
                 try: socket.create_connection(("127.0.0.1", port), .2).close(); break
                 except OSError: time.sleep(.05)
             else: raise RuntimeError("máy chủ thử không lên: " + (s.T / "web.log").read_text()[-300:])
         if real:
-            s.env["WEBSTT_BROWSER"] = f"chromium --ozone-platform=wayland --password-store=basic --user-data-dir={s.T}/p --no-first-run --load-extension={s.T}/ext --use-fake-ui-for-media-stream --remote-debugging-port={s.cdp} --remote-allow-origins=*"
-            for u in s.urls.values(): s.out.append("    " + " ".join(s.cli("open", u.removesuffix("#webstt")))); time.sleep(.5)
+            s.env["VOICE_BRIDGE_BROWSER"] = f"chromium --ozone-platform=wayland --password-store=basic --user-data-dir={s.T}/p --no-first-run --load-extension={s.T}/ext --use-fake-ui-for-media-stream --remote-debugging-port={s.cdp} --remote-allow-origins=*"
+            for u in s.urls.values(): s.out.append("    " + " ".join(s.cli("open", u.removesuffix("#voice-bridge")))); time.sleep(.5)
             return s.wait_tabs() and None
         s.spawn("chrome", ["chromium", "--ozone-platform=x11", "--password-store=basic", f"--user-data-dir={s.T}/p", "--no-first-run", f"--load-extension={s.T}/ext",
                            "--use-fake-ui-for-media-stream", f"--remote-debugging-port={s.cdp}", "--remote-allow-origins=*", *flags, *s.urls.values()])
         s.wait_tabs()
     def spawn(s, name, cmd, env=None): s.procs[name] = subprocess.Popen([str(c) for c in cmd], env=env or s.env, stdout=open(s.T / f"{name}.log", "a"), stderr=subprocess.STDOUT, start_new_session=True)
     def daemon(s):
-        s.spawn("daemon", [s.T / "old.py", "serve"] if s.src != SRC else [EXE or s.src / "webstt.py", "serve"])
+        s.spawn("daemon", [s.T / "old.py", "serve"] if s.src != SRC else [EXE or s.src / "voice_bridge.py", "serve"])
         for _ in range(100):
             if (s.T / "s").exists(): return
             time.sleep(.05)
@@ -81,12 +81,12 @@ class Env:
             if time.time() - t0 > 5 and s.src == SRC:
                 for h in s.urls:
                     if f'"{h}.localhost"' not in r:
-                        seen = s.js(h, "sessionStorage.webstt||'chua tiem'"); s.out.append(f"    (chú ý: {h} chưa nối sau 5 giây; mã tiện ích trong trang: {seen})"); s.js(h, "location.reload()")
+                        seen = s.js(h, "sessionStorage.voiceBridge||'chua tiem'"); s.out.append(f"    (chú ý: {h} chưa nối sau 5 giây; mã tiện ích trong trang: {seen})"); s.js(h, "location.reload()")
                 t0 += 6
             time.sleep(.1)
         raise RuntimeError(f"tab không kết nối: {r}; " + (s.T / "chrome.log").read_text()[-600:])
     def cli(s, *a, timeout=60):
-        exe = s.T / "old.py" if s.src != SRC else EXE or s.src / "webstt.py"
+        exe = s.T / "old.py" if s.src != SRC else EXE or s.src / "voice_bridge.py"
         p = subprocess.run([str(exe), *map(str, a)], env=s.env, capture_output=True, text=True, timeout=timeout); return p.stdout.strip(), p.stderr.strip()
     def bg(s, *a):
         box = {}; th = threading.Thread(target=lambda: box.update(r=s.cli(*a))); th.start(); box["join"] = lambda: (th.join(), box["r"])[1]; return box
@@ -100,7 +100,7 @@ class Env:
                     except Exception: return None
     def ck(s, name, ok, note=""): s.bad += not ok; s.out.append(f"  {'ĐẠT ' if ok else 'HỎNG'} {name}" + (f"  [{note}]" if note else ""))
     def close(s):
-        if "WEBSTT_BROWSER" in s.env: subprocess.run(["pkill", "-f", "--", f"--user-data-dir={s.T}/p"])
+        if "VOICE_BRIDGE_BROWSER" in s.env: subprocess.run(["pkill", "-f", "--", f"--user-data-dir={s.T}/p"])
         for n in ("chrome", "daemon", "web", "x", "pp", "wp", "pw"):
             p = s.procs.get(n)
             if p and p.poll() is None:
@@ -132,7 +132,7 @@ def g_loi1(e):
     e.ck("  không gửi tin nhắn nào", e.js("ep", "sent") == 0)
     ref, sec = speech(w, 8, [(4, 300)], seed=2)
     j = e.bg("file", w, "ws.localhost"); time.sleep(.9); e.js("ws", "location.reload()"); r = j["join"](); e.ck("tab tải lại giữa lượt: tự phát lại, đủ chữ", r[0] == ref, r[0] + r[1][-90:])
-    subprocess.run(["pw-cli", "destroy", "webstt"], env=e.env, capture_output=True)
+    subprocess.run(["pw-cli", "destroy", "voice-bridge"], env=e.env, capture_output=True)
     r = e.cli("file", w, "ws.localhost"); e.ck("micro ảo bị xóa: tự tạo lại, đủ chữ", r[0] == ref, r[0] + r[1][-120:])
     for _ in range(5): j = e.bg("file", w, "ws.localhost"); time.sleep(random.uniform(.05, .5)); e.cli("cancel"); j["join"]()
     r = e.cli("file", w, "ws.localhost"); e.ck("bấm rồi hủy liên tục 5 lần, lượt sau vẫn đúng", r[0] == ref, r[0] + r[1][-120:])
@@ -147,14 +147,14 @@ def g_loi1(e):
     t = time.perf_counter(); d.no_dot("a." * 8000 + "x"); t = (time.perf_counter() - t) * 1000; e.ck("  chữ dài bất thường không làm server đứng", t < 100, f"{t:.0f}ms")
     if not EXE:  # chỉ có ở bản Python
         thu = "import sys; f = sys.argv[1]; g = {'__file__': f, '__name__': 'thu'}; exec(open(f).read().removesuffix('main()\\n'), g); print(g['SOCK'])"
-        noi = [subprocess.run([sys.executable, "-c", thu, SRC / f], env={k: v for k, v in e.env.items() if k not in ("XDG_RUNTIME_DIR", "WEBSTT_SOCK")}, capture_output=True, text=True).stdout.strip() for f in ("daemon.py", "webstt.py")]
-        e.ck("thiếu XDG_RUNTIME_DIR: hai chương trình cùng dùng thư mục riêng, không phải /tmp", noi == [f"/run/user/{os.getuid()}/webstt.sock"] * 2, str(noi))
+        noi = [subprocess.run([sys.executable, "-c", thu, SRC / f], env={k: v for k, v in e.env.items() if k not in ("XDG_RUNTIME_DIR", "VOICE_BRIDGE_SOCK")}, capture_output=True, text=True).stdout.strip() for f in ("daemon.py", "voice_bridge.py")]
+        e.ck("thiếu XDG_RUNTIME_DIR: hai chương trình cùng dùng thư mục riêng, không phải /tmp", noi == [f"/run/user/{os.getuid()}/voice-bridge.sock"] * 2, str(noi))
     la = [e.cli("open", u) for u in ("https://claude.ai.evil.com/", "http://evil.com/", "http://evil.com/.localhost:1/", "http://ws.localhost.evil.com:1/", "--app=x")]
-    e.ck("open: từ chối địa chỉ lạ, vẫn nhận trang thử trên máy này", all("không biết trang" in r[1] for r in la) and "đã mở sẵn" in e.cli("open", e.urls["ws"].removesuffix("#webstt"))[0], str(la)[:200])
+    e.ck("open: từ chối địa chỉ lạ, vẫn nhận trang thử trên máy này", all("không biết trang" in r[1] for r in la) and "đã mở sẵn" in e.cli("open", e.urls["ws"].removesuffix("#voice-bridge"))[0], str(la)[:200])
     # hai lượt gối nhau: lượt 2 bắt đầu khi trang còn xử lý lượt 1
     v = e.T / "v.wav"; ref2, _ = speech(v, 5, seed=9); j = e.bg("file", w, "ws.localhost"); time.sleep(sec + .5); r2 = e.cli("file", v, "ws.localhost"); r1 = j["join"]()
     e.ck("nói lượt 2 khi lượt 1 chưa xong: cả hai đủ chữ", (r1[0], r2[0]) == (ref, ref2), f"{r1[0]} / {r2[0]} | {ref2}")
-    r = subprocess.run([str(e.src / "webstt.py"), "serve"], env=e.env, capture_output=True, text=True, timeout=10); r2 = e.cli("file", v, "ws.localhost")
+    r = subprocess.run([str(e.src / "voice_bridge.py"), "serve"], env=e.env, capture_output=True, text=True, timeout=10); r2 = e.cli("file", v, "ws.localhost")
     e.ck("chạy daemon thứ hai: bị từ chối, cái đang chạy không hỏng", "đang chạy" in r.stderr and r2[0] == ref2, r.stderr[-60:] + r2[0])
 
 def g_loi2(e):
@@ -211,7 +211,7 @@ def g_loi3(e):
         r = e.cli("file", w, "ok.localhost"); e.ck("hai profile cùng nối: lệnh tới đúng profile có trang", r[0] == ref, r[0] + r[1][:80])
     r = e.cli("file", w, "ok.localhost"); e.ck("đóng một profile: vẫn chạy", r[0] == ref, r[0])
     j = e.bg("file", w, "ok.localhost"); time.sleep(.9); d = e.procs["daemon"]; os.killpg(d.pid, signal.SIGINT); t = time.time(); d.wait(8); j["join"](); time.sleep(.3)
-    kids = subprocess.run("for p in /proc/[0-9]*; do tr '\\0' '\\n' < $p/environ 2>/dev/null | grep -qx WEBSTT_SOCK=$WEBSTT_SOCK && tr '\\0' ' ' < $p/cmdline; done | grep -oE 'pw-(cat|record)' | wc -l", shell=True, env=e.env, capture_output=True, text=True).stdout.strip()
+    kids = subprocess.run("for p in /proc/[0-9]*; do tr '\\0' '\\n' < $p/environ 2>/dev/null | grep -qx VOICE_BRIDGE_SOCK=$VOICE_BRIDGE_SOCK && tr '\\0' ' ' < $p/cmdline; done | grep -oE 'pw-(cat|record)' | wc -l", shell=True, env=e.env, capture_output=True, text=True).stdout.strip()
     e.ck("Ctrl+C giữa lượt: tắt gọn, không sót tiến trình", kids == "0", f"{time.time() - t:.1f} giây, sót {kids}"); e.daemon(); e.wait_tabs()
     e.js("sw", "chrome.runtime.reload()"); time.sleep(2); t = e.wait_tabs(); r = e.cli("file", w, "ok.localhost"); e.ck("nạp lại tiện ích: tab tự phục hồi", r[0] == ref, f"{t + 2:.1f} giây; {r[0]}{r[1][-90:]}")
 
@@ -221,7 +221,7 @@ def g_hypr(e):
     for h in ("ws", "strict", "ws", "strict"):
         r = e.cli("file", w, h + ".localhost"); e.ck(f"{h}: đủ chữ", r[0] == ref, r[0] + " " + r[1][-330:])
     e.ck("cửa sổ đang dùng không bị đổi", act() == f)
-    r = e.cli("open", e.urls["ws"].removesuffix("#webstt")); e.ck("mở lại trang đã mở thì bỏ qua", "đã mở sẵn" in r[0], r[0])
+    r = e.cli("open", e.urls["ws"].removesuffix("#voice-bridge")); e.ck("mở lại trang đã mở thì bỏ qua", "đã mở sẵn" in r[0], r[0])
 def micro_gia(e):
     """Cắm một micro vào PipeWire riêng của nhóm thử."""
     subprocess.run(["pw-cli", "create-node", "adapter", "{ factory.name=support.null-audio-sink node.name=fakemic media.class=Audio/Source/Virtual object.linger=true audio.position=[MONO] priority.session=1000 }"], env=e.env, capture_output=True); time.sleep(.6)
@@ -249,7 +249,7 @@ def g_mic(e):
     e.ck("rút micro giữa lượt: giữ phần đã nói, có cảnh báo", "micro bị ngắt" in r[1] and r[0] and ref.find(" ".join(r[0].split()[1:-1])) >= 0, r[0] + " | " + ref + " | " + r[1][:90])
 def g_khoa(e):
     """Bơm trong trang khi Chrome còn khóa âm thanh: không cờ autoplay, không ai bấm vào trang."""
-    e.env["WEBSTT_INPUT"] = "page"; micro_gia(e); w = e.T / "w.wav"; ref, sec = speech(w, 8, [(4, 300)], trail=600)
+    e.env["VOICE_BRIDGE_INPUT"] = "page"; micro_gia(e); w = e.T / "w.wav"; ref, sec = speech(w, 8, [(4, 300)], trail=600)
     e.js("w1", "g=BaseAudioContext.prototype.createGain;BaseAudioContext.prototype.createGain=()=>{throw Error('hong thu')}"); t = time.time(); r = e.cli("file", w, "w1.localhost"); t = time.time() - t - sec; e.js("w1", "BaseAudioContext.prototype.createGain=g;0")
     e.ck("không dựng được đường âm thanh trong trang: báo đúng lỗi, không chờ hết giờ", "hong thu" in r[1] and t < 5, f"{t:.1f} giây sau khi nói xong; {r[1][:90]}")
     while json.loads(e.cli("status")[0])["dang_thu"]: time.sleep(.05)  # lỗi về trước cả khi ffmpeg đọc xong tệp, nên lượt đó còn giữ chỗ khoảng 0,1 giây
@@ -267,7 +267,7 @@ def g_ben(e):
         if r[0] == ref: tongs.append(json.loads(r[1].splitlines()[-1])["ms"]["tong"])
         else: e.out.append(f"    sai: {r[0]} | {ref} {r[1][:100]}")
         if n == 4: a = use()
-    time.sleep(1.2); b = use(); nodes = subprocess.run(["pw-link", "-o"], env=e.env, capture_output=True, text=True).stdout.count("webstt-player")
+    time.sleep(1.2); b = use(); nodes = subprocess.run(["pw-link", "-o"], env=e.env, capture_output=True, text=True).stdout.count("voice-bridge-player")
     e.ck(f"{n} lượt ngắn liên tiếp không nghỉ, hai trang xen kẽ", ok == n, f"{ok}/{n}; tổng trễ trung vị {sorted(tongs)[len(tongs) // 2]}ms")
     e.ck("không rò rỉ", b[0] - a[0] < 15 and b[1] - a[1] <= 2 and not nodes, f"daemon {a[0]}->{b[0]}MB, tệp mở {a[1]}->{b[1]}, heap trang {a[2]}->{b[2]}MB, node âm thanh thừa {nodes}")
 PROFILE = {  # theo số đo trên trang thật: docs/05-so-do-do-tre.md
@@ -276,7 +276,7 @@ PROFILE = {  # theo số đo trên trang thật: docs/05-so-do-do-tre.md
 FINAL = {"claude": 70, "grok": 120, "chatgpt": 950, "gemini": 650}
 def bench(name):
     def g(e):
-        tail_only = "WEBSTT_TAIL" in e.env
+        tail_only = "VOICE_BRIDGE_TAIL" in e.env
         shapes = [(5, [], 0), (14, [(5, 350), (10, 450)], 0), (12, [(6, 700)], 300)]; rows = []; w = e.T / "w.wav"; t0 = time.time(); k = 0
         while time.time() - t0 < 44:
             n, p, tr = shapes[k % 3]; ref, sec = speech(w, n, p, tr, seed=k); m = len(e.asr.read_text().splitlines()); t = time.time()
@@ -293,7 +293,7 @@ def bench(name):
         e.out.append(f"  {name}: {sum(r['ok'] for r in rows)}/{len(rows)} lượt đủ chữ, sai {sum(r['sai'] for r in rows)}/{sum(r['n'] for r in rows)} từ")
         for c in ("tong_ngoai", "mo_mic", "ton_dong", "xa", "dong_mic", "trang_xu_ly", "cho_on_dinh", "tong", "dau", "cuoi"):
             if q(c, .5) is not None: e.out.append(f"    {c:<13} trung vị {q(c, .5):>6}   p95 {q(c, .95):>6}   lượt cuối {[round(r[c]) if r.get(c) is not None else None for r in rows[-3:]]}")
-        e.out.append(f"    phần do webstt thêm vào (tổng - {FINAL[name]}ms của trang): trung vị {q('tong_ngoai', .5) - FINAL[name]}")
+        e.out.append(f"    phần do Voice bridge thêm vào (tổng - {FINAL[name]}ms của trang): trung vị {q('tong_ngoai', .5) - FINAL[name]}")
         e.out.append(f"TOM {'cũ ' if e.src != SRC else 'mới'} {name:<8} đủ chữ {sum(r['ok'] for r in rows)}/{len(rows)} | sai {sum(r['sai'] for r in rows)}/{sum(r['n'] for r in rows)} từ | hụt {sum(r['hut'] for r in rows)} | từ nói xong tới có chữ: " + "  ".join(f"{t} {q('tong_ngoai', .5, [r for r in rows if r['k'] == i])}" for i, t in enumerate(["ngắn", "dài", "dài+nghỉ"])) + f"  tất cả {q('tong_ngoai', .5)}/{q('tong_ngoai', .95)}" + f" | mất đầu/cuối xấu nhất {min(r['dau'] for r in rows if r['dau'] is not None)}/{min(r['cuoi'] for r in rows if r['cuoi'] is not None)}")
         e.bad += sum(not r["ok"] for r in rows)
     return g

@@ -2,6 +2,7 @@
    (12/16, 13/20, 15/22, 17/24, 22/28): ở màn hình tỉ lệ 1, số lẻ làm chữ và nét biểu tượng bị nhòe. */
 :root {
   color-scheme: light dark;
+  scrollbar-width: thin; /* thanh cuộn mặc định của WebView2 to và chiếm chỗ */
   --bg: light-dark(#f4f5f7, #111317);
   --surface: light-dark(#ffffff, #1b1e24);
   --soft: light-dark(#eceef2, #282d36);

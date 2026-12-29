@@ -281,7 +281,7 @@ fn try_browser(desk: &Arc<dyn Desktop>, browser: &Browser, port: u16, told: &Tol
     .into();
     let name = format!("{:?}", browser.id).to_lowercase();
     let open_as = |page: &str, needs_frames: bool| {
-        let url = format!("http://{page}:{port}/new#webstt=ma");
+        let url = format!("http://{page}:{port}/new#voice-bridge=ma");
         let (opened, away) = away_while(desk, || {
             desk.open_chat(&ChatWindow {
                 url: &url,

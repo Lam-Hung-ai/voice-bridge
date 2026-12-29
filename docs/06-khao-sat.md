@@ -1,6 +1,6 @@
 # Khảo sát trước khi xây dựng
 
-Bốn dự án mã nguồn mở được đọc mã ngày 25/12/2026, **chưa chạy thử dự án nào**. Mục đích của tài liệu: biết ai đã làm gì, mượn được gì, và vì sao webstt không xây trên chúng.
+Bốn dự án mã nguồn mở được đọc mã ngày 25/12/2026, **chưa chạy thử dự án nào**. Mục đích của tài liệu: biết ai đã làm gì, mượn được gì, và vì sao Voice bridge không xây trên chúng.
 
 ## 1. So sánh
 
@@ -23,7 +23,7 @@ Bốn dự án mã nguồn mở được đọc mã ngày 25/12/2026, **chưa ch
 - **gpt-transcription**: endpoint `POST /backend-api/transcribe`, multipart `audio/webm;codecs=opus`. Lưu token và cookie dạng rõ.
 - **chatgpt-web-voice**: là hội thoại, mô hình sẽ trả lời. Mặc định **tắt kiểm tra chứng chỉ TLS** trong khi gửi token.
 
-MicPipe là GPLv3 và gpt-transcription không có giấy phép: chỉ tham khảo ý tưởng, **không chép mã**. webstt được viết mới.
+MicPipe là GPLv3 và gpt-transcription không có giấy phép: chỉ tham khảo ý tưởng, **không chép mã**. Voice bridge được viết mới.
 
 **Tham khảo thêm (chỉ xem lướt, không có phần micro):** [MCP-SuperAssistant](https://github.com/srbhptl39/MCP-SuperAssistant) (MIT) có adapter cho hơn mười web chat và selector tải từ xa. [MultAI](https://github.com/Arvid-pku/MultAI) mỗi trang khoảng 90–130 dòng trên một runtime chung, nhưng gỡ header CSP để nhúng iframe, không nên theo.
 

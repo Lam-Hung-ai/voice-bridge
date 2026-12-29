@@ -8,6 +8,7 @@
   "include": [
     "vite.config.ts",
     "vitest.native.config.ts",
+    "tests/extension/*.ts",
     "tests/guardrails/*.ts",
     "tests/native/*.ts"
   ]

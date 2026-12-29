@@ -247,7 +247,7 @@ async fn a_browser_without_the_extension_is_named_and_works_once_it_is_installed
         assert_eq!(b.windows.log().len(), 1, "không mở thêm cửa sổ vô ích");
 
         let conn = engine.connected(unbounded_channel().0);
-        let installed = json!({"type": "tabs", "tabs": [], "version": "1", "protocol": 2});
+        let installed = json!({"type": "tabs", "tabs": [], "version": "1", "protocol": 3});
         engine.on_message(conn, crate::turn::object(installed));
         b.until(|s| Bench::status_of(s, CLAUDE) == Some(SourceStatus::Opening))
             .await;
@@ -379,6 +379,219 @@ async fn pages_open_for_too_long_are_reloaded_one_at_a_time_when_nobody_is_speak
         assert_eq!(reloads(), 0, "đang nói");
         b.tell(UserEvent::Cancel { at: Instant::now() });
         b.microphone_closes().await;
+    })
+    .await;
+}
+
+/// Quyền micro chỉ được cấp cho cửa sổ đã khớp mã; trang bị chặn thì nói ra ngay lúc nhấn phím; đổi nguồn thì tiện ích được biết để
+/// trả lại quyền.
+#[tokio::test]
+async fn the_microphone_is_allowed_only_for_our_own_window_and_a_block_is_shown() {
+    with_sources(&[CLAUDE], async |b| {
+        let engine = b.engine();
+        engine.open_missing().await;
+        let (to_page, mut asked) = unbounded_channel::<String>();
+        let conn = engine.connected(to_page);
+        let answer = |m: Value| engine.on_message(conn, crate::turn::object(m));
+        let token = engine.pair(CLAUDE);
+        answer(page_tabs(CLAUDE, &token));
+        let mut heard = move || std::iter::from_fn(|| asked.try_recv().ok()).collect::<String>();
+        let _ = heard();
+
+        let mut stranger = page_info(CLAUDE, "mã lạ", true);
+        stranger["mic"] = json!("prompt");
+        answer(stranger);
+        assert!(!heard().contains("allowMicrophone"), "cửa sổ lạ");
+
+        let mut ours = page_info(CLAUDE, &token, true);
+        ours["mic"] = json!("prompt");
+        answer(ours.clone());
+        assert!(heard().contains("allowMicrophone"));
+
+        ours["mic"] = json!("denied");
+        answer(ours);
+        engine.age_openings();
+        b.until(|s| Bench::status_of(s, CLAUDE) == Some(SourceStatus::MicrophoneBlocked))
+            .await;
+        assert!(
+            heard().contains("allowMicrophone"),
+            "chỉ tiện ích biết ai chặn: người dùng, hay Chrome vì hộp thoại bị bỏ qua"
+        );
+        b.press();
+        b.overlay(Overlay::Failed {
+            code: "PAGE_MICROPHONE_BLOCKED".into(),
+            can_retry: false,
+        })
+        .await;
+        b.release();
+        assert_eq!(open_now(), 0, "không mở micro");
+
+        let pages = b.engine().chosen_pages();
+        engine.choose_sources(pages).await;
+        assert!(heard().contains("microphoneSites"));
+    })
+    .await;
+}
+
+/// Trang bị chặn micro không được thử khi còn trang khác: nó chắc chắn hỏng, lại che mất lý do hỏng thật.
+#[tokio::test]
+async fn a_page_without_the_microphone_is_skipped_while_another_works() {
+    with_sources(&[CLAUDE, GROK], async |b| {
+        let engine = b.engine();
+        engine.open_missing().await;
+        let (to_page, mut asked) = unbounded_channel::<String>();
+        let conn = engine.connected(to_page);
+        let token = engine.pair(CLAUDE);
+        let mut blocked = page_info(CLAUDE, &token, true);
+        blocked["mic"] = json!("denied");
+        for m in [page_tabs(CLAUDE, &token), blocked] {
+            engine.on_message(conn, crate::turn::object(m));
+        }
+        let grok_fails = chat_page(&engine, GROK);
+        b.speak().await;
+        b.words_were(Place::Pasted).await;
+
+        grok_fails.set(true);
+        ms(200).await; // nhả rồi nhấn trong 150 ms là một cú chạm
+        b.speak().await;
+        b.overlay(Overlay::Failed {
+            code: "PAGE_NOT_READY".into(),
+            can_retry: true,
+        })
+        .await;
+        while let Ok(m) = asked.try_recv() {
+            assert!(!m.contains("begin"), "đã thử trang bị chặn");
+        }
+    })
+    .await;
+}
+
+/// Hỏng vì thiếu quyền thì có quyền là dùng lại được ngay, không bị tránh thêm mười phút.
+#[tokio::test]
+async fn a_page_is_trusted_again_as_soon_as_it_gets_the_microphone() {
+    with_sources(&[CLAUDE], async |b| {
+        let engine = b.engine();
+        engine.open_missing().await;
+        chat_page(&engine, CLAUDE).set(true);
+        b.speak().await;
+        b.until(|s| Bench::status_of(s, CLAUDE) == Some(SourceStatus::Failing))
+            .await;
+        let conn = engine.connected(unbounded_channel().0);
+        let token = engine.pair(CLAUDE);
+        for (mic, status) in [
+            ("granted", SourceStatus::Failing), // không phải do quyền
+            ("prompt", SourceStatus::Failing),
+            ("granted", SourceStatus::Ready),
+        ] {
+            let mut info = page_info(CLAUDE, &token, true);
+            info["mic"] = json!(mic);
+            engine.on_message(conn, crate::turn::object(info));
+            b.until(|s| Bench::status_of(s, CLAUDE) == Some(status))
+                .await;
+        }
+    })
+    .await;
+}
+
+/// "Cho phép micro" xong khi trang báo đã có quyền. Trình duyệt không cho, hay trang đang đóng, thì phải nói ra.
+#[tokio::test]
+async fn the_user_can_allow_a_blocked_microphone_from_the_app() {
+    with_sources(&[CLAUDE], async |b| {
+        let engine = b.engine();
+        engine.open_missing().await;
+        let unblock = || {
+            let request = json!({"op": "unblockMicrophone", "site": "claude"});
+            engine.command(crate::turn::object(request))
+        };
+        assert_eq!(unblock().await.unwrap_err().code, ErrorCode::NoChatPage);
+
+        let (to_page, mut asked) = unbounded_channel::<String>();
+        let conn = engine.connected(to_page);
+        let token = engine.pair(CLAUDE);
+        let report = |microphone: &str| {
+            let mut info = page_info(CLAUDE, &token, true);
+            info["mic"] = json!(microphone);
+            engine.on_message(conn, crate::turn::object(info));
+        };
+        report("denied");
+        let refused = unblock().await.unwrap_err();
+        assert_eq!(refused.code, ErrorCode::PageMicrophoneBlocked);
+        let by_user = std::iter::from_fn(|| asked.try_recv().ok()).filter(|m| m.contains("byUser"));
+        assert_eq!(by_user.count(), 1, "chỉ khi người dùng bấm");
+
+        let browser_agrees = async {
+            ms(300).await;
+            report("granted");
+        };
+        let (allowed, ()) = tokio::join!(unblock(), browser_agrees);
+        allowed.unwrap();
+    })
+    .await;
+}
+
+/// Thôi dùng một trang: tiện ích trả lại quyền, trang kịp báo "prompt" trước khi đóng, và không được cấp lại. Dùng lại thì cấp lại.
+#[tokio::test]
+async fn a_page_the_user_stopped_using_does_not_get_the_microphone_back() {
+    with_sources(&[CLAUDE, GROK], async |b| {
+        let engine = b.engine();
+        engine.open_missing().await;
+        let (to_page, mut asked) = unbounded_channel::<String>();
+        let conn = engine.connected(to_page);
+        let mut heard = move || std::iter::from_fn(|| asked.try_recv().ok()).collect::<Vec<_>>();
+        let report = |host: &str, microphone: &str| {
+            let token = engine.pair(host);
+            let mut info = page_info(host, &token, true);
+            info["mic"] = json!(microphone);
+            engine.on_message(conn, crate::turn::object(info));
+        };
+        report(CLAUDE, "granted");
+        report(GROK, "granted");
+        let both = engine.chosen_pages();
+        let claude: Vec<_> = both
+            .iter()
+            .filter(|p| p.host() == CLAUDE)
+            .cloned()
+            .collect();
+        let _ = heard();
+
+        engine.choose_sources(claude).await;
+        report(GROK, "prompt");
+        report(CLAUDE, "granted");
+        let told = heard();
+        let sites = |m: &&String| m.contains("microphoneSites");
+        assert!(told.iter().filter(sites).count() >= 2);
+        assert!(
+            told.iter().filter(sites).all(|m| !m.contains(GROK)),
+            "{told:?}"
+        );
+        assert!(
+            !told.iter().any(|m| m.contains("allowMicrophone")),
+            "{told:?}"
+        );
+
+        engine.choose_sources(both).await;
+        report(GROK, "prompt");
+        assert!(heard().iter().any(|m| m.contains("allowMicrophone")));
+    })
+    .await;
+}
+
+/// Trang mở bằng dòng lệnh, không nằm trong danh sách đã chọn, vẫn đang dùng: báo thiếu nó thì tiện ích trả lại quyền, trang xin lại,
+/// và cứ thế lặp mãi.
+#[tokio::test]
+async fn a_page_opened_by_hand_keeps_the_microphone_while_it_is_open() {
+    with_sources(&[CLAUDE], async |b| {
+        let engine = b.engine();
+        let (to_page, mut asked) = unbounded_channel::<String>();
+        let conn = engine.connected(to_page);
+        let token = engine.pair(GROK);
+        let mut info = page_info(GROK, &token, true);
+        info["mic"] = json!("prompt");
+        engine.on_message(conn, crate::turn::object(info));
+        let told: Vec<_> = std::iter::from_fn(|| asked.try_recv().ok()).collect();
+        assert!(told.iter().any(|m| m.contains("allowMicrophone")));
+        let sites = told.iter().find(|m| m.contains("microphoneSites"));
+        assert!(sites.unwrap().contains(GROK), "{told:?}");
     })
     .await;
 }

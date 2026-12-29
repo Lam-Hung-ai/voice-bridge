@@ -1,6 +1,7 @@
 # Prettier chỉ quản phần ứng dụng desktop; server, extension và tài liệu có cách viết riêng.
 *.md
 docs/
+.claude/
 ext/
 test/
 dist/

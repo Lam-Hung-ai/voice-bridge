@@ -86,7 +86,7 @@ impl UserDesktop for Hyprland {
         let file = beside(&endpoint(), ".nid");
         let old = std::fs::read_to_string(&file).unwrap_or_default();
         let time = millis.to_string();
-        let mut args = vec!["-a", "webstt", "-p", "-t", &time];
+        let mut args = vec!["-a", "voice-bridge", "-p", "-t", &time];
         if !old.trim().is_empty() {
             args.extend(["-r", old.trim()]);
         }

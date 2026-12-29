@@ -51,14 +51,16 @@ impl Config {
     pub fn from_env() -> Self {
         Self {
             endpoint: endpoint(),
-            port: var("WEBSTT_PORT")
+            port: var("VOICE_BRIDGE_PORT")
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(8766),
             origin: format!("chrome-extension://{EXTENSION_ID}"),
             stats: stats_file(),
-            extension_dir: var("WEBSTT_EXT").map(PathBuf::from),
-            tail_frames: var("WEBSTT_TAIL").and_then(|v| v.parse().ok()).unwrap_or(2),
-            trail_ms: var("WEBSTT_TRAIL").and_then(|v| v.parse().ok()),
+            extension_dir: var("VOICE_BRIDGE_EXT").map(PathBuf::from),
+            tail_frames: var("VOICE_BRIDGE_TAIL")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(2),
+            trail_ms: var("VOICE_BRIDGE_TRAIL").and_then(|v| v.parse().ok()),
             settings_file: settings_file(),
             talk_key: None,
             microphone: None,
@@ -162,7 +164,7 @@ pub fn beside(path: &Path, suffix: &str) -> PathBuf {
 
 /// Nơi dòng lệnh và giao diện gặp engine: tệp socket, hoặc named pipe trên Windows.
 pub fn endpoint() -> PathBuf {
-    endpoint_from(var("WEBSTT_SOCK"), var("XDG_RUNTIME_DIR"))
+    endpoint_from(var("VOICE_BRIDGE_SOCK"), var("XDG_RUNTIME_DIR"))
 }
 
 fn endpoint_from(chosen: Option<String>, runtime_dir: Option<String>) -> PathBuf {
@@ -174,10 +176,10 @@ fn endpoint_from(chosen: Option<String>, runtime_dir: Option<String>) -> PathBuf
     }
     runtime_dir
         .map_or_else(private_dir, PathBuf::from)
-        .join("webstt.sock")
+        .join("voice-bridge.sock")
 }
 
-/// Thư mục chỉ người dùng này ghi được, giống `webstt.py`. Không lùi về `/tmp`: ở đó người dùng khác dựng sẵn được socket giả.
+/// Thư mục chỉ người dùng này ghi được, giống `voice_bridge.py`. Không lùi về `/tmp`: ở đó người dùng khác dựng sẵn được socket giả.
 #[cfg(target_os = "linux")]
 fn private_dir() -> PathBuf {
     use std::os::unix::fs::MetadataExt;
@@ -195,7 +197,7 @@ fn private_dir() -> PathBuf {
 
 /// Số đo và bản sao lưu ô nhập.
 pub fn stats_file() -> PathBuf {
-    var("WEBSTT_STATS").map_or_else(|| state_dir().join(STATS), PathBuf::from)
+    var("VOICE_BRIDGE_STATS").map_or_else(|| state_dir().join(STATS), PathBuf::from)
 }
 
 /// Nhật ký của ứng dụng desktop. `vbctl` thì in thẳng ra màn hình.
@@ -269,19 +271,19 @@ fn move_files(from: &Path, to: &Path) -> std::io::Result<()> {
 pub fn browser() -> (Launch, String) {
     let found = || browsers::installed().first().map(Launch::from);
     let usual = || Launch::parse("google-chrome-stable");
-    let chosen = var("WEBSTT_BROWSER").map(|command| Launch::parse(&command));
+    let chosen = var("VOICE_BRIDGE_BROWSER").map(|command| Launch::parse(&command));
     (
         chosen.or_else(found).unwrap_or_else(usual),
-        var("WEBSTT_PROFILE").unwrap_or_else(|| DEFAULT_PROFILE.into()),
+        var("VOICE_BRIDGE_PROFILE").unwrap_or_else(|| DEFAULT_PROFILE.into()),
     )
 }
 
 pub fn keep_visible() -> bool {
-    var("WEBSTT_VISIBLE").is_some()
+    var("VOICE_BRIDGE_VISIBLE").is_some()
 }
 
 pub fn suffix() -> String {
-    env::var("WEBSTT_SUFFIX").unwrap_or_else(|_| " ".into())
+    env::var("VOICE_BRIDGE_SUFFIX").unwrap_or_else(|_| " ".into())
 }
 
 #[cfg(test)]
@@ -320,12 +322,12 @@ mod tests {
     #[test]
     fn socket_never_falls_back_to_a_shared_directory() {
         let me = std::fs::metadata("/proc/self").unwrap().uid();
-        let own = format!("/run/user/{me}/webstt.sock");
+        let own = format!("/run/user/{me}/voice-bridge.sock");
         let some = |s: &str| Some(s.to_owned());
         assert_eq!(endpoint_from(None, None), PathBuf::from(own));
         assert_eq!(
             endpoint_from(None, some("/run/x")),
-            PathBuf::from("/run/x/webstt.sock")
+            PathBuf::from("/run/x/voice-bridge.sock")
         );
         assert_eq!(endpoint_from(some("/a/s"), None), PathBuf::from("/a/s"));
         assert_eq!(Config::from_env().endpoint, endpoint());

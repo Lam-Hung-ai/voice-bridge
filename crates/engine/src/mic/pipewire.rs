@@ -154,7 +154,7 @@ fn plugged(sources: &[Value]) -> Vec<Microphone> {
             name: name.unwrap_or(id).to_owned(),
         })
     });
-    let ours = |m: &Microphone| m.id == "webstt" || m.id.ends_with(".monitor");
+    let ours = |m: &Microphone| m.id == "voice-bridge" || m.id.ends_with(".monitor");
     named.filter(|m| !ours(m)).collect()
 }
 
@@ -184,7 +184,7 @@ mod tests {
     fn only_a_real_plugged_in_microphone_is_chosen() {
         let port = |a: &str| json!([{ "availability": a }]);
         let all = [
-            json!({"name": "webstt"}),
+            json!({"name": "voice-bridge"}),
             json!({"name": "loa.monitor"}),
             json!({"name": "tai nghe", "ports": port("not available")}),
             json!({"name": "gắn trong", "ports": port("availability unknown")}),
@@ -195,13 +195,16 @@ mod tests {
         assert_eq!(names, ["gắn trong", "Micro USB"]);
         let used = |chosen, default| choose(&usable, chosen, default).map(|m| m.id.as_str());
         assert_eq!(used(None, "usb"), Some("usb"));
-        for useless in ["webstt", "loa.monitor", "tai nghe", ""] {
+        for useless in ["voice-bridge", "loa.monitor", "tai nghe", ""] {
             assert_eq!(used(None, useless), Some("gắn trong"));
         }
         assert_eq!(used(Some("gắn trong"), "usb"), Some("gắn trong"));
         for gone in ["tai nghe", "loa.monitor", "đã bán"] {
             assert_eq!(used(Some(gone), "usb"), Some("usb"), "{gone}");
         }
-        assert_eq!(choose(&plugged(&all[..3]), Some("usb"), "webstt"), None);
+        assert_eq!(
+            choose(&plugged(&all[..3]), Some("usb"), "voice-bridge"),
+            None
+        );
     }
 }

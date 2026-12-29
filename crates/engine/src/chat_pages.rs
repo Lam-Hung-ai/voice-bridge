@@ -109,7 +109,7 @@ impl ChatPages {
         self.run(move |this| {
             let host = page.host().to_owned();
             let token = new_token()?;
-            let url = format!("{}#webstt={token}", page.url);
+            let url = format!("{}#voice-bridge={token}", page.url);
             // Ghi mã trước khi mở: trang có thể nối về trước cả lúc ta thấy cửa sổ của nó.
             this.remember(&host, WindowId::new(), token.clone())?;
             let opened = this.windows.open_chat(&ChatWindow {
@@ -305,7 +305,7 @@ fn url_of(site: &str) -> Result<&str, Fail> {
         .ok_or_else(|| Fail::new(ErrorCode::BadCommand, format!("không biết trang {site}")))
 }
 
-/// `http://<tên>.localhost:<cổng>/<đường dẫn>`, giống `url_of` trong `webstt.py`.
+/// `http://<tên>.localhost:<cổng>/<đường dẫn>`, giống `url_of` trong `voice_bridge.py`.
 fn is_test_page(url: &str) -> bool {
     let parts = || {
         let (authority, path) = url.strip_prefix("http://")?.split_once('/')?;

@@ -39,7 +39,7 @@ Trên Omarchy:
 3. Thêm tiện ích vào đúng trình duyệt và tài khoản đó. Tiện ích chưa có trên Chrome Web Store nên phải nạp tay:
    1. Mở `chrome://extensions`, bật **Developer mode** (Chế độ dành cho nhà phát triển). Cứ để bật; tắt đi thì trình duyệt vô hiệu tiện ích.
    2. Bấm **Load unpacked** (Tải tiện ích đã giải nén), chọn `/usr/share/voice-bridge/extension`.
-4. Quay lại Voice bridge. Trang nào ghi **Cần đăng nhập trang này** thì bấm **Đăng nhập**. Trình duyệt hỏi micro thì cho phép.
+4. Quay lại Voice bridge. Trang nào ghi **Cần đăng nhập trang này** thì bấm **Đăng nhập**. Tiện ích tự cho phép micro cho các trang này; trang nào bạn đã chặn thì tự bỏ chặn trong trình duyệt.
 5. Bấm vào ô **Nói thử** ở trang chính, giữ `F9` rồi nói.
 
 Vài câu đầu trên mỗi trang chậm hơn, vì ứng dụng đang học xem trang đó cần bao lâu.
