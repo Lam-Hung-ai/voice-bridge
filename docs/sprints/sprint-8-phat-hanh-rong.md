@@ -29,6 +29,8 @@ Trên từng hệ được công khai: đã thử cài mới, nâng cấp và g�
 | Ngày | Việc | Mã |
 |---|---|---|
 | 28/12/2026 | `release.yml` dựng bộ cài Windows x64, ARM64 và `.dmg` universal, thử trên bốn máy sạch của CI. Thay cho `preview.yml`. Chưa ai dùng trên máy thật | S8-WIN-01 |
+| 29/12/2026 | Bản Windows đã được chủ dự án dùng thật trên Windows 11 (PR #28, S7). Chưa ghi lần nào thử bộ cài trên máy thật | S8-WIN-01 |
+| 29/12/2026 | `v0.1.0` công bố kèm bộ cài Windows x64, ARM64 và `.dmg` universal, chưa ký số | QD-20 |
 
 ## Tổng kết
 Chưa đóng.

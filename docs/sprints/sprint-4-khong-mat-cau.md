@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Trạng thái | Đã gộp vào `main` (PR #13), chờ dùng thử |
+| Trạng thái | Đã gộp vào `main` (PR #13); người dùng xác nhận dùng ổn định trên Omarchy và Windows (29/12/2026). Chưa đóng: còn rà tiêu chí "mất câu", và CI macOS trên `main` chưa chạy được |
 | Phụ thuộc | S2-DOC-01, S2-RUST-08 |
 | Chạy song song với | S3, S5 |
 | Vùng mã | Kho lịch sử trong `crates/engine/` (mới), phần thu và giữ bản thu, `src/features/history/` (mới) |
@@ -54,6 +54,7 @@ Mã dùng chung hoàn toàn; `rusqlite` đóng kèm SQLite. Phần khác nhau ch
 | 27/12/2026 | CI đỏ ba lần vì cùng một kiểu: câu đầu sau khi mở trang bị đứt một từ. Đo trên 24 máy CI rồi giữ đệm dày cho đúng câu đó | S4-RUST-06, L-S2-05 |
 | 27/12/2026 | CI hỏng thêm một câu đầu dù đã đệm 240 ms: trang đứng lâu hơn thế. Không đệm dày hơn được, nên phát lại câu đó một lần từ bản thu | S4-RUST-06, L-S2-05 |
 | 27/12/2026 | Nhóm `history` trên CI hỏng 10/32 lần ở đúng một từ. Cho bài thử nghe thẳng bản thu trên đĩa thì thấy lỗ đã có sẵn: PipeWire khựng khi Chrome đang giữ micro mà bị giết. Engine lưu đúng; sửa phép so của bài thử | S4-RUST-01 |
+| 29/12/2026 | Người dùng xác nhận dùng ổn định trên Omarchy và Windows (29/12/2026) | |
 
 ## Tổng kết
 Chưa đóng.

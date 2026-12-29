@@ -52,7 +52,7 @@ Tức là đỡ nhiều nhưng **không dứt điểm**, nên Gemini chỉ làm 
 | Phím thật từ Hyprland vào nút đang focus | Được | Không | **Có** | **Có** |
 
 - `AudioContext` bị khóa tới khi có thao tác thật, **trừ khi trang đang thu micro thật của Chrome** (micro ảo PipeWire cũng tính). Đo lại 26/12/2026 trên Chromium, không cờ autoplay, không thao tác: micro ảo chạy được ngay, track tự tạo thì bị khóa. Mã Chromium (`AutoplayPolicy::IsDocumentAllowedToPlay`) cũng ghi vậy. Bản trước của tài liệu này ghi "vẫn bị khóa kể cả khi micro đã mở"; chưa rõ lần đó đo trong điều kiện nào.
-- **Cách mở khóa đang dùng:** mở kèm một micro thật. Trên cửa sổ mới tinh của Claude, ChatGPT, Gemini, `hasBeenActive` là `false` từ đầu tới cuối mà vẫn đạt 15/15 lượt (Chrome 159, Linux). Windows và macOS chưa thử.
+- **Cách mở khóa đang dùng:** mở kèm một micro thật. Trên cửa sổ mới tinh của Claude, ChatGPT, Gemini, `hasBeenActive` là `false` từ đầu tới cuối mà vẫn đạt 15/15 lượt (Chrome 159, Linux). Windows 11 dùng thật ổn (29/12/2026), chưa đếm theo lượt; macOS chưa thử.
 - Trang tự tải lại thì Chrome **giữ** trạng thái đã có thao tác. Muốn thử phần khóa phải mở cửa sổ mới, tải lại là chưa đủ.
 - Cú bấm qua API trợ năng được Chromium tính là thao tác thật (`AXObject::OnNativeClickAction`). Mới đọc mã, **chưa thử**. Cửa sổ `--app` không được miễn khóa, chỉ ứng dụng web đã cài mới được.
 - Chrome không tính `Shift` là thao tác của người dùng. `F24` thì có, và vô hại.

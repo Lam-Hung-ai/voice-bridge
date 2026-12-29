@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Trạng thái | Đã gộp vào `main` (PR #20), chờ S6-QA-05 |
+| Trạng thái | Đã gộp vào `main` (PR #20); đã công bố `v0.1.0` (29/12/2026); người dùng xác nhận dùng ổn định trên Omarchy; chờ S6-QA-05 |
 | Phụ thuộc | S3, S4, S5 đã đóng; extension được Store duyệt (S1) |
 | Chạy song song với | S7 |
 | Vùng mã | `.github/workflows/`, phần gói cài của `src-tauri/tauri.conf.json`, tài liệu cho người dùng |
@@ -19,7 +19,7 @@ Người lạ tự cài và nói được trong 5 phút, rồi **công khai cho 
 | Mã | Việc | Nghiệm thu | Trạng thái |
 |---|---|---|---|
 | S6-OPS-01 | Gói cài cho Arch | Cài và gỡ bằng `pacman` | ☑ |
-| S6-OPS-02 | CI dựng gói từ đúng commit phát hành, kèm mã kiểm tra tệp (L-24) | Không dựng tay trên máy ai | ☑ Chưa đẩy thẻ phát hành nào nên bước tạo bản nháp chưa chạy lần nào |
+| S6-OPS-02 | CI dựng gói từ đúng commit phát hành, kèm mã kiểm tra tệp (L-24) | Không dựng tay trên máy ai | ☑ Thẻ `v0.1.0` (29/12/2026) đã tạo được bản nháp; chủ dự án cho công bố cùng ngày |
 | S6-QA-01 | Thử tự động trên cửa sổ thật. Phần điều khiển chỉ có trong bản thử (L-24) | Bản phát hành không chứa nó | ☑ `pnpm test:native`. Không dùng WebdriverIO, xem [09](../09-khung-ung-dung-desktop.md), mục 7 |
 | S6-APP-01 | Báo có bản mới: mỗi ngày hỏi GitHub một lần, tắt được, không gửi gì về người dùng (L-25) | Mất mạng thì im lặng | ☑ |
 | S6-APP-02 | Nút "Báo lỗi": gom phiên bản, tình trạng nguồn, nhật ký; cho xem trước rồi mới gửi | Không có nội dung nói, tên hay email tài khoản | ☑ |
@@ -42,7 +42,7 @@ Rà ngày 27/12/2026, theo [hướng dẫn Tauri](../TAURI2_PRODUCTION_ENGINEERI
 | Không có công cụ thử, giao diện giả trong bản phát hành | Có. Trình điều khiển nằm ngoài ứng dụng. WebKit chỉ cho lái khi biến `TAURI_WEBVIEW_AUTOMATION` được đặt lúc mở |
 | Chuyển dữ liệu cũ, khôi phục | Có bài thử cho lịch sử và cài đặt. **Chưa** thử nâng cấp từ một bản đã công khai, vì chưa có bản nào |
 | Hỏng mạng, hủy giữa chừng, thử lại | Có, `cargo e2e` |
-| Lỗ hổng đã biết đều có quyết định | Một ngoại lệ trong `deny.toml` (RUSTSEC-2026-0724, ảnh hưởng nhỏ). **Cần chủ dự án đồng ý** |
+| Lỗ hổng đã biết đều có quyết định | Một ngoại lệ trong `deny.toml` (RUSTSEC-2026-0724, ảnh hưởng nhỏ). Chủ dự án đồng ý khi công bố (29/12/2026, QD-20) |
 | Khóa ký | Không áp dụng: chưa có tự cập nhật. Gói có mã SHA-256 và giấy chứng nhận nguồn gốc của GitHub |
 | Phiên bản, mã kiểm tra, nguồn gốc | Có |
 | Riêng tư, nhật ký, cách tìm lỗi | Có, `PRIVACY.md`, nút "Báo lỗi", [03](../03-van-hanh-go-loi.md) |
@@ -61,6 +61,9 @@ Rà ngày 27/12/2026, theo [hướng dẫn Tauri](../TAURI2_PRODUCTION_ENGINEERI
 | 28/12/2026 | Bước cài/gỡ của `release.yml` đỏ: báo "ứng dụng vẫn chạy sau khi gỡ" dù ứng dụng đã tắt. Bài thử đếm nhầm xác tiến trình do các bước trước để lại. Dựng lại được trong container cùng ảnh; sửa xong thì gói cố ý không tắt ứng dụng vẫn bị báo | S6-QA-03, L-S6-01 |
 | 28/12/2026 | Ảnh chụp cho README: giao diện thật chạy trong Chromium với dữ liệu mẫu, để không lộ tài khoản hay câu đã nói | S6-DOC-01 |
 | 28/12/2026 | Dựng gói tại máy bằng `packaging/arch/build.sh` và cài trên máy Omarchy đang dùng: ứng dụng chạy, ba trang chat sẵn sàng. Chưa thử cài đè và gỡ trên máy thật | S6-QA-03 |
+| 29/12/2026 | Người dùng xác nhận dùng ổn định trên Omarchy | |
+| 29/12/2026 | Đẩy thẻ `v0.1.0` (commit `e1d124f`): `release.yml` đạt mọi job, kể cả cài thử trên Ubuntu, Windows, macOS sạch. Bản nháp có đủ bộ cài và `SHA256SUMS` | S6-OPS-02 |
+| 29/12/2026 | Công bố `v0.1.0`; tải được mà không cần đăng nhập | QD-20 |
 
 ## Tổng kết
 Chưa đóng.

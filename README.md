@@ -25,7 +25,8 @@ Voice bridge uses the dictation button of a web chat you are already signed in t
 | System | [Omarchy](https://omarchy.org) 4.6, with Hyprland 0.57. **Other Linux desktops are not supported yet**, except Ubuntu below |
 | Ubuntu 22.04 and newer (GNOME) | **Test build.** It works on clean test machines; nobody has used it on a real computer yet |
 | Browser | Chrome and Chromium 159, Brave 1.101 |
-| Windows (x64, ARM64), macOS (Apple silicon, Intel) | **Test builds.** They work on CI machines; nobody has used them on a real computer yet |
+| Windows (x64, ARM64) | Used on a real Windows 11 x64 computer; ARM64 has only run on CI machines. The installer is not signed |
+| macOS (Apple silicon, Intel) | **Test build.** It works on CI machines; nobody has used it on a real computer yet |
 
 ## Install
 
@@ -53,7 +54,7 @@ The first few sentences on each page are slower, because the app is learning how
 2. **Log out and back in once**, so that GNOME picks up the Voice bridge helper. Then open **Voice bridge**.
 3. Continue with steps 2 to 5 above. Use Google Chrome from its `.deb`; the Chromium snap cannot load the extension.
 
-### Windows and macOS (test builds)
+### Windows and macOS
 
 1. From the [latest release](https://github.com/Lam-Hung-ai/voice-bridge/releases/latest), download the installer for your computer (`…-windows-x64-setup.exe`, `…-windows-arm64-setup.exe` or `…-macos-universal.dmg`) **and** `voice-bridge-extension-….zip`.
 2. Install and open the app. The builds are not signed: on Windows choose **More info → Run anyway**; on macOS use **System Settings → Privacy & Security → Open Anyway**, and allow **Microphone** and **Accessibility**.

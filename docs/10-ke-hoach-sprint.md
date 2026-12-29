@@ -10,15 +10,15 @@ Tệp này là bản tổng quan. Việc cụ thể ở [`sprints/`](sprints/), 
 
 | Sprint | Kết quả bạn thấy | Phụ thuộc | Trạng thái |
 |---|---|---|---|
-| [**S0** Chốt âm thanh](sprints/sprint-0-chot-am-thanh.md) | Một cách đưa âm thanh cho mọi hệ điều hành | | Chờ Q-01 |
-| [**S1** Lõi Rust](sprints/sprint-1-loi-rust.md) | F9 chạy bằng Rust. Extension đã nộp Store | S0 | Đang làm |
-| [**S2** Ứng dụng tự chạy](sprints/sprint-2-ung-dung-tu-chay.md) | Mở ứng dụng là nói được, không cần tmux | Lõi của S1 | Đang làm: đã vào `main`, chờ dùng thử một ngày |
-| [**S3** Phím và khung nổi](sprints/sprint-3-phim-va-khung-noi.md) | Giữ để nói, chạm hai lần để rảnh tay, `Esc` để hủy, khung sóng âm | Hợp đồng chung của S2 | Đã gộp vào `main`, chờ dùng thử một ngày |
-| [**S4** Không mất câu](sprints/sprint-4-khong-mat-cau.md) | Lịch sử, thử lại, khôi phục sau khi tắt đột ngột | Hợp đồng chung của S2 | Đã gộp vào `main`, chờ dùng thử |
-| [**S5** Nguồn và cài đặt](sprints/sprint-5-nguon-va-cai-dat.md) | Chọn trình duyệt và tài khoản, đổi phím, đổi ngôn ngữ | Hợp đồng chung của S2 | Đã gộp vào `main`, chờ thử trang thật đã đăng nhập |
-| [**S6** Phát hành bản Linux](sprints/sprint-6-phat-hanh-linux.md) | Người lạ tự cài và nói được trong 5 phút. **Công khai cho Omarchy** | S3, S4, S5, Store duyệt | Đã gộp vào `main`, chờ người lạ cài thử |
-| [**S7** Windows, macOS](sprints/sprint-7-windows-va-macos.md) | Chạy thật trên hai hệ này | S2 tới S5, có máy | Trên máy CI đã đạt cả đường ống; còn lại chờ máy thật |
-| [**S8** Phát hành rộng](sprints/sprint-8-phat-hanh-rong.md) | **Công khai bản Windows, macOS**, tự cập nhật | S6, S7 | Đã có bộ cài Windows, macOS (bản thử); tự cập nhật, ký số để sau |
+| [**S0** Chốt âm thanh](sprints/sprint-0-chot-am-thanh.md) | Một cách đưa âm thanh cho mọi hệ điều hành | | Đã đóng 29/12/2026 |
+| [**S1** Lõi Rust](sprints/sprint-1-loi-rust.md) | F9 chạy bằng Rust. Extension đã nộp Store | S0 | Đang làm: còn Chrome Web Store |
+| [**S2** Ứng dụng tự chạy](sprints/sprint-2-ung-dung-tu-chay.md) | Mở ứng dụng là nói được, không cần tmux | Lõi của S1 | Đã vào `main`, dùng ổn; chờ đủ tiêu chí để đóng |
+| [**S3** Phím và khung nổi](sprints/sprint-3-phim-va-khung-noi.md) | Giữ để nói, chạm hai lần để rảnh tay, `Esc` để hủy, khung sóng âm | Hợp đồng chung của S2 | Đã vào `main`, dùng ổn; chờ đủ tiêu chí để đóng |
+| [**S4** Không mất câu](sprints/sprint-4-khong-mat-cau.md) | Lịch sử, thử lại, khôi phục sau khi tắt đột ngột | Hợp đồng chung của S2 | Đã vào `main`, dùng ổn; chờ đủ tiêu chí để đóng |
+| [**S5** Nguồn và cài đặt](sprints/sprint-5-nguon-va-cai-dat.md) | Chọn trình duyệt và tài khoản, đổi phím, đổi ngôn ngữ | Hợp đồng chung của S2 | Đã vào `main`, dùng ổn; chờ ghi đủ 5 lượt mỗi trang |
+| [**S6** Phát hành bản Linux](sprints/sprint-6-phat-hanh-linux.md) | Người lạ tự cài và nói được trong 5 phút. **Công khai cho Omarchy** | S3, S4, S5, Store duyệt | Đã công bố `v0.1.0`; chờ người lạ cài thử |
+| [**S7** Windows, macOS](sprints/sprint-7-windows-va-macos.md) | Chạy thật trên hai hệ này | S2 tới S5, có máy | Windows 11 đã dùng thật, ổn định; macOS chờ máy |
+| [**S8** Phát hành rộng](sprints/sprint-8-phat-hanh-rong.md) | **Công khai bản Windows, macOS**, tự cập nhật | S6, S7 | `v0.1.0` có bộ cài Windows, macOS (chưa ký số); tự cập nhật, ký số để sau |
 | [**S9** Ubuntu GNOME](sprints/sprint-9-ubuntu-gnome.md) | Cài `.deb` là nói được trên Ubuntu 22.04 trở lên | S2 tới S5 | Đạt trên máy sạch trong container; chờ máy thật |
 
 ```mermaid
@@ -56,7 +56,7 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 
 ## 3. Ba hệ điều hành
 
-Ứng dụng làm cho **Linux, Windows và macOS** (QD-06). Hiện chỉ có máy Linux, nên:
+Ứng dụng làm cho **Linux, Windows và macOS** (QD-06). Có máy Omarchy và Windows 11, chưa có máy Mac, nên:
 - **Mã viết cho cả ba ngay trong từng sprint**, không để Windows, macOS lại sau. Logic nằm ở `crates/core`; phần riêng từng hệ nằm sau hai lớp mỏng `Desktop` và `Mic`. Không thêm `cfg(target_os)` ở chỗ khác, trừ `config.rs`.
 - Hệ nào chưa làm được một việc thì báo "chưa hỗ trợ", không im lặng.
 - Linux phải chạy thật mới được coi là xong. Windows, macOS: biên dịch, lint và bài thử đơn vị đạt là đủ để đóng S2 tới S5; chạy thật là việc của S7.
@@ -64,17 +64,19 @@ Việc có thể làm đổi kế hoạch: RR-01 (Store), RR-02 (cửa sổ ẩn
 
 | Phần | Linux (Omarchy) | Ubuntu (GNOME) | Windows | macOS |
 |---|---|---|---|---|
-| Thu micro | Đạt | Qua bài thử | Qua bài thử | Qua bài thử |
-| Nói chuyện giữa ứng dụng và engine | Đạt | Qua bài thử | Qua bài thử | Qua bài thử |
-| Vỏ Tauri | Qua bài thử | Qua bài thử | Qua bài thử | Qua bài thử |
-| Mở và ẩn cửa sổ chat | Đạt | Qua bài thử | Qua bài thử, trình duyệt thật | Qua bài thử, trình duyệt thật |
-| Cả đường ống (trên Windows, macOS: tệp âm thanh thay micro, trang giả) | Đạt | Qua bài thử | Qua bài thử, trình duyệt thật | Qua bài thử, trình duyệt thật |
-| Dán chữ | Đạt | Qua bài thử | Qua bài thử | Qua bài thử |
-| Phím | Qua bài thử | Qua bài thử | Qua bài thử | Qua bài thử |
-| Khung nổi, khay | Qua bài thử | Khung báo của tiện ích, chưa xem bằng mắt | Qua bài thử | Qua bài thử |
+| Thu micro | Đạt | Qua bài thử | Đạt | Qua bài thử |
+| Nói chuyện giữa ứng dụng và engine | Đạt | Qua bài thử | Đạt | Qua bài thử |
+| Vỏ Tauri | Đạt | Qua bài thử | Đạt | Qua bài thử |
+| Mở và ẩn cửa sổ chat | Đạt | Qua bài thử | Đạt | Qua bài thử, trình duyệt thật |
+| Cả đường ống (bài thử trên Windows, macOS: tệp âm thanh thay micro, trang giả) | Đạt | Qua bài thử | Đạt | Qua bài thử, trình duyệt thật |
+| Dán chữ | Đạt | Qua bài thử | Đạt | Qua bài thử |
+| Phím | Đạt | Qua bài thử | Đạt | Qua bài thử |
+| Khung nổi, khay | Khung nổi đạt; khay chưa ghi riêng | Khung báo của tiện ích, chưa xem bằng mắt | Khung nổi đạt; khay chưa ghi riêng | Qua bài thử |
 | Lịch sử | Qua bài thử | Qua bài thử | Qua bài thử | Qua bài thử |
 | Màn hình cài đặt | Qua bài thử | Qua bài thử | Qua bài thử | Qua bài thử |
-| Tìm trình duyệt, profile | Qua bài thử | Qua bài thử | Qua bài thử | Qua bài thử |
+| Tìm trình duyệt, profile | Đạt | Qua bài thử | Đạt | Qua bài thử |
+
+Ô **Đạt** của Omarchy và Windows dựa trên việc người dùng xác nhận dùng ổn định ngày 29/12/2026 (Windows 11); phần nào chưa được xác nhận riêng thì giữ mức cũ.
 
 **Đạt**: đã chạy thật. **Qua bài thử**: bài thử đạt nhưng **chưa ai dùng thật**. Với Windows, macOS đó là biên dịch, lint và bài thử đơn vị trên máy của CI, ô ghi "trình duyệt thật" thì chạy thêm với Chrome và trang giả; với Omarchy là cả đường ống trong một Hyprland riêng, với Ubuntu là trong một GNOME riêng ở container, micro ảo. Sprint nào đổi mức của một ô thì sửa bảng này trong cùng PR.
 

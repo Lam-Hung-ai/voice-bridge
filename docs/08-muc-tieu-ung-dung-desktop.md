@@ -159,7 +159,7 @@ Chín sprint (0 tới 8), tiêu chí kết thúc và việc cần người dùng
 Đã chốt:
 - Tên **Voice bridge**, miễn phí, mã nguồn mở (MIT).
 - **Công khai ngay khi qua tiêu chí ở mục 7** và xong sprint 6, không qua vòng thử kín. Lần mở đầu tiên phải nói rõ rủi ro tài khoản và việc giọng nói được gửi tới trang chat.
-- **Ứng dụng làm cho cả Linux, Windows và macOS** (chốt 27/12/2026). Hiện chưa có máy Windows, macOS để thử, nhưng mã vẫn viết cho cả ba ngay từ đầu; chưa chạy thật thì ghi là chưa thử.
+- **Ứng dụng làm cho cả Linux, Windows và macOS** (chốt 27/12/2026). Windows 11 đã dùng thật từ 28/12/2026, chưa có máy Mac, nhưng mã vẫn viết cho cả ba ngay từ đầu; chưa chạy thật thì ghi là chưa thử.
 - **Công khai bản Linux trước, chỉ hỗ trợ Omarchy** (chốt 27/12/2026), vì mới chạy thử ở đó. Máy Hyprland khác để sau.
 - **Giao diện có tiếng Việt và tiếng Anh** (chốt 27/12/2026).
 - Windows, macOS: người dùng tự thử khi có máy, agent không dựng máy ảo (chốt 27/12/2026).
