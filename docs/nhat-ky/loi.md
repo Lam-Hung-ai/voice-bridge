@@ -112,6 +112,7 @@ L-01 tới L-26 trùng số "vấn đề" trong các bản cũ của kế hoạc
 | Mã | Mức | Lỗi | Bằng chứng, cách lặp lại | Giao cho | Trạng thái |
 |---|---|---|---|---|---|
 | L-S6-01 | Cao | Bài thử cài/gỡ **báo ứng dụng còn chạy dù đã tắt**, nên `release.yml` đỏ và không tạo được bản phát hành | PR #20, commit `e4fbb6f`, job `test`. `pgrep` đếm cả xác `voice-bridge` (trạng thái Z) do `pnpm test:native` để lại, vì PID 1 của container CI không dọn. Lặp lại: chạy `pnpm test:native` rồi `test-lifecycle.sh` trong ảnh Arch của `release.yml`, PID 1 là `tail -f /dev/null` | S6 | Đã sửa (S6) |
+| L-S6-02 | Thấp | `cargo e2e end_signal` hỏng chập chờn trên CI: bước "học, lượt 3" chốt bằng `endSignal` (182 ms) trong khi bài thử đợi `stillText`. Chữ vẫn đủ | 1 lần, job `e2e (end_signal …)` của PR #29 (commit `3dfff85`, ngày 29/12), PR chỉ sửa tài liệu. Lượt 1, 2 đúng như đợi. Theo `ext/page.js` thì phải học đủ 3 lần mới tin tín hiệu, nên có vẻ một lần học được đếm thêm. **Chưa rõ nguyên nhân**, chưa lặp lại trên máy. Trong các lượt CI đỏ gần đây không thấy lần nào giống | S6 | Mới |
 
 ## S7 phát hiện
 
