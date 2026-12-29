@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Trạng thái | Đang làm: xong mã, chờ người dùng thử một ngày |
+| Trạng thái | Đã vào `main`; người dùng xác nhận dùng ổn định trên Omarchy và Windows (29/12/2026). Chưa đóng: còn thử lại L-S3-01 tới L-S3-05, và CI macOS trên `main` chưa chạy được. Cho máy ngủ thật vẫn chưa thử |
 | Phụ thuộc | S2-DOC-01, S2-RUST-07 |
 | Chạy song song với | S4, S5 |
 | Vùng mã | `talk_key.rs`, `shortcut.rs`, `paste.rs` trong `crates/core`; `dictation.rs`, `notifier.rs` và phần phím, clipboard của `crates/engine/src/desktop/`; `crates/native`; `src/features/overlay/`, `src-tauri/src/overlay.rs` |
@@ -38,7 +38,7 @@ Màn hình đổi phím (S5); sprint này chỉ đọc phím từ cài đặt. T
 | Biết máy khóa | Hỏi Hyprland mỗi 0,5 giây khi đang nghe | Hỏi trạng thái phiên, cùng nhịp | Hỏi từ điển phiên, cùng nhịp |
 | Biết máy ngủ | `logind`, xin hoãn tối đa 4 giây | Lúc thức dậy, thấy đồng hồ nhảy | Như Windows |
 
-Cột Windows và macOS **chưa ai chạy thật**: mới biên dịch, lint, và bài thử đơn vị trên máy của CI.
+Cột Windows đã dùng thật trên Windows 11 từ 28/12/2026 ([S7](sprint-7-windows-va-macos.md)). Cột macOS **chưa ai chạy thật**: mới biên dịch, lint, và bài thử đơn vị trên máy của CI.
 
 ## Xong khi
 - Qua tiêu chí "micro" và "dán nhầm" ở [08](../08-muc-tieu-ung-dung-desktop.md), mục 7, trên Linux.
@@ -59,6 +59,7 @@ Cột Windows và macOS **chưa ai chạy thật**: mới biên dịch, lint, v�
 | 27/12/2026 | Bài thử ứng dụng đọc chậm bắt được lỗi của chính cách mượn từ Handy: Chromium dò clipboard trước rồi mới đọc thật | S3-RUST-06, L-S3-01 |
 | 27/12/2026 | Lặp lại được lỗi khung nổi mờ, bằng `WEBKIT_DISABLE_DMABUF_RENDERER=1` | S3-APP-01, L-09 |
 | 27/12/2026 | Bài thử khung nổi bắt được: cú chạm đã bỏ vẫn hiện "Đang chuyển thành chữ"; ứng dụng bị bảo tắt thì không trả phím | S3-APP-01 |
+| 29/12/2026 | Người dùng xác nhận dùng ổn định trên Omarchy và Windows (29/12/2026) | |
 
 ## Tổng kết
 Chưa đóng.

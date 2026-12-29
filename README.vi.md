@@ -25,7 +25,8 @@ Voice bridge dùng nút đọc chính tả của trang chat bạn đã đăng nh
 | Hệ điều hành | [Omarchy](https://omarchy.org) 4.6, Hyprland 0.57. **Chưa hỗ trợ màn hình làm việc Linux khác**, trừ Ubuntu ở dưới |
 | Ubuntu 22.04 trở lên (GNOME) | **Bản thử.** Đã chạy được trên máy thử sạch; chưa ai dùng trên máy thật |
 | Trình duyệt | Chrome và Chromium 159, Brave 1.101 |
-| Windows (x64, ARM64), macOS (Apple Silicon, Intel) | **Bản thử.** Đã chạy được trên máy của CI; chưa ai dùng trên máy thật |
+| Windows (x64, ARM64) | Đã dùng thật trên Windows 11 x64; ARM64 mới chạy trên máy của CI. Bộ cài chưa ký số |
+| macOS (Apple Silicon, Intel) | **Bản thử.** Đã chạy được trên máy của CI; chưa ai dùng trên máy thật |
 
 ## Cài
 
@@ -53,7 +54,7 @@ Vài câu đầu trên mỗi trang chậm hơn, vì ứng dụng đang học xem
 2. **Đăng xuất rồi đăng nhập lại một lần**, để GNOME nhận tiện ích của Voice bridge. Sau đó mở **Voice bridge**.
 3. Làm tiếp các bước 2 tới 5 ở trên. Dùng Google Chrome bản `.deb`; Chromium bản snap không nạp được tiện ích.
 
-### Windows và macOS (bản thử)
+### Windows và macOS
 
 1. Ở [bản mới nhất](https://github.com/Lam-Hung-ai/voice-bridge/releases/latest), tải bộ cài đúng máy bạn (`…-windows-x64-setup.exe`, `…-windows-arm64-setup.exe` hoặc `…-macos-universal.dmg`) **và** `voice-bridge-extension-….zip`.
 2. Cài rồi mở ứng dụng. Bản này chưa ký số: trên Windows bấm **More info → Run anyway**; trên macOS vào **System Settings → Privacy & Security → Open Anyway**, rồi cho quyền **Microphone** và **Accessibility**.

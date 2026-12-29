@@ -1,6 +1,6 @@
 # Thử Voice bridge trên Windows và macOS
 
-Khoảng 30 phút, không cần biết lập trình. **Bản này chưa ai dùng thật trên Windows hay macOS**, nên chỗ nào không chạy chính là điều cần biết. Cứ ghi lại rồi làm bước tiếp theo.
+Khoảng 30 phút, không cần biết lập trình. **Bản Windows mới được dùng thật trên một máy Windows 11; bản macOS chưa ai dùng thật**, nên chỗ nào không chạy chính là điều cần biết. Cứ ghi lại rồi làm bước tiếp theo.
 
 **Trước khi thử:** giọng bạn được gửi tới trang chat bạn chọn, bằng tài khoản của bạn. Đừng nói điều riêng tư trong lúc thử. Bạn cần một máy có micro, có Google Chrome, và đã có tài khoản ở ít nhất một trong Claude, ChatGPT, Gemini, Grok.
 

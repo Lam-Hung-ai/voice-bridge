@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Trạng thái | Đang làm từ 27/12/2026 |
+| Trạng thái | Đã vào `main`; người dùng xác nhận dùng ổn định trên Omarchy và Windows (29/12/2026). Chưa đóng: còn thử lại L-S2-01 tới L-S2-05, và CI macOS trên `main` chưa chạy được |
 | Phụ thuộc | Lõi Rust của S1 (đã xong) |
 | Chạy song song với | Phần còn lại của S1 |
 | Vùng mã | `src-tauri/`, `src/app/`, `src/shared/`, `crates/engine/src/main.rs`, `server.rs`, `config.rs` |
@@ -67,6 +67,7 @@ Phím mới, khung nổi (S3). Lịch sử (S4). Chọn nguồn, màn hình cài
 | 27/12/2026 | Khởi động cùng máy không đưa vào tệp cài đặt: hệ điều hành giữ câu trả lời, người dùng tắt được nó ở ngoài ứng dụng | S2-APP-02 |
 | 27/12/2026 | Bài thử lỡ chuyển dữ liệu thật trên máy sang thư mục mới; đã trả lại đủ và chặn từ trong mã | S2-RUST-06 |
 | 27/12/2026 | Đổi khóa JSON theo Q-06. Bảng số đo cũ (478 lượt thật) in ra giống hệt bản `vbctl` trước khi đổi | S2-RUST-09 |
+| 29/12/2026 | Người dùng xác nhận dùng ổn định trên Omarchy và Windows (29/12/2026) | |
 
 ## Tổng kết
 Chưa đóng.

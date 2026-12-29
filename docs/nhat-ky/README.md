@@ -50,3 +50,5 @@ Chỉ ghi mốc của cả dự án: `BẮT ĐẦU`, `KẾT THÚC`, `PHÁT HÀNH
 | 28/12/2026 | S7 | BẮT ĐẦU | Phần làm được khi chưa có máy: bản dựng thử, tờ hướng dẫn, cả đường ống trên CI | |
 | 28/12/2026 | S8 | BẮT ĐẦU | Làm trước bộ cài Windows, macOS theo yêu cầu người dùng | QD-18 |
 | 28/12/2026 | S9 | BẮT ĐẦU | Ubuntu GNOME từ 22.04 theo yêu cầu người dùng | QD-19 |
+| 29/12/2026 | S0 | KẾT THÚC | Bơm thẳng trong trang cho mọi hệ điều hành; người dùng xác nhận giọng thật | S0-QA-04 |
+| 29/12/2026 | S6, S8 | PHÁT HÀNH | `v0.1.0`: Omarchy; Ubuntu, Windows, macOS kèm theo (Ubuntu, macOS là bản thử) | QD-20 |

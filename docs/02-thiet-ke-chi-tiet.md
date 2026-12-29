@@ -81,7 +81,7 @@ ngưỡng = max(QUIET_FLOOR=40,  min( max(RISE=1,7 × nền, giọng / DEEP=20),
 Hai cờ: `stopping` (đã nhả phím và lấy hết phần kẹt trong bộ đệm micro), `closed` (không còn khung mới). `crates/core/tests/golden.rs` so kết quả từng khung với bản Python.
 
 ### `Mic`, `take_frames()`: thu
-- Linux: `pw-record` với `node.dont-fallback` và `node.dont-reconnect`, để rút micro thì báo lỗi thay vì âm thầm đổi thiết bị. Windows và macOS: `handy-recorder`, chưa chạy thử.
+- Linux: `pw-record` với `node.dont-fallback` và `node.dont-reconnect`, để rút micro thì báo lỗi thay vì âm thầm đổi thiết bị. Windows và macOS: `handy-recorder`; Windows 11 đã dùng thật, macOS chưa chạy thử.
 - **Thu bằng micro nào** (`mic::choose`): đúng cái người dùng chọn nếu đang cắm, không thì micro mặc định của hệ thống. Không bao giờ là đường thu tiếng loa. Đổi cài đặt thì có tác dụng từ câu sau.
 - `file`: giải mã hết rồi phát ra **đúng nhịp thời gian thực**; hết file coi như nhả phím.
 - Sau khi nhả phím: bỏ qua 2 khung (còn nằm trong bộ đệm), rồi dừng khi đã im 120 ms (`HANG`) hoặc quá 300 ms (`AFTER_RELEASE`). Dứt lời từ trước khi nhả thì chỉ mất khoảng 60 ms; số thật nằm ở `thu_them`.

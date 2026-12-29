@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Trạng thái | Xong mã, chờ người dùng thử trang thật đã đăng nhập |
+| Trạng thái | Xong mã; người dùng xác nhận dùng ổn định trên Omarchy và Windows (29/12/2026). Chưa đóng: chưa ghi đủ 5 lượt trên từng trang, từng trình duyệt |
 | Phụ thuộc | S2-DOC-01, S2-RUST-07, S2-RUST-08 |
 | Chạy song song với | S3, S4 |
 | Vùng mã | `ext/` (sau khi S1 nộp Store), `crates/core/src/sources.rs`, phần cửa sổ chat của `crates/engine/src/desktop/`, phần nguồn tách từ `engine.rs`, `src/features/sources/` và `src/features/settings/` (mới) |
@@ -39,7 +39,7 @@ Mục "Phím" cần cách kiểm phím của S3, mục "Lịch sử" cần màn 
 | Trình duyệt | Chrome, Chromium, Brave | Thêm Edge | Chrome, Brave, Edge |
 | Mở và ẩn cửa sổ chat | Hyprland, đã chạy với Chrome | Ra ngoài màn hình, bỏ khỏi taskbar. Đã chạy với Chrome, Edge trên máy của CI | Thu nhỏ, cần quyền Trợ năng. Như Windows |
 
-Cửa sổ chat trên Windows, macOS đã thử với trình duyệt thật trên máy của CI (`pnpm rust:chat-windows`), chưa thử với trang chat thật.
+Cửa sổ chat trên Windows, macOS đã thử với trình duyệt thật trên máy của CI (`pnpm rust:chat-windows`). Với trang chat thật: Windows 11 đã chạy ([S7](sprint-7-windows-va-macos.md)), macOS chưa thử.
 
 ## Xong khi
 - Từ máy Omarchy chưa cấu hình gì tới câu nói đầu tiên mà không dùng dòng lệnh.
@@ -76,4 +76,5 @@ Mọi task đã xong mã. **Chưa đóng**, vì còn một điều kiện chỉ 
 - **Đã thử với trang thật:** Gemini, chưa đăng nhập, 6/6 lượt đủ câu. Claude và Grok chưa đăng nhập thì báo đúng là cần đăng nhập.
 - **Chưa thử:** Claude, Grok, ChatGPT đã đăng nhập; trang chat thật trên Windows, macOS; micro thật thứ hai; máy nhiều màn hình.
 - **Lỗi còn mở:** L-S5-01 (ChatGPT chưa đăng nhập), L-S5-02 (Gemini chậm ở lượt đầu), L-S5-03 (bộ thử, chưa rõ nguyên nhân), L-S5-06 (Gemini trên Windows).
+- **Bổ sung 29/12/2026:** người dùng xác nhận dùng ổn định trên Omarchy và Windows (29/12/2026), không kèm số lượt từng trang. Grok và ChatGPT đã chạy trên Windows 11 (PR #28).
 - **Rút ra:** sprint này tách thành năm PR, mỗi PR chạy cả CI hai lần. Từ sprint 6, mỗi sprint một PR.

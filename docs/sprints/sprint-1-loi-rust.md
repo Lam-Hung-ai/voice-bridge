@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Trạng thái | Đang làm: phần lõi xong, còn CI và Chrome Web Store |
+| Trạng thái | Đang làm: phần lõi và dùng thử đã xong, còn Chrome Web Store (Q-02) |
 | Phụ thuộc | S0 |
 | Chạy song song với | S2. Phần còn lại của S1 chỉ đụng `ext/`, CI và hằng số trong `config.rs` |
 | Vùng mã | `ext/manifest.json`, `.github/workflows/`, `crates/e2e/` |
@@ -23,7 +23,7 @@ Chuyển `daemon.py` và `voice_bridge.py` sang Rust. Extension vẫn là JavaSc
 | S1-QA-02 | Chuyển bộ thử sang Rust, đủ mọi phép kiểm của `test/run.py` | | ☑ |
 | S1-QA-03 | Thử phần dán chữ của `vbctl` | | ☑ |
 | S1-OPS-01 | Kiểm tra kiểu và lint lõi cho Windows, macOS (`rust:portable`) | | ☑ |
-| S1-QA-04 | Người dùng dùng F9 với engine Rust một ngày, kể cả giọng thật | Không phải quay về bản Python | Đang làm từ 26/12/2026 |
+| S1-QA-04 | Người dùng dùng F9 với engine Rust một ngày, kể cả giọng thật | Không phải quay về bản Python | ☑ Người dùng xác nhận dùng ổn định trên Omarchy và Windows (29/12/2026) |
 | S1-OPS-02 | Chạy `cargo e2e` trong CI (L-13) | Cố ý làm hỏng một bước thì CI đỏ | ☑ |
 | S1-OPS-03 | CI biên dịch, lint và chạy bài thử đơn vị trên máy Windows, macOS của GitHub, gồm cả vỏ Tauri (L-27) | Cả ba hệ xanh, và nằm trong `quality-gate` | ☑ |
 | S1-EXT-01 | Báo cả khi extension mới hơn ứng dụng (L-17). Phải xong trước khi nộp Store, vì từ đó extension tự cập nhật | Bài thử cho cả hai chiều lệch | ☑ |
@@ -51,6 +51,7 @@ Các task trên xong, trừ S1-RUST-04. Độ trễ cho phép: Claude và ChatGP
 | 27/12/2026 | CI lần đầu chạy trên Windows, macOS: lõi, engine và vỏ Tauri đều qua | S1-OPS-03, L-27 |
 | 27/12/2026 | `cargo e2e` lần đầu chạy trong CI: đủ chữ mọi lượt. Hỏng một phép vì máy CI thiếu `uv` cho bản Python; đã ghim `uv` ở `mise.toml` | S1-OPS-02 |
 | 27/12/2026 | SonarCloud báo 8 chỗ ở phần xin đồng ý, đã sửa hết, không tắt cảnh báo nào | S1-EXT-05 |
+| 29/12/2026 | Người dùng xác nhận dùng ổn định trên Omarchy và Windows (29/12/2026) | S1-QA-04 |
 
 ## Tổng kết
 Chưa đóng.

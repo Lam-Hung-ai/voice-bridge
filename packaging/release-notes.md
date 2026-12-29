@@ -9,8 +9,8 @@
 | macOS (Apple silicon & Intel) | `voice-bridge-…-macos-universal.dmg` |
 | Windows, macOS: **thêm** tiện ích trình duyệt · **also** the browser extension | `voice-bridge-extension-….zip` |
 
-> **Ubuntu, Windows và macOS là bản thử:** đã chạy được trên máy của CI, chưa ai dùng trên máy thật. Windows và macOS chưa ký số.
-> **Ubuntu, Windows and macOS are test builds:** they work on CI machines, nobody has used them on a real computer yet. The Windows and macOS builds are not signed.
+> **Ubuntu và macOS là bản thử:** đã chạy được trên máy của CI, chưa ai dùng trên máy thật. Windows đã dùng thật trên Windows 11 x64; bản ARM64 mới chạy trên máy của CI. Windows và macOS chưa ký số.
+> **Ubuntu and macOS are test builds:** they work on CI machines, nobody has used them on a real computer yet. Windows has been used on a real Windows 11 x64 computer; the ARM64 build has only run on CI machines. The Windows and macOS builds are not signed.
 
 ## Cài (tiếng Việt)
 
